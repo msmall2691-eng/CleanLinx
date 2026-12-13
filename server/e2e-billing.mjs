@@ -1,0 +1,336 @@
+/* End-to-end test for Phase 2 Billing:
+   - Stripe Checkout session creation + Billing Portal + session sync verification
+   - Signed Stripe Webhooks (signature/replay rejection, upgrade on checkout.session.completed, downgrade on subscription.deleted)
+   - Pro License Keys (signed TBPRO-... keys + static PRO_LICENSE_KEYS, single-account claim enforcement, SHA-256 hash storage)
+   - Unlimited properties unlocked for Pro users (and preserved safely on downgrade) */
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createHmac } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { sampleFeed } from './sample-feed.js';
+import { mintLicenseKey } from './billing.js';
+
+const PORT = 8796;
+const ICAL_PORT = 8896;
+const STRIPE_PORT = 8897;
+const BASE = `http://127.0.0.1:${PORT}`;
+const TMP = mkdtempSync(join(tmpdir(), 'tb-bill-'));
+
+const WEBHOOK_SECRET = 'whsec_test_turnboard_secret';
+const LICENSE_SECRET = 'test_license_signing_secret_123';
+const STATIC_KEY = 'STATIC-PRO-KEY-987654';
+
+let icalServer, stripeServer, srv, errOut = '';
+const stripeCalls = [];
+const mockSessions = new Map();
+
+function signStripe(rawBody, ts = Math.floor(Date.now() / 1000), secret = WEBHOOK_SECRET) {
+  const sig = createHmac('sha256', secret).update(`${ts}.${rawBody}`, 'utf8').digest('hex');
+  return `t=${ts},v1=${sig}`;
+}
+
+async function req(path, { method = 'GET', body, rawBody, headers: extra = {}, cookie } = {}) {
+  const headers = { ...extra };
+  if (cookie) headers.Cookie = cookie;
+  let payload;
+  if (rawBody !== undefined) {
+    payload = rawBody;
+    headers['Content-Type'] ||= 'application/json';
+  } else if (body !== undefined) {
+    payload = JSON.stringify(body);
+    headers['Content-Type'] = 'application/json';
+  }
+  const r = await fetch(BASE + path, { method, headers, body: payload });
+  const text = await r.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch {}
+  const setCookie = r.headers.getSetCookie ? r.headers.getSetCookie() : [r.headers.get('set-cookie')].filter(Boolean);
+  const sessionCookie = setCookie.map(c => c.split(';')[0]).find(c => c.startsWith('tb_session=')) || null;
+  return { status: r.status, text, json, sessionCookie };
+}
+
+try {
+  // 1. Mock iCal server
+  icalServer = createServer((rq, rs) => {
+    const u = new URL(rq.url, 'http://x');
+    rs.writeHead(200, { 'Content-Type': 'text/calendar' });
+    rs.end(sampleFeed(u.searchParams.get('unit') || 'harbour'));
+  });
+  await new Promise(r => icalServer.listen(ICAL_PORT, '127.0.0.1', r));
+
+  // 2. Mock Stripe API server
+  stripeServer = createServer((rq, rs) => {
+    let raw = '';
+    rq.on('data', c => raw += c);
+    rq.on('end', () => {
+      stripeCalls.push({ method: rq.method, url: rq.url, auth: rq.headers.authorization, body: raw });
+      if (rq.headers.authorization !== 'Bearer sk_test_mock_key') {
+        rs.writeHead(401, { 'Content-Type': 'application/json' });
+        return rs.end(JSON.stringify({ error: { message: 'Invalid API key' } }));
+      }
+      if (rq.method === 'POST' && rq.url === '/v1/checkout/sessions') {
+        const p = new URLSearchParams(raw);
+        const id = 'cs_test_' + Math.random().toString(36).slice(2, 12);
+        const session = {
+          id,
+          url: `https://checkout.stripe.com/c/pay/${id}`,
+          client_reference_id: p.get('client_reference_id'),
+          metadata: { userId: p.get('metadata[userId]') },
+          customer: p.get('customer') || 'cus_mock_' + id.slice(-6),
+          subscription: 'sub_mock_' + id.slice(-6),
+          payment_status: 'paid',
+          status: 'complete',
+        };
+        mockSessions.set(id, session);
+        rs.writeHead(200, { 'Content-Type': 'application/json' });
+        return rs.end(JSON.stringify(session));
+      }
+      if (rq.method === 'GET' && rq.url.startsWith('/v1/checkout/sessions/')) {
+        const id = decodeURIComponent(rq.url.slice('/v1/checkout/sessions/'.length));
+        const session = mockSessions.get(id);
+        if (!session) {
+          rs.writeHead(404, { 'Content-Type': 'application/json' });
+          return rs.end(JSON.stringify({ error: { message: 'No such checkout session' } }));
+        }
+        rs.writeHead(200, { 'Content-Type': 'application/json' });
+        return rs.end(JSON.stringify(session));
+      }
+      if (rq.method === 'POST' && rq.url === '/v1/billing_portal/sessions') {
+        const p = new URLSearchParams(raw);
+        rs.writeHead(200, { 'Content-Type': 'application/json' });
+        return rs.end(JSON.stringify({
+          id: 'bps_test_1',
+          url: `https://billing.stripe.com/p/session/${p.get('customer')}`,
+        }));
+      }
+      rs.writeHead(404, { 'Content-Type': 'application/json' });
+      rs.end(JSON.stringify({ error: { message: 'Unhandled mock route' } }));
+    });
+  });
+  await new Promise(r => stripeServer.listen(STRIPE_PORT, '127.0.0.1', r));
+
+  // 3. Spawn Turn Board server in HOSTED_MODE with mock Stripe + License secrets
+  srv = spawn(process.execPath, ['server/server.js', '--port', String(PORT)], {
+    env: {
+      ...process.env,
+      HOSTED_MODE: 'true',
+      DATA_DIR: TMP,
+      SESSION_SECRET: 'e2e-billing-session-secret',
+      STRIPE_API_BASE: `http://127.0.0.1:${STRIPE_PORT}`,
+      STRIPE_SECRET_KEY: 'sk_test_mock_key',
+      STRIPE_PRICE_ID: 'price_test_pro_monthly',
+      STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+      STRIPE_PRO_PRICE_LABEL: '$19/mo',
+      LICENSE_SIGNING_SECRET: LICENSE_SECRET,
+      PRO_LICENSE_KEYS: STATIC_KEY,
+      TB_TEST_ALLOW_LOOPBACK_ICAL: '1',
+      SQL_HOST: '',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  srv.stderr.on('data', d => errOut += d);
+
+  for (let i = 0; i < 40; i++) {
+    try {
+      const r = await fetch(`${BASE}/api/state`);
+      if (r.ok) break;
+    } catch {}
+    await new Promise(r => setTimeout(r, 100));
+  }
+
+  // Unauthenticated billing endpoints rejected
+  assert.equal((await req('/api/billing/status')).status, 401);
+  assert.equal((await req('/api/billing/checkout', { method: 'POST', body: {} })).status, 401);
+  assert.equal((await req('/api/billing/portal', { method: 'POST', body: {} })).status, 401);
+  assert.equal((await req('/api/billing/redeem', { method: 'POST', body: { licenseKey: STATIC_KEY } })).status, 401);
+
+  // Sign up Alice
+  const aliceUp = await req('/api/signup', {
+    method: 'POST',
+    body: { name: 'Alice', email: 'alice@example.com', password: 'password1234' },
+  });
+  assert.equal(aliceUp.status, 201);
+  const aliceId = aliceUp.json.user.id;
+  const aliceCookie = aliceUp.sessionCookie;
+
+  // Verify billing status in /api/state
+  const st0 = await req('/api/state', { cookie: aliceCookie });
+  assert.equal(st0.json.billing.stripeConfigured, true);
+  assert.equal(st0.json.billing.licenseConfigured, true);
+  assert.equal(st0.json.billing.priceLabel, '$19/mo');
+
+  // Alice adds 1st property; 2nd property blocked on Free
+  assert.equal((await req('/api/setup/property', {
+    method: 'POST', cookie: aliceCookie,
+    body: { name: 'Unit 1', ical: `http://127.0.0.1:${ICAL_PORT}/?unit=harbour` },
+  })).status, 200);
+  assert.equal((await req('/api/setup/property', {
+    method: 'POST', cookie: aliceCookie,
+    body: { name: 'Unit 2', ical: `http://127.0.0.1:${ICAL_PORT}/?unit=cedar` },
+  })).status, 403);
+
+  // Stripe Checkout creation
+  const co = await req('/api/billing/checkout', { method: 'POST', cookie: aliceCookie, body: {} });
+  assert.equal(co.status, 200, co.text);
+  assert.ok(co.json.url.startsWith('https://checkout.stripe.com/'));
+
+  // Stripe Webhook security checks: missing sig, bad sig, stale timestamp
+  const hookEvent = JSON.stringify({
+    id: 'evt_1',
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        client_reference_id: aliceId,
+        customer: 'cus_alice_123',
+        subscription: 'sub_alice_123',
+        payment_status: 'paid',
+      },
+    },
+  });
+  assert.equal((await req('/webhooks/stripe', { method: 'POST', rawBody: hookEvent })).status, 400);
+  assert.equal((await req('/webhooks/stripe', {
+    method: 'POST', rawBody: hookEvent,
+    headers: { 'Stripe-Signature': signStripe(hookEvent, Math.floor(Date.now() / 1000), 'wrong_secret') },
+  })).status, 400);
+  assert.equal((await req('/webhooks/stripe', {
+    method: 'POST', rawBody: hookEvent,
+    headers: { 'Stripe-Signature': signStripe(hookEvent, Math.floor(Date.now() / 1000) - 600) },
+  })).status, 400);
+
+  // Valid signed webhook upgrades Alice to Pro
+  const okHook = await req('/webhooks/stripe', {
+    method: 'POST', rawBody: hookEvent,
+    headers: { 'Stripe-Signature': signStripe(hookEvent) },
+  });
+  assert.equal(okHook.status, 200, okHook.text);
+
+  const stPro = await req('/api/state', { cookie: aliceCookie });
+  assert.equal(stPro.json.user.plan, 'pro');
+  assert.equal(stPro.json.user.propertyLimit, null);
+  assert.equal(stPro.json.user.billingSource, 'stripe');
+  assert.equal(stPro.json.user.hasStripeCustomer, true);
+
+  // Alice can now add 2nd and 3rd properties!
+  assert.equal((await req('/api/setup/property', {
+    method: 'POST', cookie: aliceCookie,
+    body: { name: 'Unit 2', ical: `http://127.0.0.1:${ICAL_PORT}/?unit=cedar` },
+  })).status, 200);
+  assert.equal((await req('/api/setup/property', {
+    method: 'POST', cookie: aliceCookie,
+    body: { name: 'Unit 3', ical: `http://127.0.0.1:${ICAL_PORT}/?unit=lakeview` },
+  })).status, 200);
+
+  // Alice opens Stripe Billing Portal
+  const portal = await req('/api/billing/portal', { method: 'POST', cookie: aliceCookie, body: {} });
+  assert.equal(portal.status, 200, portal.text);
+  assert.equal(portal.json.url, 'https://billing.stripe.com/p/session/cus_alice_123');
+
+  // Subscription cancelled webhook downgrades Alice to Free without deleting existing properties
+  const cancelEvent = JSON.stringify({
+    id: 'evt_2',
+    type: 'customer.subscription.deleted',
+    data: { object: { id: 'sub_alice_123', customer: 'cus_alice_123', status: 'canceled' } },
+  });
+  assert.equal((await req('/webhooks/stripe', {
+    method: 'POST', rawBody: cancelEvent,
+    headers: { 'Stripe-Signature': signStripe(cancelEvent) },
+  })).status, 200);
+
+  const stDown = await req('/api/state', { cookie: aliceCookie });
+  assert.equal(stDown.json.user.plan, 'free');
+  assert.equal(stDown.json.doors.length, 3, 'Existing properties must never be deleted on downgrade');
+  assert.equal((await req('/api/setup/property', {
+    method: 'POST', cookie: aliceCookie,
+    body: { name: 'Unit 4', ical: `http://127.0.0.1:${ICAL_PORT}/?unit=harbour` },
+  })).status, 403, 'Adding new property after downgrade must be blocked');
+
+  // Bob signs up and verifies Checkout session sync (cannot steal Alice's session)
+  const bobUp = await req('/api/signup', {
+    method: 'POST',
+    body: { name: 'Bob', email: 'bob@example.com', password: 'password1234' },
+  });
+  const bobCookie = bobUp.sessionCookie;
+  assert.equal((await req('/api/billing/sync', {
+    method: 'POST', cookie: bobCookie, body: { sessionId: co.json.sessionId },
+  })).status, 403, 'Bob must not be able to sync Alice checkout session');
+
+  const bobCo = await req('/api/billing/checkout', { method: 'POST', cookie: bobCookie, body: {} });
+  const bobSync = await req('/api/billing/sync', {
+    method: 'POST', cookie: bobCookie, body: { sessionId: bobCo.json.sessionId },
+  });
+  assert.equal(bobSync.status, 200, bobSync.text);
+  assert.equal(bobSync.json.user.plan, 'pro');
+
+  // License Key Unlock: Carol redeems a signed TBPRO-... key
+  const carolUp = await req('/api/signup', {
+    method: 'POST',
+    body: { name: 'Carol', email: 'carol@example.com', password: 'password1234' },
+  });
+  const carolCookie = carolUp.sessionCookie;
+
+  // Bad key rejected
+  assert.equal((await req('/api/billing/redeem', {
+    method: 'POST', cookie: carolCookie, body: { licenseKey: 'TBPRO-FAKE-0000000000000000' },
+  })).status, 400);
+
+  const mintedKey = mintLicenseKey(LICENSE_SECRET);
+  const carolRedeem = await req('/api/billing/redeem', {
+    method: 'POST', cookie: carolCookie, body: { licenseKey: mintedKey },
+  });
+  assert.equal(carolRedeem.status, 200, carolRedeem.text);
+  assert.equal(carolRedeem.json.user.plan, 'pro');
+  assert.equal(carolRedeem.json.user.billingSource, 'license');
+  assert.equal(carolRedeem.json.alreadyOwned, false);
+
+  // Carol can add 2 properties
+  assert.equal((await req('/api/setup/property', {
+    method: 'POST', cookie: carolCookie,
+    body: { name: 'Carol 1', ical: `http://127.0.0.1:${ICAL_PORT}/?unit=harbour` },
+  })).status, 200);
+  assert.equal((await req('/api/setup/property', {
+    method: 'POST', cookie: carolCookie,
+    body: { name: 'Carol 2', ical: `http://127.0.0.1:${ICAL_PORT}/?unit=cedar` },
+  })).status, 200);
+
+  // Re-redeeming Carol's own key is idempotent
+  const carolAgain = await req('/api/billing/redeem', {
+    method: 'POST', cookie: carolCookie, body: { licenseKey: mintedKey },
+  });
+  assert.equal(carolAgain.status, 200);
+  assert.equal(carolAgain.json.alreadyOwned, true);
+
+  // Dave cannot reuse Carol's claimed key (409), but can redeem a static PRO_LICENSE_KEYS key
+  const daveUp = await req('/api/signup', {
+    method: 'POST',
+    body: { name: 'Dave', email: 'dave@example.com', password: 'password1234' },
+  });
+  const daveCookie = daveUp.sessionCookie;
+  assert.equal((await req('/api/billing/redeem', {
+    method: 'POST', cookie: daveCookie, body: { licenseKey: mintedKey },
+  })).status, 409);
+
+  const daveRedeem = await req('/api/billing/redeem', {
+    method: 'POST', cookie: daveCookie, body: { licenseKey: STATIC_KEY },
+  });
+  assert.equal(daveRedeem.status, 200, daveRedeem.text);
+  assert.equal(daveRedeem.json.user.plan, 'pro');
+
+  // Verify raw license keys are NEVER stored in plaintext on disk
+  const licDisk = readFileSync(join(TMP, 'licenses.json'), 'utf8');
+  assert.ok(!licDisk.includes(mintedKey), 'signed license key must be hashed on disk');
+  assert.ok(!licDisk.includes(STATIC_KEY), 'static license key must be hashed on disk');
+
+  console.log('✓ Phase 2 billing (Stripe Checkout, Portal, signed Webhooks, and Pro License Keys) all passed');
+} catch (err) {
+  console.error(err);
+  if (errOut) console.error('Server stderr:', errOut);
+  process.exitCode = 1;
+} finally {
+  try { srv && srv.kill('SIGTERM'); } catch {}
+  try { icalServer && icalServer.close(); } catch {}
+  try { stripeServer && stripeServer.close(); } catch {}
+  try { rmSync(TMP, { recursive: true, force: true }); } catch {}
+}

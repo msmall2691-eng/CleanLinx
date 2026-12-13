@@ -1,0 +1,2083 @@
+#!/usr/bin/env node
+/* Turn Board polling server.
+   Fetches each door's iCal on a schedule (browsers can't — no CORS header),
+   derives turnovers, diffs against the last poll to find real changes, keeps
+   linen state, sends cleaner email/SMS alerts, and pushes shifts to Connecteam.
+
+   Supports two modes:
+   - Single-tenant self-hosted (default): one config.json/store.json, optional ADMIN_PASSWORD.
+   - Multi-tenant SaaS (HOSTED_MODE=true): bcrypt user accounts, isolated per-user
+     directories at ${DATA_DIR}/tenants/{userId}/, and Free-tier 1-property limit.
+
+   node server/server.js [--port 8787] [--config server/config.json] [--once] [--dry-run] [--hosted]
+*/
+import { createServer } from 'node:http';
+import { createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { sampleFeed, SAMPLE_UNITS } from './sample-feed.js';
+import { parseFeed, deriveJobs } from '../turnover-core.js';
+import { pushShifts } from './connecteam.js';
+import { renderPrivacyHtml, renderTermsHtml } from './legal.js';
+import { safeFetchIcal } from './ssrf.js';
+import {
+  PLAN_QUOTAS,
+  isValidEmail,
+  normalizePhone,
+  normalizeChannels,
+  providerStatus,
+  sendEmail,
+  formatPasswordResetEmail,
+  formatTeamInviteEmail,
+  formatEmailVerificationEmail,
+  dispatchTurnoverNotification,
+  createSmsOptOutStore,
+  isSmsStopMessage,
+  isSmsStartMessage,
+  verifyTwilioWebhookSignature,
+} from './notify.js';
+import {
+  createTenantManager,
+  signSessionToken,
+  verifySessionTokenDetailed,
+  FREE_PROPERTY_LIMIT,
+} from './tenants.js';
+import {
+  billingStatus,
+  createLicenseStore,
+  createCheckoutSession,
+  createPortalSession,
+  retrieveCheckoutSession,
+  verifyStripeWebhookSignature,
+  isActiveSubscriptionStatus,
+} from './billing.js';
+import {
+  isSqlConfigured,
+  getPublicFirebaseConfig,
+  verifyFirebaseIdToken,
+  syncUserToSql,
+  syncWorkspaceToSql,
+  recordCompletionInSql,
+  deleteCompletionInSql,
+  createBackupInSql,
+  listBackupsInSql,
+  deleteWorkspaceDataInSql,
+  syncSmsOptOutToSql,
+  removeSmsOptOutFromSql,
+  hydrateFromSql,
+} from './pg-store.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > -1 ? process.argv[i + 1] : d };
+const has = k => process.argv.includes(k);
+
+/* Hosted, the container filesystem is wiped on every deploy — DATA_DIR must point
+   at a mounted volume or the config and schedule vanish on the next push. */
+const DATA_DIR    = process.env.DATA_DIR || HERE;
+try { mkdirSync(DATA_DIR, { recursive: true }) } catch {}
+const HOSTED_MODE = /^(1|true|yes)$/i.test(String(process.env.HOSTED_MODE || '').trim()) || has('--hosted');
+const CONFIG_PATH = arg('--config', join(DATA_DIR, 'config.json'));
+const OPEN_SETUP  = has('--open-setup');
+const STORE_PATH  = arg('--store',  join(DATA_DIR, 'store.json'));
+const PORT        = +arg('--port', process.env.PORT || 8787);
+const ADMIN_PW    = process.env.ADMIN_PASSWORD || '';
+const SESSION_SECRET = process.env.SESSION_SECRET || randomBytes(32).toString('hex');
+const DRY         = has('--dry-run');
+
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
+function loadJson(p, fallback) {
+  try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return fallback }
+}
+function saveJson(p, obj) {
+  const tmp = p + '.tmp';
+  writeFileSync(tmp, JSON.stringify(obj, null, 2));
+  renameSync(tmp, p);
+}
+
+/* ---------- tenant vs single-tenant storage ---------- */
+let tenantMgr = null;
+let licenseStore = null;
+let singleCtx = null;
+
+const DEFAULT_CHECKLIST = [
+  'Strip and remake all beds',
+  'Sanitize bathroom and kitchen',
+  'Restock essentials and toiletries',
+  'Lock up and check thermostat',
+];
+function normalizeChecklist(raw) {
+  let arr = [];
+  if (Array.isArray(raw)) arr = raw;
+  else if (typeof raw === 'string') arr = raw.split(/\r?\n/);
+  const clean = arr.map(s => String(s || '').trim().slice(0, 120)).filter(Boolean).slice(0, 20);
+  return clean.length ? clean : [...DEFAULT_CHECKLIST];
+}
+function buildWorkspaceSnapshot(ctx) {
+  const safeConfig = {
+    timezone: ctx.config.timezone || 'America/New_York',
+    pollMinutes: ctx.config.pollMinutes || 30,
+    doors: (ctx.config.doors || []).map(d => ({ ...d, checklist: normalizeChecklist(d.checklist) })),
+    cleaners: (ctx.config.cleaners || []).map(c => ({
+      name: c.name,
+      email: c.email || '',
+      phone: c.phone || '',
+      channels: normalizeChannels(c.channels),
+      notifyEnabled: c.notifyEnabled !== false,
+    })),
+    shares: (ctx.config.shares || []).map(s => ({
+      id: s.id, name: s.name, properties: s.properties || [], note: s.note || '',
+    })),
+    notifications: notificationSettings(ctx),
+    branding: ctx.config.branding || {},
+    members: ctx.config.members || [],
+  };
+  const safeStore = {
+    lastPoll: ctx.store.lastPoll || null,
+    completions: ctx.store.completions || {},
+    doors: Object.fromEntries(
+      Object.entries(ctx.store.doors || {}).map(([k, v]) => [k, {
+        lastOk: v?.lastOk || null,
+        failures: v?.failures || 0,
+        linen: v?.linen || null,
+      }])
+    ),
+  };
+  return {
+    exportedAt: new Date().toISOString(),
+    workspaceId: ctx.workspaceId || 'self-hosted',
+    config: safeConfig,
+    store: safeStore,
+  };
+}
+function syncUserBestEffort(user) {
+  if (!HOSTED_MODE || !isSqlConfigured() || !user) return;
+  const raw = tenantMgr?.getRawUserById(user.id) || (user.email ? user : null);
+  if (!raw) return;
+  const uid = raw.firebaseUid || raw.id;
+  syncUserToSql({
+    uid,
+    userId: raw.id,
+    email: raw.email,
+    name: raw.name || '',
+    plan: raw.plan === 'pro' ? 'pro' : 'free',
+    emailVerified: Boolean(raw.emailVerified),
+    authJson: raw,
+  }).catch(e => log('sql user sync warning:', e.message));
+}
+function syncWorkspaceBestEffort(ctx) {
+  if (!HOSTED_MODE || !isSqlConfigured() || !ctx?.workspaceId) return;
+  const owner = tenantMgr?.getRawUserById(ctx.workspaceId);
+  if (!owner) return;
+  const b = ctx.config.branding || {};
+  syncWorkspaceToSql({
+    id: ctx.workspaceId,
+    ownerUid: owner.firebaseUid || owner.id,
+    name: String(b.workspaceName || '').trim() || (owner.name ? `${owner.name}'s Board` : 'Turn Board'),
+    accentColor: String(b.accentColor || '').trim(),
+    customDomain: String(b.customDomain || '').trim(),
+    plan: owner.plan === 'pro' ? 'pro' : 'free',
+    configJson: ctx.config,
+    storeJson: ctx.store,
+  }).catch(e => log('sql workspace sync warning:', e.message));
+}
+
+if (HOSTED_MODE && isSqlConfigured()) {
+  try {
+    const hr = await hydrateFromSql({
+      dataDir: DATA_DIR,
+      defaultTimezone: process.env.TZ || 'America/New_York',
+    });
+    if (hr.hydrated) {
+      log(`hydrated from Cloud SQL: ${hr.usersRestored} user(s), ${hr.workspacesRestored} workspace(s), ${hr.optOutsRestored} SMS opt-out(s)`);
+    }
+  } catch (e) {
+    log('sql startup hydration warning:', e.message);
+  }
+}
+
+const smsOptOutStore = createSmsOptOutStore(DATA_DIR, {
+  onOptOut: (entry) => {
+    if (HOSTED_MODE && isSqlConfigured()) {
+      syncSmsOptOutToSql(entry).catch(e => log('sql sms opt-out sync warning:', e.message));
+    }
+  },
+  onOptIn: (phone) => {
+    if (HOSTED_MODE && isSqlConfigured()) {
+      removeSmsOptOutFromSql(phone).catch(e => log('sql sms opt-in sync warning:', e.message));
+    }
+  },
+});
+
+if (HOSTED_MODE) {
+  tenantMgr = createTenantManager({
+    dataDir: DATA_DIR,
+    defaultTimezone: process.env.TZ || 'America/New_York',
+    onWorkspaceSave: (ctx) => syncWorkspaceBestEffort(ctx),
+    onUserSave: (rawUser) => syncUserBestEffort(rawUser),
+  });
+  licenseStore = createLicenseStore(DATA_DIR);
+} else {
+  let config = loadJson(CONFIG_PATH, null);
+  if (!config) {
+    config = { timezone: process.env.TZ || 'America/New_York', pollMinutes: 30, doors: [], shares: [] };
+    try { writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2)); log(`created a fresh config at ${CONFIG_PATH}`) }
+    catch (e) { console.error(`Cannot write ${CONFIG_PATH}: ${e.message}`); process.exit(2) }
+  }
+  const store = loadJson(STORE_PATH, { doors: {}, changes: [], lastPoll: null, completions: {} });
+  if (!store.completions || typeof store.completions !== 'object') store.completions = {};
+  singleCtx = {
+    userId: null,
+    user: null,
+    config,
+    store,
+    saveConfig: () => saveJson(CONFIG_PATH, singleCtx.config),
+    saveStore: () => saveJson(STORE_PATH, singleCtx.store),
+  };
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/* ---------- polling & jobs (tenant-scoped) ---------- */
+async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx) {
+  const st = ctx.store.doors[door.id] ||= { seenUids: null, ics: '', failures: 0, lastOk: null, linen: null };
+  try {
+    const r = await safeFetchIcal(door.ical, {
+      fetchImpl,
+      headers: { 'User-Agent': 'turn-board/0.1 (calendar sync)' },
+      timeoutMs: 20000,
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const text = await r.text();
+    const events = parseFeed(text);
+    if (!events.length && text.indexOf('BEGIN:VCALENDAR') === -1) throw new Error('not an iCal document');
+
+    st.failures = 0;
+    st.lastOk = new Date().toISOString();
+    st.ics = text;
+
+    const guestUids = events.filter(e => !e.isBlock).map(e => e.uid);
+    const changes = [];
+    if (st.seenUids) {
+      const seen = new Set(st.seenUids);
+      const now = new Map(events.filter(e => !e.isBlock).map(e => [e.uid, e]));
+      for (const [uid, e] of now) if (!seen.has(uid))
+        changes.push({ type: 'added', doorId: door.id, door: door.name, uid,
+          firstNight: e.firstNight, checkout: e.checkout, at: new Date().toISOString() });
+      for (const uid of seen) if (!now.has(uid))
+        changes.push({ type: 'removed', doorId: door.id, door: door.name, uid, at: new Date().toISOString() });
+    }
+    st.seenUids = guestUids;
+    return { ok: true, events: events.length, changes };
+  } catch (err) {
+    st.failures = (st.failures || 0) + 1;
+    return { ok: false, error: String(err.message || err), changes: [] };
+  }
+}
+
+function jobsFor(door, stIn, ctx = singleCtx) {
+  const st = stIn || (ctx ? ctx.store.doors[door.id] : null);
+  if (!st || !st.ics) return [];
+  const jobs = deriveJobs({
+    id: door.id, name: door.name, hostName: door.who || '', platform: door.platform || 'ical',
+    cleanerId: door.cleaner || '', cleanMinutes: door.minutes || 120,
+    checkoutTime: door.checkout || '11:00', checkinTime: door.checkin || '15:00',
+  }, parseFeed(st.ics));
+  const L = st.linen || null;
+  const linenPick = L && L.status === 'offsite' ? (L.where || 'the laundromat') : null;
+  const linenStuck = !!(L && L.status === 'dirtyout');
+  const tz = door.timezone || ctx?.config?.timezone || 'America/New_York';
+  return jobs.map(j => ({
+    id: j.id, doorId: door.id, door: door.name, who: door.cleaner || door.who || '',
+    date: j.date, kind: j.kind, slack: j.slackDays, next: j.nextArrival, blocked: j.blockedAfter,
+    minutes: j.minutes, from: j.windowStart, to: j.windowEnd, uid: j.uid,
+    linen: L, linenPick, linenStuck, timezone: tz,
+  }));
+}
+
+function allJobs(ctx = singleCtx) {
+  return (ctx.config.doors || []).flatMap(d => jobsFor(d, null, ctx)).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function notificationSettings(ctx) {
+  const n = ctx.config.notifications || {};
+  return {
+    enabled: n.enabled !== false,
+    sameDayOnly: !!n.sameDayOnly,
+    includeLinenNotes: n.includeLinenNotes !== false,
+    replyTo: String(n.replyTo || '').trim(),
+  };
+}
+function currentMonthKey() {
+  return new Date().toISOString().slice(0, 7);
+}
+function workspacePlan(ctx) {
+  if (!HOSTED_MODE) return 'pro';
+  const owner = ctx?.workspaceOwner || (ctx?.workspaceId && tenantMgr ? tenantMgr.getUserById(ctx.workspaceId) : ctx?.user);
+  return owner?.plan === 'pro' ? 'pro' : 'free';
+}
+function notificationUsageInfo(ctx) {
+  const month = currentMonthKey();
+  const bucket = (ctx.store.notificationUsage && ctx.store.notificationUsage[month]) || { email: 0, sms: 0 };
+  if (!HOSTED_MODE) {
+    return { month, emailUsed: bucket.email || 0, smsUsed: bucket.sms || 0, emailLimit: null, smsLimit: null, plan: 'self-hosted' };
+  }
+  const plan = workspacePlan(ctx);
+  const q = PLAN_QUOTAS[plan] || PLAN_QUOTAS.free;
+  return { month, emailUsed: bucket.email || 0, smsUsed: bucket.sms || 0, emailLimit: q.email, smsLimit: q.sms, plan };
+}
+function incrementUsage(ctx, channel) {
+  const month = currentMonthKey();
+  ctx.store.notificationUsage ||= {};
+  ctx.store.notificationUsage[month] ||= { email: 0, sms: 0 };
+  ctx.store.notificationUsage[month][channel] = (ctx.store.notificationUsage[month][channel] || 0) + 1;
+}
+function brandingFor(ctx) {
+  if (HOSTED_MODE && tenantMgr && ctx?.workspaceId) {
+    return tenantMgr.getBranding(ctx.workspaceId);
+  }
+  const b = ctx?.config?.branding || {};
+  return {
+    workspaceName: String(b.workspaceName || '').trim() || 'Turn Board',
+    customWorkspaceName: String(b.workspaceName || '').trim(),
+    accentColor: String(b.accentColor || '').trim(),
+    customDomain: '',
+  };
+}
+function findCleanerByName(ctx, name) {
+  if (!name) return null;
+  const s = String(name).trim().toLowerCase();
+  return (ctx.config.cleaners || []).find(c => String(c.name || '').trim().toLowerCase() === s) || null;
+}
+function logNotification(ctx, entry) {
+  ctx.store.notificationLog = [{
+    id: 'nt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    at: new Date().toISOString(),
+    ...entry,
+  }, ...(ctx.store.notificationLog || [])].slice(0, 100);
+}
+async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, trigger = 'auto', channels = null, isTest = false, origin = '', force = false, fetchImpl = fetch } = {}) {
+  const settings = notificationSettings(ctx);
+  const cleaner = cleanerIn || findCleanerByName(ctx, job.who);
+  if (!cleaner) return { ok: false, skipped: true, reason: 'No cleaner profile matched for ' + (job.who || 'this property'), results: [] };
+  if (trigger === 'auto') {
+    if (!settings.enabled) return { ok: false, skipped: true, reason: 'Notifications paused', results: [] };
+    if (cleaner.notifyEnabled === false) return { ok: false, skipped: true, reason: 'Notifications disabled for cleaner', results: [] };
+    if (settings.sameDayOnly && job.kind !== 'sameday') return { ok: false, skipped: true, reason: 'Same-day only rule active', results: [] };
+  }
+  const desired = channels ? normalizeChannels(channels) : normalizeChannels(cleaner.channels);
+  if (!desired.length) return { ok: false, skipped: true, reason: 'No email or SMS channel enabled for ' + cleaner.name, results: [] };
+
+  ctx.store.notified ||= {};
+  const pending = desired.filter(ch => force || isTest || !ctx.store.notified[`${job.id}:${ch}`]);
+  if (!pending.length) return { ok: true, skipped: true, reason: 'Already notified', results: [] };
+
+  // Enforce monthly plan quotas in HOSTED_MODE
+  const usage = notificationUsageInfo(ctx);
+  const allowed = [];
+  const blockedResults = [];
+  for (const ch of pending) {
+    if (ch === 'sms' && (cleaner.smsOptOut || smsOptOutStore.isOptedOut(cleaner.phone))) {
+      blockedResults.push({
+        channel: 'sms', ok: false, status: 'blocked', to: cleaner.phone || '',
+        provider: 'twilio',
+        error: 'Recipient opted out of SMS notifications (replied STOP).',
+      });
+      continue;
+    }
+    if (HOSTED_MODE) {
+      const limit = ch === 'sms' ? usage.smsLimit : usage.emailLimit;
+      const used = ch === 'sms' ? usage.smsUsed : usage.emailUsed;
+      if (limit === 0) {
+        blockedResults.push({
+          channel: ch, ok: false, status: 'blocked', to: ch === 'sms' ? cleaner.phone : cleaner.email,
+          error: `${ch.toUpperCase()} alerts require Turn Board Pro.`,
+        });
+        continue;
+      }
+      if (limit !== null && used >= limit) {
+        blockedResults.push({
+          channel: ch, ok: false, status: 'blocked', to: ch === 'sms' ? cleaner.phone : cleaner.email,
+          error: `Monthly ${ch.toUpperCase()} quota reached (${used}/${limit}).`,
+        });
+        continue;
+      }
+    }
+    allowed.push(ch);
+  }
+
+  const brand = brandingFor(ctx);
+  const customBase = brand.customDomain ? `https://${brand.customDomain}` : '';
+  const baseOrigin = String(customBase || origin || process.env.PUBLIC_APP_URL || '').replace(/\/+$/, '');
+  const cleanerUrl = baseOrigin && cleaner.token ? `${baseOrigin}/c/${cleaner.token}` : '';
+  const ownerEmail = ctx.workspaceOwner?.email || (HOSTED_MODE && tenantMgr && ctx.workspaceId ? tenantMgr.getUserById(ctx.workspaceId)?.email : '') || '';
+  const replyTo = settings.replyTo || ownerEmail;
+
+  const dispatched = allowed.length ? await dispatchTurnoverNotification({
+    job,
+    cleaner,
+    cleanerUrl,
+    includeLinenNotes: settings.includeLinenNotes,
+    replyTo,
+    workspaceName: brand.workspaceName,
+    channels: allowed,
+    isTest,
+    fetchImpl,
+    dryRun: DRY,
+    isPhoneOptedOut: (p) => smsOptOutStore.isOptedOut(p),
+  }) : [];
+
+  const results = [...dispatched, ...blockedResults];
+
+  for (const r of results) {
+    if (r.status === 'sent' || r.status === 'preview') {
+      if (!isTest) ctx.store.notified[`${job.id}:${r.channel}`] = new Date().toISOString();
+      incrementUsage(ctx, r.channel);
+    }
+    logNotification(ctx, {
+      trigger,
+      jobId: job.id,
+      door: job.door,
+      date: job.date,
+      kind: job.kind,
+      cleaner: cleaner.name,
+      channel: r.channel,
+      to: r.to || '',
+      status: r.status,
+      provider: r.provider || null,
+      summary: r.summary || '',
+      error: r.error || r.note || '',
+    });
+  }
+  ctx.saveStore();
+  return { ok: results.some(r => r.ok), skipped: false, results };
+}
+
+async function pollTenant(ctx, fetchImpl = fetch) {
+  const out = [];
+  for (const door of (ctx.config.doors || [])) {
+    const r = await pollDoor(door, fetchImpl, ctx);
+    out.push({ door: door.name, ...r });
+    if (r.changes.length) {
+      ctx.store.changes ||= [];
+      ctx.store.changes.unshift(...r.changes);
+      const added = r.changes.filter(c => c.type === 'added');
+      if (added.length && notificationSettings(ctx).enabled) {
+        const doorJobs = jobsFor(door, null, ctx);
+        for (const ch of added) {
+          const job = doorJobs.find(j => j.uid === ch.uid && j.date >= today());
+          if (!job) continue;
+          const nr = await notifyForJob(job, { ctx, trigger: 'auto', fetchImpl });
+          if (nr.results.length) {
+            const summary = nr.results.map(x => `${x.channel}:${x.status}`).join(', ');
+            log(`notify ${door.name} (${job.date}) -> ${job.who}: ${summary}`);
+          }
+        }
+      }
+    }
+    log(r.ok ? `polled ${door.name}: ${r.events} events${r.changes.length ? `, ${r.changes.length} change(s)` : ''}`
+             : `FAILED ${door.name}: ${r.error} (${ctx.store.doors[door.id].failures} in a row)`);
+  }
+  ctx.store.changes = (ctx.store.changes || []).slice(0, 200);
+  ctx.store.lastPoll = new Date().toISOString();
+  ctx.saveStore();
+  return out;
+}
+
+async function pollAll(fetchImpl = fetch) {
+  if (HOSTED_MODE) {
+    const all = [];
+    for (const userId of tenantMgr.listUserIds()) {
+      const ctx = tenantMgr.getTenant(userId);
+      if ((ctx.config.doors || []).length) {
+        all.push(...(await pollTenant(ctx, fetchImpl)));
+      }
+    }
+    return all;
+  }
+  return pollTenant(singleCtx, fetchImpl);
+}
+
+async function syncConnecteam({ dryRun = DRY, fetchImpl = fetch, ctx = singleCtx } = {}) {
+  const ct = ctx.config.connecteam || {};
+  if (!ct.schedulerId || (!ct.apiKey && !dryRun))
+    return { ok: false, problems: ['connecteam.schedulerId and connecteam.apiKey must be set in the config'] };
+  const horizon = ct.horizonDays || 30;
+  const until = new Date(Date.now() + horizon * 864e5).toISOString().slice(0, 10);
+  const due = allJobs(ctx).filter(j => j.date >= today() && j.date <= until);
+
+  const pushedKey = ctx.store.pushed ||= {};
+  const fresh = due.filter(j => !pushedKey[j.id]);
+  const res = await pushShifts(fresh, ct, { dryRun, fetchImpl });
+  if (res.ok && !dryRun) {
+    for (const j of fresh) pushedKey[j.id] = new Date().toISOString();
+    ctx.saveStore();
+  }
+  log(`connecteam sync: ${res.ok ? 'ok' : 'FAILED'} — ${fresh.length} new of ${due.length} due`
+    + (dryRun ? ' (dry run)' : '') + (res.problems.length ? ` — ${res.problems[0]}` : ''));
+  return { ...res, due: due.length, attempted: fresh.length };
+}
+
+/* ---------- http helpers ---------- */
+const json = (res, code, body) => {
+  res.writeHead(code, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(body, null, 2));
+};
+const MAX_BODY_BYTES = 512 * 1024;
+const readRaw = req => new Promise((resolve, reject) => {
+  let b = '', bytes = 0, tooBig = false;
+  req.on('data', c => {
+    bytes += c.length;
+    if (bytes > MAX_BODY_BYTES) { tooBig = true; return; }
+    b += c;
+  });
+  req.on('end', () => tooBig ? reject(new Error('Request body too large')) : resolve(b));
+  req.on('error', reject);
+});
+const readBody = async req => { try { return JSON.parse((await readRaw(req)) || '{}') } catch { return {} } };
+
+/* ---------- linen helpers ---------- */
+const LINEN_STATUSES = ['onsite', 'offsite', 'dirtyout', 'unknown'];
+const LINEN_ALIASES = {
+  on_site: 'onsite', 'on-site': 'onsite', at_property: 'onsite', delivered: 'onsite',
+  stocked: 'onsite', clean_on_site: 'onsite', returned: 'onsite',
+  off_site: 'offsite', 'off-site': 'offsite', at_laundry: 'offsite', at_laundromat: 'offsite',
+  ready_for_pickup: 'offsite', pickup: 'offsite', collect: 'offsite',
+  dirty_out: 'dirtyout', 'dirty-out': 'dirtyout', dropped: 'dirtyout', in_wash: 'dirtyout',
+  sent_to_laundry: 'dirtyout', processing: 'dirtyout',
+};
+function normaliseStatus(raw) {
+  const v = String(raw ?? '').trim().toLowerCase().replace(/\s+/g, '_');
+  if (LINEN_STATUSES.includes(v)) return v;
+  return LINEN_ALIASES[v] || null;
+}
+function resolveDoor(ctx, ref) {
+  if (!ref) return null;
+  const s = String(ref).trim().toLowerCase();
+  const doors = ctx.config.doors || [];
+  return doors.find(d => String(d.id).toLowerCase() === s)
+      || doors.find(d => String(d.name).toLowerCase() === s)
+      || doors.find(d => String(d.externalId || '').toLowerCase() === s)
+      || null;
+}
+function setLinen(ctx, door, { status, where, note, by, via }) {
+  const st = ctx.store.doors[door.id] ||= { seenUids: null, ics: '', failures: 0, lastOk: null, linen: null };
+  st.linen = { status, where: where || '', note: note || '',
+    by: by || '', via: via || 'ui', at: new Date().toISOString() };
+  ctx.saveStore();
+  return st.linen;
+}
+
+/* ---------- share / cleaner lookup (single or multi-tenant) ---------- */
+function resolveShareToken(tok) {
+  if (HOSTED_MODE) return tenantMgr.findTenantByShareToken(tok);
+  const share = (singleCtx.config.shares || []).find(s => s.token && s.token === tok) || null;
+  return share ? { ctx: singleCtx, share } : null;
+}
+function resolveCleanerToken(tok) {
+  if (HOSTED_MODE) return tenantMgr.findTenantByCleanerToken(tok);
+  const cleaner = (singleCtx.config.cleaners || []).find(c => c.token && c.token === tok) || null;
+  return cleaner ? { ctx: singleCtx, cleaner } : null;
+}
+function jobsForShare(ctx, sh) {
+  const all = allJobs(ctx).filter(j => j.date >= today());
+  if (!sh.properties || !sh.properties.length) return all;
+  return all.filter(j => sh.properties.includes(j.doorId));
+}
+function shareIcs(ctx, sh) {
+  const esc = v => String(v).replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const tz = ctx.config.timezone || 'America/New_York';
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Turn Board//EN', 'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH', 'X-WR-CALNAME:' + esc(sh.name || 'Cleaning schedule'),
+    'X-PUBLISHED-TTL:PT1H', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H'];
+  for (const j of jobsForShare(ctx, sh)) {
+    const d = j.date.replace(/-/g, '');
+    L.push('BEGIN:VEVENT', `UID:${esc(j.id)}@turnboard`, `DTSTAMP:${stamp}`,
+      `DTSTART;TZID=${tz}:${d}T${j.from.replace(':', '')}00`,
+      `DTEND;TZID=${tz}:${d}T${j.to.replace(':', '')}00`,
+      `SUMMARY:${esc((j.kind === 'sameday' ? '⚡ ' : '') + j.door)}`,
+      `LOCATION:${esc(j.door)}`,
+      `DESCRIPTION:${esc(
+        (j.kind === 'sameday' ? `SAME-DAY — next guest arrives ${j.next}` : 'No rush — nobody arriving that day')
+        + (j.who ? `\nCleaner: ${j.who}` : ''))}`,
+      'END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return L.join('\r\n');
+}
+function jobsForCleaner(ctx, name, days = 3) {
+  const until = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+  return allJobs(ctx).filter(j => j.who === name && j.date >= today() && j.date <= until);
+}
+
+/* ---------- auth & request context ---------- */
+function isLocal(req) {
+  const a = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  return a === '127.0.0.1' || a === '::1' || a === 'localhost';
+}
+function hostOf(req) {
+  return String(req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`).split(',')[0].trim();
+}
+function originOf(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim()
+    || (req.socket.encrypted ? 'https' : 'http');
+  return `${proto}://${hostOf(req)}`;
+}
+const singleSessionCookie = () => createHmac('sha256', SESSION_SECRET).update('owner').digest('hex');
+function singleSignedIn(req) {
+  const want = singleSessionCookie();
+  const m = /(?:^|;\s*)tb_owner=([a-f0-9]{64})/.exec(req.headers.cookie || '');
+  const got = m && m[1];
+  return !!got && got.length === want.length && timingSafeEqual(Buffer.from(got), Buffer.from(want));
+}
+function mayAdminSingle(req) {
+  if (OPEN_SETUP) return true;
+  if (ADMIN_PW) return singleSignedIn(req);
+  return isLocal(req);
+}
+
+function verifyHostedToken(rawTok) {
+  const parsed = verifySessionTokenDetailed(rawTok, SESSION_SECRET);
+  if (!parsed) return null;
+  if (tenantMgr.getTokenVersion(parsed.userId) !== parsed.tokenVersion) return null;
+  return tenantMgr.getUserById(parsed.userId);
+}
+function getHostedSession(req) {
+  const auth = String(req.headers.authorization || '');
+  if (auth.startsWith('Bearer ')) {
+    const user = verifyHostedToken(auth.slice(7).trim());
+    if (user) return { user, via: 'bearer' };
+  }
+  const m = /(?:^|;\s*)tb_session=([^;]+)/.exec(req.headers.cookie || '');
+  if (m && m[1]) {
+    const user = verifyHostedToken(m[1].trim());
+    if (user) return { user, via: 'cookie' };
+  }
+  return null;
+}
+function isCsrfSafe(req, via) {
+  if (via === 'bearer' || req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return true;
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try { return new URL(origin).host === hostOf(req); } catch { return false; }
+}
+function setHostedCookie(req, res, token) {
+  const isHttps = originOf(req).startsWith('https');
+  const attrs = isHttps
+    ? 'HttpOnly; Secure; SameSite=None; Partitioned; Path=/'
+    : 'HttpOnly; SameSite=Lax; Path=/';
+  res.setHeader('Set-Cookie', `tb_session=${token}; ${attrs}; Max-Age=${60 * 60 * 24 * 30}`);
+}
+function clearAuthCookies(req, res) {
+  const isHttps = originOf(req).startsWith('https');
+  const hostedAttrs = isHttps ? 'HttpOnly; Secure; SameSite=None; Partitioned; Path=/' : 'HttpOnly; SameSite=Lax; Path=/';
+  res.setHeader('Set-Cookie', [
+    `tb_owner=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`,
+    `tb_session=; ${hostedAttrs}; Max-Age=0`,
+  ]);
+}
+
+function getAdminContext(req) {
+  if (HOSTED_MODE) {
+    const sess = getHostedSession(req);
+    if (!sess) return { ok: false, status: 401, error: 'Sign in first.' };
+    if (!isCsrfSafe(req, sess.via)) return { ok: false, status: 403, error: 'Cross-site request blocked.' };
+    const workspaceId = tenantMgr.getActiveWorkspaceId(sess.user.id);
+    const role = tenantMgr.getRoleInWorkspace(sess.user.id, workspaceId) || 'owner';
+    const workspaceOwner = tenantMgr.getUserById(workspaceId) || sess.user;
+    const t = tenantMgr.getTenant(workspaceId);
+    return { ok: true, ctx: { ...t, user: sess.user, workspaceOwner, workspaceId, role } };
+  }
+  if (!mayAdminSingle(req)) return { ok: false, status: 401, error: 'Sign in first.' };
+  return { ok: true, ctx: { ...singleCtx, role: 'owner', workspaceOwner: null } };
+}
+
+function canWriteWorkspace(ctx) {
+  return !HOSTED_MODE || ctx.role === 'owner' || ctx.role === 'cohost';
+}
+function isWorkspaceOwner(ctx) {
+  return !HOSTED_MODE || ctx.role === 'owner';
+}
+
+const newSecret = () => randomBytes(18).toString('base64url');
+const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'property';
+function freeId(ctx, base) {
+  let id = base, i = 2;
+  while ((ctx.config.doors || []).some(d => d.id === id)) id = base + '-' + (i++);
+  return id;
+}
+
+async function inspectCalendar(urlStr, fetchImpl = fetch) {
+  try {
+    const r = await safeFetchIcal(urlStr, {
+      fetchImpl,
+      headers: { 'User-Agent': 'turn-board/0.1' },
+      timeoutMs: 15000,
+    });
+    if (!r.ok) return { ok: false, error: `the calendar site answered with an error (${r.status})` };
+    const text = await r.text();
+    if (text.indexOf('BEGIN:VCALENDAR') === -1)
+      return { ok: false, error: "that link didn't give back a calendar — check you copied the export link, not the page you were on" };
+    const events = parseFeed(text);
+    const guests = events.filter(e => !e.isBlock);
+    const future = guests.filter(e => e.checkout >= today());
+    const derived = deriveJobs({
+      id: 'preview', name: 'Preview', checkoutTime: '11:00', checkinTime: '15:00', cleanMinutes: 120,
+    }, events).filter(j => j.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
+    return {
+      ok: true,
+      events: events.length,
+      guests: guests.length,
+      upcoming: future.length,
+      blocks: events.length - guests.length,
+      sameDayCount: derived.filter(j => j.kind === 'sameday').length,
+      nextCheckout: future.sort((a, b) => a.checkout.localeCompare(b.checkout))[0]?.checkout || null,
+      preview: derived.slice(0, 3).map(j => ({
+        date: j.date,
+        kind: j.kind,
+        slack: j.slackDays,
+        next: j.nextArrival || null,
+      })),
+    };
+  } catch (e) {
+    if (e?.blocked || e?.statusCode === 400) {
+      return { ok: false, blocked: Boolean(e.blocked), error: String(e.message || e) };
+    }
+    return { ok: false, error: 'could not reach that link: ' + String(e?.message || e) };
+  }
+}
+
+function logHook(ctx, entry) {
+  ctx.store.hookLog = [{ at: new Date().toISOString(), ...entry }, ...(ctx.store.hookLog || [])].slice(0, 50);
+  ctx.saveStore();
+}
+
+/* ---------- HTTP server ---------- */
+const PUBLIC_STATIC_FILES = new Set([
+  'index.html',
+  'shared.html',
+  'cleaner.html',
+  'turnover-core.js',
+  'demo-data.js',
+  'favicon.ico',
+]);
+const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
+const AUTH_RATE_MAX = +(process.env.AUTH_RATE_LIMIT || 40);
+const authHits = new Map();
+function checkAuthRateLimit(req) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+  const now = Date.now();
+  const list = (authHits.get(ip) || []).filter(ts => now - ts < AUTH_RATE_WINDOW_MS);
+  if (list.length >= AUTH_RATE_MAX) {
+    authHits.set(ip, list);
+    return false;
+  }
+  list.push(now);
+  authHits.set(ip, list);
+  if (authHits.size > 5000) {
+    for (const [k, v] of authHits) {
+      if (!v.length || now - v[v.length - 1] >= AUTH_RATE_WINDOW_MS) authHits.delete(k);
+    }
+  }
+  return true;
+}
+
+const server = createServer(async (req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  const url = new URL(req.url, 'http://x');
+  if (req.method === 'OPTIONS') return json(res, 204, {});
+  if (url.pathname === '/healthz' && req.method === 'GET') {
+    return json(res, 200, { ok: true, mode: HOSTED_MODE ? 'hosted' : 'single-tenant' });
+  }
+  try {
+    /* ---- Auth routes ---- */
+    if (url.pathname === '/api/firebase-config' && req.method === 'GET') {
+      const cfg = HOSTED_MODE ? getPublicFirebaseConfig() : null;
+      return json(res, 200, { enabled: Boolean(cfg), config: cfg });
+    }
+    if (req.method === 'POST' && ['/api/signup', '/api/login', '/api/auth/google', '/api/password/forgot', '/api/password/reset'].includes(url.pathname)) {
+      if (!checkAuthRateLimit(req)) {
+        return json(res, 429, { error: 'Too many authentication attempts. Please wait a few minutes and try again.' });
+      }
+    }
+    if (url.pathname === '/api/auth/google' && req.method === 'POST') {
+      if (!HOSTED_MODE) return json(res, 404, { error: 'Google sign-in is only available in hosted multi-tenant mode.' });
+      const b = await readBody(req);
+      if (!b.idToken) return json(res, 400, { error: 'Missing Google sign-in token.' });
+      let decoded;
+      try {
+        decoded = await verifyFirebaseIdToken(b.idToken);
+      } catch (err) {
+        await new Promise(r => setTimeout(r, 200));
+        return json(res, 401, { error: String(err.message || 'Invalid or expired Google sign-in token.') });
+      }
+      const resUser = tenantMgr.findOrCreateGoogleUser({
+        firebaseUid: decoded.uid,
+        email: decoded.email,
+        name: decoded.name || '',
+        emailVerified: Boolean(decoded.email_verified),
+      });
+      if (!resUser.ok) return json(res, resUser.status, { error: resUser.error });
+      if (b.inviteToken) {
+        tenantMgr.acceptInvite({ rawToken: b.inviteToken, userId: resUser.user.id });
+      }
+      syncUserBestEffort(resUser.user);
+      const token = signSessionToken(resUser.user.id, SESSION_SECRET, 60 * 60 * 24 * 30, resUser.tokenVersion || 0);
+      setHostedCookie(req, res, token);
+      log(`google sign-in: ${resUser.user.id} (${resUser.user.email})`);
+      return json(res, 200, { ok: true, user: resUser.user, token });
+    }
+    if (url.pathname === '/api/signup' && req.method === 'POST') {
+      if (!HOSTED_MODE) return json(res, 404, { error: 'Signups are only available in hosted multi-tenant mode.' });
+      const b = await readBody(req);
+      const created = await tenantMgr.createUser({ email: b.email, password: b.password, name: b.name });
+      if (!created.ok) return json(res, created.status, { error: created.error });
+      if (b.inviteToken) {
+        tenantMgr.acceptInvite({ rawToken: b.inviteToken, userId: created.user.id });
+      }
+      syncUserBestEffort(created.user);
+      const token = signSessionToken(created.user.id, SESSION_SECRET, 60 * 60 * 24 * 30, created.tokenVersion || 0);
+      setHostedCookie(req, res, token);
+      log(`new account: ${created.user.id} (${created.user.email})`);
+      return json(res, 201, { ok: true, user: created.user, token });
+    }
+
+    if (url.pathname === '/api/login' && req.method === 'POST') {
+      const b = await readBody(req);
+      if (HOSTED_MODE) {
+        const user = await tenantMgr.verifyUser({ email: b.email, password: b.password });
+        if (!user) {
+          await new Promise(r => setTimeout(r, 200));
+          return json(res, 401, { error: 'Invalid email or password.' });
+        }
+        if (b.inviteToken) {
+          tenantMgr.acceptInvite({ rawToken: b.inviteToken, userId: user.id });
+        }
+        const token = signSessionToken(user.id, SESSION_SECRET, 60 * 60 * 24 * 30, tenantMgr.getTokenVersion(user.id));
+        setHostedCookie(req, res, token);
+        return json(res, 200, { ok: true, user, token });
+      }
+      if (!ADMIN_PW) return json(res, 400, { error: 'No password is set on this server.' });
+      const a = Buffer.from(String(b.password || '').padEnd(72).slice(0, 72));
+      const c = Buffer.from(ADMIN_PW.padEnd(72).slice(0, 72));
+      if (!timingSafeEqual(a, c) || String(b.password || '').length !== ADMIN_PW.length) {
+        await new Promise(r => setTimeout(r, 400));
+        return json(res, 401, { error: 'That password is not right.' });
+      }
+      const secure = originOf(req).startsWith('https') ? ' Secure;' : '';
+      res.setHeader('Set-Cookie',
+        `tb_owner=${singleSessionCookie()}; HttpOnly; SameSite=Lax; Path=/;${secure} Max-Age=${60 * 60 * 24 * 30}`);
+      return json(res, 200, { ok: true });
+    }
+
+    /* ---- Password Reset (non-enumerating, hashed single-use token, 30m TTL) ---- */
+    if (url.pathname === '/api/password/forgot' && req.method === 'POST') {
+      if (!HOSTED_MODE) return json(res, 404, { error: 'Password reset is only available in hosted mode.' });
+      const b = await readBody(req);
+      const email = String(b.email || '').trim().toLowerCase();
+      if (!isValidEmail(email)) return json(res, 400, { error: 'Enter a valid email address.' });
+      const created = tenantMgr.createPasswordReset(email);
+      if (created) {
+        const base = String(process.env.PUBLIC_APP_URL || originOf(req)).replace(/\/+$/, '');
+        const resetUrl = `${base}/reset?token=${encodeURIComponent(created.token)}`;
+        const mail = formatPasswordResetEmail({ name: created.user.name, resetUrl });
+        const sent = await sendEmail({ to: created.user.email, ...mail });
+        log(`password reset requested for ${created.user.id} (${sent.status})`);
+      }
+      // Never disclose whether the email exists and never return the token in the HTTP response.
+      return json(res, 200, {
+        ok: true,
+        message: 'If an account matches that email, a password reset link has been sent. Check your inbox (valid for 30 minutes).',
+      });
+    }
+
+    if (url.pathname === '/api/password/reset' && req.method === 'POST') {
+      if (!HOSTED_MODE) return json(res, 404, { error: 'Password reset is only available in hosted mode.' });
+      const b = await readBody(req);
+      const result = await tenantMgr.consumePasswordReset({ token: b.token, newPassword: b.password });
+      if (!result.ok) {
+        await new Promise(r => setTimeout(r, 200));
+        return json(res, result.status, { error: result.error });
+      }
+      const token = signSessionToken(result.user.id, SESSION_SECRET, 60 * 60 * 24 * 30, result.tokenVersion);
+      setHostedCookie(req, res, token);
+      log(`password reset completed for ${result.user.id}`);
+      return json(res, 200, { ok: true, user: result.user, token });
+    }
+
+    /* ---- Public Custom Domain Branding & Invite Inspection ---- */
+    if (url.pathname === '/api/domain-brand' && req.method === 'GET') {
+      if (!HOSTED_MODE) return json(res, 200, { matched: false });
+      const found = tenantMgr.findTenantByCustomDomain(hostOf(req));
+      if (!found) return json(res, 200, { matched: false });
+      return json(res, 200, {
+        matched: true,
+        branding: { workspaceName: found.branding.workspaceName, accentColor: found.branding.accentColor },
+      });
+    }
+
+    if (url.pathname.startsWith('/api/invite/') && req.method === 'GET') {
+      if (!HOSTED_MODE) return json(res, 404, { error: 'Team invites are only available in hosted mode.' });
+      const tok = url.pathname.slice('/api/invite/'.length).replace(/\/$/, '');
+      const info = tenantMgr.inspectInvite(tok);
+      if (!info) return json(res, 404, { error: 'This invite link is invalid or has expired.' });
+      return json(res, 200, { ok: true, invite: info });
+    }
+
+    if (url.pathname === '/api/logout' && req.method === 'POST') {
+      clearAuthCookies(req, res);
+      return json(res, 200, { ok: true });
+    }
+
+    if (url.pathname === '/api/me' && req.method === 'GET') {
+      const auth = getAdminContext(req);
+      if (!auth.ok) return json(res, auth.status, { error: auth.error, hostedMode: HOSTED_MODE });
+      return json(res, 200, { ok: true, hostedMode: HOSTED_MODE, user: auth.ctx.user,
+        ...(HOSTED_MODE ? {
+          billing: billingStatus(),
+          workspaceId: auth.ctx.workspaceId,
+          role: auth.ctx.role,
+          workspaces: tenantMgr.listWorkspacesForUser(auth.ctx.user.id),
+        } : {}) });
+    }
+
+    /* ---- Account Management Routes (HOSTED_MODE) ---- */
+    if (url.pathname === '/api/account/verify/confirm' && req.method === 'POST') {
+      if (!HOSTED_MODE) return json(res, 404, { error: 'Email verification is only available in hosted mode.' });
+      const b = await readBody(req);
+      const r = tenantMgr.consumeEmailVerification(b.token);
+      if (!r.ok) return json(res, r.status, { error: r.error });
+      syncUserBestEffort(r.user);
+      log(`email verified for ${r.user.id}`);
+      return json(res, 200, { ok: true, user: r.user });
+    }
+
+    if (url.pathname.startsWith('/api/account/')) {
+      if (!HOSTED_MODE) return json(res, 404, { error: 'Account management is only available in hosted mode.' });
+      const auth = getAdminContext(req);
+      if (!auth.ok) return json(res, auth.status, { error: auth.error, needLogin: true });
+      const { ctx } = auth;
+      const part = url.pathname.slice('/api/account/'.length).replace(/\/$/, '');
+
+      if (part === 'profile' && req.method === 'POST') {
+        const b = await readBody(req);
+        const r = tenantMgr.updateProfile(ctx.user.id, { name: b.name });
+        if (!r.ok) return json(res, r.status, { error: r.error });
+        syncUserBestEffort(r.user);
+        return json(res, 200, { ok: true, user: r.user });
+      }
+      if (part === 'password' && req.method === 'POST') {
+        const b = await readBody(req);
+        const r = await tenantMgr.changePassword(ctx.user.id, {
+          currentPassword: b.currentPassword,
+          newPassword: b.newPassword,
+        });
+        if (!r.ok) return json(res, r.status, { error: r.error });
+        const token = signSessionToken(r.user.id, SESSION_SECRET, 60 * 60 * 24 * 30, r.tokenVersion);
+        setHostedCookie(req, res, token);
+        return json(res, 200, { ok: true, user: r.user, token });
+      }
+      if (part === 'verify/send' && req.method === 'POST') {
+        if (ctx.user.emailVerified) {
+          return json(res, 200, { ok: true, alreadyVerified: true, message: 'Your email address is already verified.' });
+        }
+        const created = tenantMgr.createEmailVerification(ctx.user.id);
+        if (!created.ok) return json(res, created.status, { error: created.error });
+        const base = String(process.env.PUBLIC_APP_URL || originOf(req)).replace(/\/+$/, '');
+        const verifyUrl = `${base}/verify?token=${encodeURIComponent(created.token)}`;
+        const mail = formatEmailVerificationEmail({ name: created.user.name, verifyUrl });
+        const sent = await sendEmail({ to: created.user.email, ...mail });
+        log(`email verification sent for ${created.user.id} (${sent.status})`);
+        return json(res, 200, {
+          ok: true,
+          status: sent.status,
+          message: 'Verification email sent. Check your inbox (valid for 24 hours).',
+        });
+      }
+      if (part === 'backups' && req.method === 'GET') {
+        if (!isWorkspaceOwner(ctx)) {
+          return json(res, 403, { error: 'Only the workspace owner can view workspace backups.' });
+        }
+        let backups = null;
+        if (isSqlConfigured()) {
+          try {
+            const sqlRows = await listBackupsInSql(ctx.workspaceId, 15);
+            if (Array.isArray(sqlRows) && sqlRows.length) {
+              backups = sqlRows.map(r => ({
+                id: String(r.id),
+                trigger: r.trigger,
+                createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt || ''),
+              }));
+            }
+          } catch (e) {
+            log('sql backup list fallback:', e.message);
+          }
+        }
+        if (!backups) backups = tenantMgr.listLocalBackups(ctx.workspaceId, 15);
+        return json(res, 200, { ok: true, backups });
+      }
+      if (part === 'backup' && req.method === 'POST') {
+        if (!isWorkspaceOwner(ctx)) {
+          return json(res, 403, { error: 'Only the workspace owner can create workspace backups.' });
+        }
+        const snapshot = buildWorkspaceSnapshot(ctx);
+        const localRec = tenantMgr.createLocalBackup(ctx.workspaceId, 'manual', snapshot);
+        if (isSqlConfigured()) {
+          createBackupInSql({ workspaceId: ctx.workspaceId, trigger: 'manual', snapshotJson: snapshot })
+            .catch(e => log('sql backup write warning:', e.message));
+        }
+        return json(res, 200, { ok: true, backup: localRec });
+      }
+      if (part === 'export' && req.method === 'GET') {
+        if (!isWorkspaceOwner(ctx)) {
+          return json(res, 403, { error: 'Only the workspace owner can export workspace data.' });
+        }
+        const snapshot = buildWorkspaceSnapshot(ctx);
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="turn-board-workspace.json"',
+          'Cache-Control': 'no-store',
+        });
+        return res.end(JSON.stringify(snapshot, null, 2));
+      }
+      if (part === 'delete' && req.method === 'POST') {
+        const b = await readBody(req);
+        const r = await tenantMgr.deleteAccount(ctx.user.id, {
+          password: b.password,
+          confirmText: b.confirmText,
+        });
+        if (!r.ok) return json(res, r.status, { error: r.error });
+        if (isSqlConfigured()) {
+          deleteWorkspaceDataInSql(r.workspaceId, r.ownerUid)
+            .catch(e => log('sql delete cleanup warning:', e.message));
+        }
+        clearAuthCookies(req, res);
+        log(`account deleted: ${r.workspaceId}`);
+        return json(res, 200, { ok: true });
+      }
+      return json(res, 404, { error: 'not found' });
+    }
+
+    /* ---- Stripe Webhook (signed with STRIPE_WEBHOOK_SECRET, no user cookie) ---- */
+    if (url.pathname === '/webhooks/stripe' && req.method === 'POST') {
+      if (!HOSTED_MODE) return json(res, 404, { error: 'Billing webhooks are only enabled in hosted mode.' });
+      const raw = await readRaw(req);
+      const check = verifyStripeWebhookSignature(raw, req.headers['stripe-signature'], process.env.STRIPE_WEBHOOK_SECRET || '');
+      if (!check.ok) return json(res, 400, { error: check.error });
+      let event;
+      try { event = JSON.parse(raw || '{}'); } catch { return json(res, 400, { error: 'Invalid JSON payload.' }); }
+      const type = String(event.type || '');
+      const obj = event.data?.object || {};
+
+      if (type === 'checkout.session.completed') {
+        const userId = obj.client_reference_id || obj.metadata?.userId || null;
+        const paid = obj.payment_status === 'paid' || obj.payment_status === 'no_payment_required';
+        if (userId && paid) {
+          const updated = tenantMgr.upgradeUserToPro(userId, {
+            source: 'stripe',
+            stripeCustomerId: obj.customer || null,
+            stripeSubscriptionId: obj.subscription || null,
+            subscriptionStatus: 'active',
+          });
+          if (updated) { syncUserBestEffort(updated); log(`billing: ${updated.id} upgraded to Pro via Stripe checkout`); }
+        }
+      } else if (type === 'customer.subscription.created' || type === 'customer.subscription.updated' || type === 'customer.subscription.deleted') {
+        const status = type === 'customer.subscription.deleted' ? 'canceled' : String(obj.status || 'canceled');
+        const updated = tenantMgr.syncStripeSubscription({
+          userId: obj.metadata?.userId || null,
+          stripeCustomerId: obj.customer || null,
+          stripeSubscriptionId: obj.id || null,
+          subscriptionStatus: status,
+          active: isActiveSubscriptionStatus(status),
+        });
+        if (updated) { syncUserBestEffort(updated); log(`billing: ${updated.id} subscription ${status} -> plan=${updated.plan}`); }
+      } else if (type === 'invoice.payment_failed') {
+        const updated = tenantMgr.syncStripeSubscription({
+          stripeCustomerId: obj.customer || null,
+          stripeSubscriptionId: obj.subscription || null,
+          subscriptionStatus: 'past_due',
+          active: false,
+        });
+        if (updated) { syncUserBestEffort(updated); log(`billing: ${updated.id} invoice failed -> plan=${updated.plan}`); }
+      }
+      return json(res, 200, { received: true });
+    }
+
+    /* ---- Twilio Inbound SMS Webhook (handles STOP/START opt-out compliance) ---- */
+    if (url.pathname === '/webhooks/twilio/sms' && req.method === 'POST') {
+      const raw = await readRaw(req);
+      const ct = String(req.headers['content-type'] || '').toLowerCase();
+      let params;
+      if (ct.includes('application/json')) {
+        let obj = {};
+        try { obj = JSON.parse(raw || '{}'); } catch { return json(res, 400, { error: 'Invalid JSON payload.' }); }
+        params = new URLSearchParams();
+        for (const [k, v] of Object.entries(obj)) params.set(k, String(v ?? ''));
+      } else {
+        params = new URLSearchParams(raw);
+      }
+
+      const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+      if (authToken) {
+        const requestUrl = `${originOf(req)}${req.url}`;
+        const sigCheck = verifyTwilioWebhookSignature({
+          requestUrl,
+          params,
+          signature: req.headers['x-twilio-signature'],
+          authToken,
+        });
+        if (!sigCheck.ok) {
+          return json(res, 403, { error: sigCheck.error });
+        }
+      }
+
+      const fromPhone = normalizePhone(params.get('From') || params.get('from') || '');
+      if (!fromPhone) {
+        return json(res, 400, { error: 'Missing or invalid From phone number.' });
+      }
+      const msgBody = String(params.get('Body') || params.get('body') || '').trim();
+      const optOutType = String(params.get('OptOutType') || params.get('optOutType') || '').trim().toUpperCase();
+
+      const updateMatchingCleaners = (optedOut) => {
+        const applyCtx = (ctx) => {
+          let dirty = false;
+          for (const c of (ctx.config.cleaners || [])) {
+            if (normalizePhone(c.phone) === fromPhone) {
+              c.smsOptOut = optedOut;
+              if (optedOut) c.smsOptOutAt = new Date().toISOString();
+              else delete c.smsOptOutAt;
+              dirty = true;
+            }
+          }
+          if (dirty) ctx.saveConfig();
+        };
+        if (HOSTED_MODE && tenantMgr) {
+          for (const uid of tenantMgr.listUserIds()) applyCtx(tenantMgr.getTenant(uid));
+        } else if (singleCtx) {
+          applyCtx(singleCtx);
+        }
+      };
+
+      if (isSmsStopMessage(msgBody, optOutType)) {
+        smsOptOutStore.markOptOut(fromPhone, optOutType || msgBody || 'STOP');
+        updateMatchingCleaners(true);
+        log(`twilio sms opt-out recorded for ${fromPhone}`);
+      } else if (isSmsStartMessage(msgBody, optOutType)) {
+        smsOptOutStore.clearOptOut(fromPhone);
+        updateMatchingCleaners(false);
+        log(`twilio sms opt-in restored for ${fromPhone}`);
+      }
+
+      res.writeHead(200, { 'Content-Type': 'text/xml; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
+    }
+
+    /* ---- Authenticated Billing Routes (Stripe Checkout, Portal, Sync, License Redeem) ---- */
+    if (url.pathname.startsWith('/api/billing/')) {
+      if (!HOSTED_MODE) return json(res, 404, { error: 'Billing is only available in hosted multi-tenant mode.' });
+      const auth = getAdminContext(req);
+      if (!auth.ok) return json(res, auth.status, { error: auth.error, needLogin: true });
+      const { ctx } = auth;
+      const part = url.pathname.slice('/api/billing/'.length);
+
+      if (part === 'status' && req.method === 'GET') {
+        return json(res, 200, { ok: true, billing: billingStatus(), user: ctx.user });
+      }
+      if (!isWorkspaceOwner(ctx)) {
+        return json(res, 403, { error: 'Only the workspace owner can manage billing. Switch to your personal workspace to upgrade your own account.' });
+      }
+      if (part === 'checkout' && req.method === 'POST') {
+        if (!billingStatus().stripeConfigured) {
+          return json(res, 503, { error: 'Stripe Checkout is not configured on this server yet. Set STRIPE_SECRET_KEY and STRIPE_PRICE_ID, or redeem a Pro license key.' });
+        }
+        const rawUser = tenantMgr.getRawUserById(ctx.user.id);
+        const session = await createCheckoutSession({ user: rawUser, origin: originOf(req) });
+        return json(res, 200, { ok: true, url: session.url, sessionId: session.id });
+      }
+      if (part === 'portal' && req.method === 'POST') {
+        if (!process.env.STRIPE_SECRET_KEY) {
+          return json(res, 503, { error: 'Stripe is not configured on this server.' });
+        }
+        const rawUser = tenantMgr.getRawUserById(ctx.user.id);
+        if (!rawUser?.stripeCustomerId) {
+          return json(res, 400, { error: 'No Stripe subscription is linked to this account yet.' });
+        }
+        const portal = await createPortalSession({ customerId: rawUser.stripeCustomerId, origin: originOf(req) });
+        return json(res, 200, { ok: true, url: portal.url });
+      }
+      if (part === 'sync' && req.method === 'POST') {
+        const b = await readBody(req);
+        if (!process.env.STRIPE_SECRET_KEY) {
+          return json(res, 503, { error: 'Stripe is not configured on this server.' });
+        }
+        const session = await retrieveCheckoutSession(b.sessionId);
+        const ownerId = session.client_reference_id || session.metadata?.userId || '';
+        if (ownerId !== ctx.user.id) {
+          return json(res, 403, { error: 'That checkout session does not belong to your account.' });
+        }
+        const paid = session.payment_status === 'paid' || session.payment_status === 'no_payment_required';
+        if (!paid) {
+          return json(res, 400, { error: 'Payment has not completed yet. Please refresh in a moment.' });
+        }
+        const updated = tenantMgr.upgradeUserToPro(ctx.user.id, {
+          source: 'stripe',
+          stripeCustomerId: session.customer || null,
+          stripeSubscriptionId: session.subscription || null,
+          subscriptionStatus: 'active',
+        });
+        syncUserBestEffort(updated);
+        log(`billing: ${updated.id} verified Checkout session -> Pro`);
+        return json(res, 200, { ok: true, user: updated });
+      }
+      if (part === 'redeem' && req.method === 'POST') {
+        const b = await readBody(req);
+        const result = licenseStore.redeem({ rawKey: b.licenseKey, userId: ctx.user.id });
+        if (!result.ok) {
+          await new Promise(r => setTimeout(r, 200));
+          return json(res, result.status, { error: result.error });
+        }
+        const updated = tenantMgr.upgradeUserToPro(ctx.user.id, {
+          source: 'license',
+          licenseLabel: result.label,
+        });
+        syncUserBestEffort(updated);
+        log(`billing: ${updated.id} unlocked Pro via license (${result.label})`);
+        return json(res, 200, { ok: true, user: updated, alreadyOwned: !!result.alreadyOwned });
+      }
+      return json(res, 404, { error: 'not found' });
+    }
+
+    /* ---- Public demo (strictly isolated from all tenant/real data) ---- */
+    if (url.pathname === '/api/demo') {
+      const now = new Date().toISOString();
+      const doors = [], jobs = [];
+      for (const [key, u] of Object.entries(SAMPLE_UNITS)) {
+        const ics = sampleFeed(key);
+        const linen = key === 'harbour'
+          ? { status: 'offsite', where: 'Soap & Suds on 4th', note: 'Two bags, ready after 10am',
+              by: 'Rosa M.', via: 'phone', at: now }
+          : null;
+        const st = { ics, linen, failures: 0, lastOk: now, seenUids: null };
+        const door = { id: key, name: u.name, who: u.who, cleaner: u.cleaner,
+          minutes: u.minutes, checkout: u.checkout, checkin: u.checkin };
+        doors.push({ ...door, ics, events: parseFeed(ics).length, failures: 0, lastOk: now, linen, checklist: [...DEFAULT_CHECKLIST] });
+        jobs.push(...jobsFor(door, st, null));
+      }
+      jobs.sort((a, b) => a.date.localeCompare(b.date));
+      const sampleCleaners = [
+        { name: 'Rosa M.', email: 'rosa@example.com', phone: '+15550101234', channels: ['email', 'sms'], notifyEnabled: true, link: '' },
+        { name: 'Ade K.', email: 'ade@example.com', phone: '', channels: ['email'], notifyEnabled: true, link: '' },
+      ];
+      const firstHarbour = jobs.find(j => j.doorId === 'harbour' && j.kind === 'sameday') || jobs[0];
+      const sampleLog = firstHarbour ? [
+        { id: 'sm1', at: now, trigger: 'auto', door: firstHarbour.door, date: firstHarbour.date, kind: firstHarbour.kind,
+          cleaner: 'Rosa M.', channel: 'sms', to: '+15550101234', status: 'preview', provider: 'twilio',
+          summary: `Turn Board: SAME-DAY ${firstHarbour.door} on ${firstHarbour.date}, ${firstHarbour.from}-${firstHarbour.to}. Pick up linen: Soap & Suds on 4th.` },
+        { id: 'sm2', at: now, trigger: 'auto', door: firstHarbour.door, date: firstHarbour.date, kind: firstHarbour.kind,
+          cleaner: 'Rosa M.', channel: 'email', to: 'rosa@example.com', status: 'preview', provider: 'resend',
+          summary: `[Same-Day Turn] ${firstHarbour.door} — ${firstHarbour.date} (${firstHarbour.from}–${firstHarbour.to})` },
+      ] : [];
+      return json(res, 200, { demo: true, hostedMode: HOSTED_MODE, lastPoll: now, doors, jobs,
+        completions: {},
+        changes: [], cleaners: sampleCleaners, shares: [],
+        notifications: { enabled: true, sameDayOnly: false, includeLinenNotes: true,
+          providers: providerStatus(), log: sampleLog, notified: {} },
+        webhook: { configured: false, signed: false, path: null },
+        hookLog: [], canSetUp: false, needLogin: false });
+    }
+
+    if (url.pathname === '/sample.ics') {
+      const text = sampleFeed(url.searchParams.get('unit') || 'harbour');
+      if (!text) return json(res, 404, { error: 'unknown sample unit', known: Object.keys(SAMPLE_UNITS) });
+      res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8',
+        'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+      return res.end(text);
+    }
+
+    /* ---- Authenticated dashboard state ---- */
+    if (url.pathname === '/api/state') {
+      const auth = getAdminContext(req);
+      if (!auth.ok) {
+        return json(res, 200, HOSTED_MODE
+          ? { needLogin: true, canSetUp: false, hostedMode: true }
+          : { needLogin: true, canSetUp: false });
+      }
+      const { ctx } = auth;
+      const payload = {
+        lastPoll: ctx.store.lastPoll,
+        doors: (ctx.config.doors || []).map(d => {
+          const st = ctx.store.doors[d.id] || {};
+          return { ...d, ical: undefined, ics: st.ics || '',
+            checklist: normalizeChecklist(d.checklist),
+            events: st.ics ? parseFeed(st.ics).length : 0,
+            failures: st.failures || 0, lastOk: st.lastOk || null, linen: st.linen || null };
+        }),
+        jobs: allJobs(ctx).filter(j => j.date >= today()),
+        completions: ctx.store.completions || {},
+        changes: (ctx.store.changes || []).slice(0, 50),
+        cleaners: (ctx.config.cleaners || []).map(c => ({
+          name: c.name,
+          link: `/c/${c.token}`,
+          email: c.email || '',
+          phone: c.phone || '',
+          channels: normalizeChannels(c.channels),
+          notifyEnabled: c.notifyEnabled !== false,
+          smsConsent: Boolean(c.smsConsent),
+          smsOptedOut: Boolean(c.smsOptOut || smsOptOutStore.isOptedOut(c.phone)),
+        })),
+        shares: (ctx.config.shares || []).map(s => ({ id: s.id, name: s.name, link: `/s/${s.token}`,
+          properties: s.properties || [], note: s.note || '' })),
+        notifications: {
+          ...notificationSettings(ctx),
+          usage: notificationUsageInfo(ctx),
+          providers: providerStatus(),
+          log: (ctx.store.notificationLog || []).slice(0, 40),
+          notified: ctx.store.notified || {},
+        },
+        webhook: { configured: !!(ctx.config.webhook && ctx.config.webhook.secret),
+          signed: !!(ctx.config.webhook && ctx.config.webhook.hmacSecret),
+          path: ctx.config.webhook && ctx.config.webhook.secret ? `/hooks/linen/${ctx.config.webhook.secret}` : null },
+        hookLog: (ctx.store.hookLog || []).slice(0, 12),
+        canSetUp: canWriteWorkspace(ctx),
+        needLogin: false,
+      };
+      if (HOSTED_MODE) {
+        const brand = brandingFor(ctx);
+        payload.hostedMode = true;
+        payload.user = ctx.user;
+        payload.workspace = {
+          id: ctx.workspaceId,
+          role: ctx.role,
+          plan: workspacePlan(ctx),
+          propertyLimit: workspacePlan(ctx) === 'pro' ? null : (ctx.workspaceOwner?.propertyLimit ?? FREE_PROPERTY_LIMIT),
+          branding: brand,
+          publicOrigin: brand.customDomain ? `https://${brand.customDomain}` : originOf(req),
+        };
+        payload.workspaces = tenantMgr.listWorkspacesForUser(ctx.user.id);
+        payload.team = tenantMgr.listTeam(ctx.workspaceId);
+        payload.billing = billingStatus();
+      }
+      return json(res, 200, payload);
+    }
+
+    /* ---- Team Workspaces & Branding Routes (HOSTED_MODE) ---- */
+    if (url.pathname.startsWith('/api/team')) {
+      if (!HOSTED_MODE) return json(res, 404, { error: 'Team workspaces are only available in hosted multi-tenant mode.' });
+      const auth = getAdminContext(req);
+      if (!auth.ok) return json(res, auth.status, { error: auth.error, needLogin: true });
+      const { ctx } = auth;
+      const part = url.pathname.slice('/api/team'.length).replace(/^\//, '');
+
+      if (!part && req.method === 'GET') {
+        return json(res, 200, {
+          ok: true,
+          workspaceId: ctx.workspaceId,
+          role: ctx.role,
+          workspaces: tenantMgr.listWorkspacesForUser(ctx.user.id),
+          ...tenantMgr.listTeam(ctx.workspaceId),
+        });
+      }
+      const b = await readBody(req);
+      if (part === 'switch' && req.method === 'POST') {
+        const resSw = tenantMgr.setActiveWorkspace(ctx.user.id, b.workspaceId);
+        if (!resSw.ok) return json(res, resSw.status, { error: resSw.error });
+        return json(res, 200, resSw);
+      }
+      if (part === 'accept' && req.method === 'POST') {
+        const resAcc = tenantMgr.acceptInvite({ rawToken: b.token, userId: ctx.user.id });
+        if (!resAcc.ok) return json(res, resAcc.status, { error: resAcc.error });
+        return json(res, 200, resAcc);
+      }
+      if (!isWorkspaceOwner(ctx)) {
+        return json(res, 403, { error: 'Only the workspace owner can manage team members and invites.' });
+      }
+      if (part === 'invite' && req.method === 'POST') {
+        const resInv = tenantMgr.createInvite({
+          workspaceId: ctx.workspaceId,
+          email: b.email,
+          role: b.role || 'cohost',
+          createdBy: ctx.user.id,
+        });
+        if (!resInv.ok) return json(res, resInv.status, { error: resInv.error });
+        const brand = brandingFor(ctx);
+        const base = String(process.env.PUBLIC_APP_URL || originOf(req)).replace(/\/+$/, '');
+        const inviteUrl = `${base}/invite/${encodeURIComponent(resInv.token)}`;
+        const mail = formatTeamInviteEmail({
+          inviterName: ctx.user.name || ctx.user.email,
+          workspaceName: brand.workspaceName,
+          role: resInv.invite.role,
+          inviteUrl,
+        });
+        const sent = await sendEmail({ to: resInv.invite.email, replyTo: ctx.user.email, ...mail });
+        return json(res, 200, {
+          ok: true,
+          invite: resInv.invite,
+          inviteLink: `/invite/${resInv.token}`,
+          emailStatus: sent.status,
+        });
+      }
+      if (part === 'invite/revoke' && req.method === 'POST') {
+        const r = tenantMgr.revokeInvite({ workspaceId: ctx.workspaceId, inviteId: b.inviteId });
+        if (!r.ok) return json(res, r.status, { error: r.error });
+        return json(res, 200, { ok: true });
+      }
+      if (part === 'member/role' && req.method === 'POST') {
+        const r = tenantMgr.updateMemberRole({ workspaceId: ctx.workspaceId, targetUserId: b.userId, role: b.role });
+        if (!r.ok) return json(res, r.status, { error: r.error });
+        return json(res, 200, { ok: true });
+      }
+      if (part === 'member/remove' && req.method === 'POST') {
+        const r = tenantMgr.removeMember({ workspaceId: ctx.workspaceId, targetUserId: b.userId });
+        if (!r.ok) return json(res, r.status, { error: r.error });
+        return json(res, 200, { ok: true });
+      }
+      return json(res, 404, { error: 'not found' });
+    }
+
+    if (url.pathname === '/api/branding') {
+      if (!HOSTED_MODE) return json(res, 404, { error: 'Workspace branding is only available in hosted multi-tenant mode.' });
+      const auth = getAdminContext(req);
+      if (!auth.ok) return json(res, auth.status, { error: auth.error, needLogin: true });
+      const { ctx } = auth;
+      if (req.method === 'GET') {
+        return json(res, 200, { ok: true, branding: brandingFor(ctx), isPro: workspacePlan(ctx) === 'pro' });
+      }
+      if (req.method === 'POST') {
+        if (!isWorkspaceOwner(ctx)) {
+          return json(res, 403, { error: 'Only the workspace owner can update branding and custom domains.' });
+        }
+        const b = await readBody(req);
+        const r = tenantMgr.updateBranding(ctx.workspaceId, {
+          workspaceName: b.workspaceName,
+          accentColor: b.accentColor,
+          customDomain: b.customDomain,
+        });
+        if (!r.ok) return json(res, r.status, { error: r.error, ...(r.code ? { code: r.code } : {}) });
+        return json(res, 200, { ok: true, branding: r.branding });
+      }
+      return json(res, 405, { error: 'method not allowed' });
+    }
+
+    /* ---- Owner/tenant-only actions ---- */
+    if (['/api/poll', '/api/sync', '/api/linen', '/api/changes/seen', '/api/hooks/log',
+         '/api/notifications/test', '/api/notifications/send', '/api/notifications/log']
+          .includes(url.pathname)) {
+      const auth = getAdminContext(req);
+      if (!auth.ok) return json(res, auth.status, { error: auth.error, needLogin: HOSTED_MODE || !!ADMIN_PW });
+      const { ctx } = auth;
+
+      if (url.pathname === '/api/notifications/log' && req.method === 'GET') {
+        return json(res, 200, { providers: providerStatus(), settings: notificationSettings(ctx),
+          usage: notificationUsageInfo(ctx),
+          deliveries: (ctx.store.notificationLog || []).slice(0, 60) });
+      }
+      if (req.method === 'POST' && !canWriteWorkspace(ctx)) {
+        return json(res, 403, { error: 'Viewers have read-only access in this workspace.' });
+      }
+      if (url.pathname === '/api/notifications/test' && req.method === 'POST') {
+        const b = await readBody(req);
+        const cleaner = findCleanerByName(ctx, b.cleanerName || b.name);
+        if (!cleaner) return json(res, 404, { error: 'No cleaner found with that name.' });
+        const upcoming = allJobs(ctx).find(j => j.who.toLowerCase() === cleaner.name.toLowerCase() && j.date >= today());
+        const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+        const sampleJob = upcoming || {
+          id: 'test:' + Date.now().toString(36),
+          doorId: 'test',
+          door: (ctx.config.doors || [])[0]?.name || 'Sample Property',
+          who: cleaner.name,
+          date: tomorrow,
+          kind: 'sameday',
+          slack: 0,
+          minutes: 120,
+          from: '11:00',
+          to: '15:00',
+          linen: null,
+          linenPick: null,
+          linenStuck: false,
+        };
+        const chs = b.channel ? [b.channel] : null;
+        const resNotify = await notifyForJob(sampleJob, {
+          ctx,
+          cleaner,
+          trigger: 'test',
+          channels: chs,
+          isTest: true,
+          origin: originOf(req),
+          force: true,
+        });
+        if (resNotify.skipped) return json(res, 400, { error: resNotify.reason });
+        return json(res, 200, { ok: resNotify.ok, results: resNotify.results });
+      }
+      if (url.pathname === '/api/notifications/send' && req.method === 'POST') {
+        const b = await readBody(req);
+        const job = allJobs(ctx).find(j => j.id === b.jobId);
+        if (!job) return json(res, 404, { error: 'Turnover job not found.' });
+        const resNotify = await notifyForJob(job, {
+          ctx,
+          trigger: 'manual',
+          channels: Array.isArray(b.channels) ? b.channels : null,
+          origin: originOf(req),
+          force: b.force !== false,
+        });
+        if (resNotify.skipped) return json(res, 400, { error: resNotify.reason });
+        return json(res, 200, { ok: resNotify.ok, results: resNotify.results });
+      }
+      if (url.pathname === '/api/poll' && req.method === 'POST') {
+        return json(res, 200, { results: await pollTenant(ctx) });
+      }
+      if (url.pathname === '/api/sync' && req.method === 'POST') {
+        const b = await readBody(req);
+        return json(res, 200, await syncConnecteam({ dryRun: !!b.dryRun || DRY, ctx }));
+      }
+      if (url.pathname === '/api/linen' && req.method === 'POST') {
+        const b = await readBody(req);
+        const st = ctx.store.doors[b.doorId];
+        if (!st) return json(res, 404, { error: 'unknown door' });
+        const status = normaliseStatus(b.status) || 'unknown';
+        const door = (ctx.config.doors || []).find(d => d.id === b.doorId);
+        return json(res, 200, { ok: true, linen: setLinen(ctx, door, { ...b, status, by: b.by || 'you', via: 'ui' }) });
+      }
+      if (url.pathname === '/api/changes/seen' && req.method === 'POST') {
+        ctx.store.changes = []; ctx.saveStore(); return json(res, 200, { ok: true });
+      }
+      if (url.pathname === '/api/hooks/log') {
+        return json(res, 200, { deliveries: ctx.store.hookLog || [] });
+      }
+    }
+
+    /* ---- Setup (tenant-scoped) ---- */
+    if (url.pathname.startsWith('/api/setup')) {
+      const auth = getAdminContext(req);
+      if (!auth.ok) return json(res, auth.status, { error: auth.error, needLogin: HOSTED_MODE || !!ADMIN_PW });
+      const { ctx } = auth;
+      const part = url.pathname.slice('/api/setup'.length).replace(/^\//, '');
+
+      if (!part && req.method === 'GET') {
+        const ct = ctx.config.connecteam || {};
+        return json(res, 200, {
+          timezone: ctx.config.timezone || 'America/New_York',
+          pollMinutes: ctx.config.pollMinutes || 30,
+          properties: (ctx.config.doors || []).map(d => {
+            const st = ctx.store.doors[d.id] || {};
+            return { ...d, events: st.ics ? parseFeed(st.ics).length : 0,
+              failures: st.failures || 0, lastOk: st.lastOk || null };
+          }),
+          cleaners: (ctx.config.cleaners || []).map(c => ({ name: c.name, token: c.token, link: `/c/${c.token}`,
+            email: c.email || '', phone: c.phone || '', channels: normalizeChannels(c.channels),
+            smsConsent: Boolean(c.smsConsent),
+            smsOptedOut: Boolean(c.smsOptOut || smsOptOutStore.isOptedOut(c.phone)) })),
+          webhook: { on: !!(ctx.config.webhook && ctx.config.webhook.secret),
+            path: ctx.config.webhook?.secret ? `/hooks/linen/${ctx.config.webhook.secret}` : null,
+            signed: !!ctx.config.webhook?.hmacSecret },
+          connecteam: { schedulerId: ct.schedulerId || null, hasKey: !!ct.apiKey,
+            userIdByDoor: ct.userIdByDoor || {} },
+        });
+      }
+      if (req.method === 'POST' && !canWriteWorkspace(ctx)) {
+        return json(res, 403, { error: 'Viewers have read-only access in this workspace.' });
+      }
+      if (part === 'check' && req.method === 'POST') {
+        const b = await readBody(req);
+        const checked = await inspectCalendar(b.ical || '');
+        if (!checked.ok && checked.blocked) {
+          return json(res, 400, checked);
+        }
+        return json(res, 200, checked);
+      }
+      if (part === 'property' && req.method === 'POST') {
+        const b = await readBody(req);
+        const name = String(b.name || '').trim();
+        if (!name) return json(res, 400, { error: 'Give the property a name.' });
+        ctx.config.doors ||= [];
+        let door = b.id ? ctx.config.doors.find(d => d.id === b.id) : null;
+
+        // Enforce Free-tier 1-property limit in hosted multi-tenant mode when adding a new property.
+        if (HOSTED_MODE && !door && ctx.workspaceOwner) {
+          const plan = workspacePlan(ctx);
+          const limit = plan === 'pro' ? Infinity : (ctx.workspaceOwner.propertyLimit ?? FREE_PROPERTY_LIMIT);
+          if (ctx.config.doors.length >= limit) {
+            return json(res, 403, {
+              error: `Free plan includes ${limit} propert${limit === 1 ? 'y' : 'ies'}. Upgrade to Pro for unlimited properties.`,
+              code: 'PROPERTY_LIMIT',
+              limit,
+              plan,
+            });
+          }
+        }
+
+        const check = await inspectCalendar(b.ical || '');
+        if (!check.ok) return json(res, 400, { error: check.error });
+        const fields = { name, ical: b.ical, who: b.who || '', cleaner: b.cleaner || '',
+          minutes: Math.max(15, +b.minutes || 120), checkout: b.checkout || '11:00',
+          checkin: b.checkin || '15:00', externalId: b.externalId || undefined,
+          checklist: b.checklist !== undefined ? normalizeChecklist(b.checklist) : (door?.checklist ? normalizeChecklist(door.checklist) : [...DEFAULT_CHECKLIST]) };
+        if (door) Object.assign(door, fields);
+        else { door = { id: freeId(ctx, slug(name)), ...fields }; ctx.config.doors.push(door); }
+        ctx.saveConfig();
+        await pollDoor(door, fetch, ctx);
+        ctx.saveStore();
+        return json(res, 200, { ok: true, property: door, calendar: check });
+      }
+      if (part === 'property/delete' && req.method === 'POST') {
+        const b = await readBody(req);
+        ctx.config.doors ||= [];
+        const i = ctx.config.doors.findIndex(d => d.id === b.id);
+        if (i < 0) return json(res, 404, { error: 'No such property.' });
+        const [gone] = ctx.config.doors.splice(i, 1);
+        delete ctx.store.doors[gone.id];
+        ctx.saveConfig(); ctx.saveStore();
+        return json(res, 200, { ok: true });
+      }
+      if (part === 'cleaner' && req.method === 'POST') {
+        const b = await readBody(req);
+        const name = String(b.name || '').trim();
+        if (!name) return json(res, 400, { error: 'Give the cleaner a name.' });
+        const email = String(b.email || '').trim();
+        if (email && !isValidEmail(email)) return json(res, 400, { error: 'That does not look like a valid email address.' });
+        const phoneRaw = String(b.phone || '').trim();
+        const phone = phoneRaw ? normalizePhone(phoneRaw) : '';
+        if (phoneRaw && !phone) return json(res, 400, { error: 'Use international phone format with country code, e.g. +15551234567.' });
+        let channels = normalizeChannels(b.channels);
+        if (!channels.length && b.channels === undefined) {
+          if (email) channels.push('email');
+          if (phone && b.smsConsent === true) channels.push('sms');
+        }
+        const wantsSms = channels.includes('sms');
+        if (wantsSms && !phone) {
+          return json(res, 400, { error: 'Enter a mobile phone number in international format (e.g. +15551234567) to enable SMS alerts.' });
+        }
+        if (wantsSms && b.smsConsent !== true) {
+          return json(res, 400, { error: 'Confirm that this cleaner has consented to receive SMS turnover alerts before enabling SMS.' });
+        }
+        ctx.config.cleaners ||= [];
+        if (ctx.config.cleaners.some(c => c.name.toLowerCase() === name.toLowerCase()))
+          return json(res, 400, { error: 'There is already a cleaner with that name.' });
+        const c = {
+          name,
+          token: newSecret(),
+          email,
+          phone,
+          channels,
+          notifyEnabled: b.notifyEnabled !== false,
+          smsConsent: b.smsConsent === true,
+          smsConsentAt: b.smsConsent === true ? new Date().toISOString() : null,
+          smsOptOut: phone ? smsOptOutStore.isOptedOut(phone) : false,
+        };
+        ctx.config.cleaners.push(c); ctx.saveConfig();
+        return json(res, 200, { ok: true, cleaner: { ...c, smsOptedOut: Boolean(c.smsOptOut), link: `/c/${c.token}` } });
+      }
+      if (part === 'cleaner/update' && req.method === 'POST') {
+        const b = await readBody(req);
+        const target = String(b.originalName || b.name || '').trim();
+        const c = (ctx.config.cleaners || []).find(x => x.name.toLowerCase() === target.toLowerCase());
+        if (!c) return json(res, 404, { error: 'No such cleaner.' });
+        let nextEmail = c.email || '';
+        if (b.email !== undefined) {
+          nextEmail = String(b.email || '').trim();
+          if (nextEmail && !isValidEmail(nextEmail)) return json(res, 400, { error: 'That does not look like a valid email address.' });
+        }
+        let nextPhone = c.phone || '';
+        if (b.phone !== undefined) {
+          const phoneRaw = String(b.phone || '').trim();
+          nextPhone = phoneRaw ? normalizePhone(phoneRaw) : '';
+          if (phoneRaw && !nextPhone) return json(res, 400, { error: 'Use international phone format with country code, e.g. +15551234567.' });
+        }
+        const nextChannels = b.channels !== undefined ? normalizeChannels(b.channels) : normalizeChannels(c.channels);
+        const phoneChanged = nextPhone !== (c.phone || '');
+        const wantsSms = nextChannels.includes('sms');
+        if (wantsSms && !nextPhone) {
+          return json(res, 400, { error: 'Enter a mobile phone number in international format (e.g. +15551234567) to enable SMS alerts.' });
+        }
+        if (wantsSms && (b.smsConsent === false || ((!c.smsConsent || phoneChanged) && b.smsConsent !== true))) {
+          return json(res, 400, { error: 'Confirm that this cleaner has consented to receive SMS turnover alerts before enabling SMS.' });
+        }
+        c.email = nextEmail;
+        c.phone = nextPhone;
+        c.channels = nextChannels;
+        if (b.notifyEnabled !== undefined) c.notifyEnabled = !!b.notifyEnabled;
+        if (b.smsConsent === true) {
+          c.smsConsent = true;
+          if (!c.smsConsentAt || phoneChanged) c.smsConsentAt = new Date().toISOString();
+        } else if (b.smsConsent === false) {
+          c.smsConsent = false;
+          c.smsConsentAt = null;
+        }
+        c.smsOptOut = c.phone ? smsOptOutStore.isOptedOut(c.phone) : false;
+        ctx.saveConfig();
+        return json(res, 200, { ok: true, cleaner: { ...c, smsOptedOut: Boolean(c.smsOptOut), link: `/c/${c.token}` } });
+      }
+      if (part === 'cleaner/newlink' && req.method === 'POST') {
+        const b = await readBody(req);
+        const c = (ctx.config.cleaners || []).find(x => x.name === b.name);
+        if (!c) return json(res, 404, { error: 'No such cleaner.' });
+        c.token = newSecret(); ctx.saveConfig();
+        return json(res, 200, { ok: true, cleaner: { ...c, link: `/c/${c.token}` } });
+      }
+      if (part === 'cleaner/delete' && req.method === 'POST') {
+        const b = await readBody(req);
+        ctx.config.cleaners = (ctx.config.cleaners || []).filter(c => c.name !== b.name);
+        for (const d of (ctx.config.doors || [])) if (d.cleaner === b.name) d.cleaner = '';
+        ctx.saveConfig();
+        return json(res, 200, { ok: true });
+      }
+      if (part === 'notifications' && req.method === 'POST') {
+        const b = await readBody(req);
+        ctx.config.notifications ||= {};
+        if (b.enabled !== undefined) ctx.config.notifications.enabled = !!b.enabled;
+        if (b.sameDayOnly !== undefined) ctx.config.notifications.sameDayOnly = !!b.sameDayOnly;
+        if (b.includeLinenNotes !== undefined) ctx.config.notifications.includeLinenNotes = !!b.includeLinenNotes;
+        if (b.replyTo !== undefined) {
+          const rt = String(b.replyTo || '').trim();
+          if (rt && !isValidEmail(rt)) {
+            return json(res, 400, { error: 'Enter a valid Reply-To email address.' });
+          }
+          ctx.config.notifications.replyTo = rt;
+        }
+        ctx.saveConfig();
+        return json(res, 200, { ok: true, notifications: { ...notificationSettings(ctx), usage: notificationUsageInfo(ctx), providers: providerStatus() } });
+      }
+      if (part === 'webhook' && req.method === 'POST') {
+        const b = await readBody(req);
+        ctx.config.webhook ||= {};
+        if (b.on === false) { ctx.config.webhook = {} }
+        else {
+          if (!ctx.config.webhook.secret || b.regenerate) ctx.config.webhook.secret = newSecret();
+          if (b.signed === true && !ctx.config.webhook.hmacSecret) ctx.config.webhook.hmacSecret = newSecret();
+          if (b.signed === false) delete ctx.config.webhook.hmacSecret;
+        }
+        ctx.saveConfig();
+        return json(res, 200, { ok: true, webhook: { on: !!ctx.config.webhook.secret,
+          path: ctx.config.webhook.secret ? `/hooks/linen/${ctx.config.webhook.secret}` : null,
+          signed: !!ctx.config.webhook.hmacSecret, hmacSecret: ctx.config.webhook.hmacSecret || null } });
+      }
+      if (part === 'connecteam' && req.method === 'POST') {
+        const b = await readBody(req);
+        ctx.config.connecteam ||= {};
+        if (b.schedulerId !== undefined) ctx.config.connecteam.schedulerId = +b.schedulerId || 0;
+        if (b.apiKey) ctx.config.connecteam.apiKey = String(b.apiKey);
+        if (b.clearKey) delete ctx.config.connecteam.apiKey;
+        if (b.userIdByDoor) ctx.config.connecteam.userIdByDoor = b.userIdByDoor;
+        ctx.config.connecteam.timezone ||= ctx.config.timezone;
+        ctx.saveConfig();
+        return json(res, 200, { ok: true, schedulerId: ctx.config.connecteam.schedulerId || null,
+          hasKey: !!ctx.config.connecteam.apiKey });
+      }
+      if (part === 'general' && req.method === 'POST') {
+        const b = await readBody(req);
+        if (b.timezone) ctx.config.timezone = String(b.timezone);
+        if (b.pollMinutes) ctx.config.pollMinutes = Math.max(5, +b.pollMinutes || 30);
+        ctx.saveConfig();
+        return json(res, 200, { ok: true, timezone: ctx.config.timezone, pollMinutes: ctx.config.pollMinutes });
+      }
+      return json(res, 404, { error: 'not found' });
+    }
+
+    /* ---- Public share links ---- */
+    if (url.pathname.startsWith('/s/')) {
+      let tok = url.pathname.slice(3).replace(/\/$/, '');
+      const wantsIcs = tok.endsWith('.ics');
+      if (wantsIcs) tok = tok.slice(0, -4);
+      const found = resolveShareToken(tok);
+      if (!found) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('That link is not recognised.') }
+      if (wantsIcs) {
+        res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8',
+          'Content-Disposition': `inline; filename="${(found.share.name || 'cleaning').replace(/[^a-z0-9]+/gi, '-')}.ics"`,
+          'Cache-Control': 'no-cache' });
+        return res.end(shareIcs(found.ctx, found.share));
+      }
+      const file = join(HERE, '..', 'shared.html');
+      if (!existsSync(file)) { res.writeHead(500); return res.end('shared.html missing') }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end('<!doctype html><html><head><meta charset="utf-8">'
+        + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+        + '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}img{max-width:100%}'
+        + '[hidden]{display:none!important}</style>' + readFileSync(file, 'utf8') + '</body></html>');
+    }
+    if (url.pathname.startsWith('/api/s/')) {
+      const found = resolveShareToken(url.pathname.slice(7));
+      if (!found) return json(res, 404, { error: 'That link is not recognised.' });
+      const b = brandingFor(found.ctx);
+      return json(res, 200, { name: found.share.name || 'Cleaning schedule', today: today(),
+        note: found.share.note || '',
+        branding: { workspaceName: b.workspaceName, accentColor: b.accentColor },
+        jobs: jobsForShare(found.ctx, found.share) });
+    }
+    if (url.pathname.startsWith('/api/shares')) {
+      const auth = getAdminContext(req);
+      if (!auth.ok) return json(res, auth.status, { error: auth.error, needLogin: HOSTED_MODE || !!ADMIN_PW });
+      const { ctx } = auth;
+      const part = url.pathname.slice('/api/shares'.length).replace(/^\//, '');
+      ctx.config.shares ||= [];
+      if (!part && req.method === 'GET') {
+        const b = brandingFor(ctx);
+        return json(res, 200, {
+          origin: b.customDomain ? `https://${b.customDomain}` : originOf(req),
+          shares: ctx.config.shares.map(s => ({ ...s, link: `/s/${s.token}` })),
+        });
+      }
+      if (!canWriteWorkspace(ctx)) {
+        return json(res, 403, { error: 'Viewers have read-only access in this workspace.' });
+      }
+      const b = await readBody(req);
+      if (part === 'new' && req.method === 'POST') {
+        const sh = { id: 'sh' + Date.now().toString(36), name: String(b.name || '').trim() || 'Shared schedule',
+          token: newSecret(), properties: Array.isArray(b.properties) ? b.properties : [], note: '' };
+        ctx.config.shares.push(sh); ctx.saveConfig();
+        return json(res, 200, { ok: true, share: { ...sh, link: `/s/${sh.token}` } });
+      }
+      if (part === 'update' && req.method === 'POST') {
+        const sh = ctx.config.shares.find(x => x.id === b.id);
+        if (!sh) return json(res, 404, { error: 'No such link.' });
+        if (b.name !== undefined) sh.name = String(b.name).trim() || sh.name;
+        if (b.properties !== undefined) sh.properties = Array.isArray(b.properties) ? b.properties : [];
+        if (b.note !== undefined) sh.note = String(b.note).slice(0, 280);
+        if (b.regenerate) sh.token = newSecret();
+        ctx.saveConfig();
+        return json(res, 200, { ok: true, share: { ...sh, link: `/s/${sh.token}` } });
+      }
+      if (part === 'delete' && req.method === 'POST') {
+        ctx.config.shares = ctx.config.shares.filter(x => x.id !== b.id); ctx.saveConfig();
+        return json(res, 200, { ok: true });
+      }
+      return json(res, 404, { error: 'not found' });
+    }
+
+    /* ---- Cleaner phone view (capability URL) ---- */
+    if (url.pathname.startsWith('/c/')) {
+      const found = resolveCleanerToken(url.pathname.slice(3).replace(/\/$/, ''));
+      if (!found) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('unknown link') }
+      const file = join(HERE, '..', 'cleaner.html');
+      if (!existsSync(file)) { res.writeHead(500); return res.end('cleaner.html missing') }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end('<!doctype html><html><head><meta charset="utf-8">'
+        + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+        + '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}img{max-width:100%}'
+        + '[hidden]{display:none!important}</style>' + readFileSync(file, 'utf8') + '</body></html>');
+    }
+    if (url.pathname.startsWith('/api/c/')) {
+      const [, , , tok, action] = url.pathname.split('/');
+      const found = resolveCleanerToken(tok);
+      if (!found) return json(res, 404, { error: 'unknown link' });
+      const { ctx, cleaner: c } = found;
+      if (!action && req.method === 'GET') {
+        const b = brandingFor(ctx);
+        const completions = ctx.store.completions || {};
+        const doorMap = new Map((ctx.config.doors || []).map(d => [d.id, d]));
+        const jobs = jobsForCleaner(ctx, c.name, 4).map(j => ({
+          ...j,
+          checklist: normalizeChecklist(doorMap.get(j.doorId)?.checklist),
+          completion: completions[j.id] || null,
+        }));
+        return json(res, 200, { cleaner: { name: c.name }, today: today(),
+          branding: { workspaceName: b.workspaceName, accentColor: b.accentColor },
+          jobs,
+          doors: (ctx.config.doors || []).filter(d => d.cleaner === c.name)
+            .map(d => ({
+              id: d.id,
+              name: d.name,
+              checklist: normalizeChecklist(d.checklist),
+              linen: (ctx.store.doors[d.id] || {}).linen || null,
+            })) });
+      }
+      if (action === 'linen' && req.method === 'POST') {
+        const b = await readBody(req);
+        const door = resolveDoor(ctx, b.doorId);
+        if (!door) return json(res, 404, { error: 'unknown door' });
+        if (door.cleaner !== c.name) return json(res, 403, { error: 'not your door' });
+        const status = normaliseStatus(b.status);
+        if (!status) return json(res, 400, { error: 'bad status', accepted: LINEN_STATUSES });
+        return json(res, 200, { ok: true, linen: setLinen(ctx, door, { ...b, status, by: c.name, via: 'phone' }) });
+      }
+      if (action === 'complete' && req.method === 'POST') {
+        const b = await readBody(req);
+        const door = resolveDoor(ctx, b.doorId);
+        if (!door) return json(res, 404, { error: 'unknown door' });
+        if (door.cleaner !== c.name) return json(res, 403, { error: 'not your door' });
+        const jobId = String(b.jobId || '').trim().slice(0, 120);
+        if (!jobId) return json(res, 400, { error: 'Missing turnover job ID.' });
+        ctx.store.completions ||= {};
+        if (b.completed === false) {
+          delete ctx.store.completions[jobId];
+          ctx.saveStore();
+          if (HOSTED_MODE && isSqlConfigured()) {
+            deleteCompletionInSql(jobId).catch(e => log('sql completion delete warning:', e.message));
+          }
+          return json(res, 200, { ok: true, completion: null });
+        }
+        const rawChecklist = Array.isArray(b.checklist) ? b.checklist : [];
+        const cleanChecklist = rawChecklist.slice(0, 25).map(item => ({
+          label: String(typeof item === 'string' ? item : item?.label || '').trim().slice(0, 120),
+          done: typeof item === 'string' ? true : Boolean(item?.done),
+        })).filter(i => i.label);
+        const note = String(b.note || '').trim().slice(0, 500);
+        const rawPhoto = String(b.photoDataUrl || '').trim();
+        if (rawPhoto) {
+          if (rawPhoto.length > 350000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(rawPhoto)) {
+            return json(res, 400, { error: 'Photo must be a JPEG, PNG, or WebP image under 350KB.' });
+          }
+        }
+        const completion = {
+          jobId,
+          doorId: door.id,
+          doorName: door.name,
+          date: String(b.date || today()).slice(0, 10),
+          cleanerName: c.name,
+          checklist: cleanChecklist,
+          note,
+          photoDataUrl: rawPhoto,
+          completedAt: new Date().toISOString(),
+        };
+        ctx.store.completions[jobId] = completion;
+        ctx.saveStore();
+        if (HOSTED_MODE && isSqlConfigured()) {
+          recordCompletionInSql({
+            workspaceId: ctx.workspaceId,
+            ...completion,
+            checklistJson: cleanChecklist,
+          }).catch(e => log('sql completion sync warning:', e.message));
+        }
+        log(`completion: ${door.name} (${completion.date}) marked done by ${c.name}`);
+        return json(res, 200, { ok: true, completion });
+      }
+      return json(res, 404, { error: 'not found' });
+    }
+
+    /* ---- Inbound linen webhook ---- */
+    if (url.pathname.startsWith('/hooks/linen') && req.method === 'POST') {
+      const raw = await readRaw(req);
+      const given = url.pathname.slice('/hooks/linen'.length).replace(/^\//, '')
+        || req.headers['x-hook-secret'] || '';
+      let ctx = null;
+      if (HOSTED_MODE) {
+        ctx = tenantMgr.findTenantByWebhookSecret(given);
+        if (!ctx) return json(res, 401, { error: 'bad or missing secret' });
+      } else {
+        ctx = singleCtx;
+        const want = ctx.config.webhook?.secret || '';
+        const okSecret = want && given.length === want.length
+          && timingSafeEqual(Buffer.from(given), Buffer.from(want));
+        if (!okSecret) { logHook(ctx, { ok: false, reason: 'bad secret', bytes: raw.length }); return json(res, 401, { error: 'bad or missing secret' }) }
+      }
+      const wh = ctx.config.webhook || {};
+      if (wh.hmacSecret) {
+        const sent = String(req.headers['x-hook-signature'] || '').replace(/^sha256=/, '');
+        const calc = createHmac('sha256', wh.hmacSecret).update(raw).digest('hex');
+        if (sent.length !== calc.length || !timingSafeEqual(Buffer.from(sent), Buffer.from(calc))) {
+          logHook(ctx, { ok: false, reason: 'bad signature', bytes: raw.length });
+          return json(res, 401, { error: 'bad signature' });
+        }
+      }
+      let b; try { b = JSON.parse(raw || '{}') } catch { logHook(ctx, { ok: false, reason: 'bad json', bytes: raw.length }); return json(res, 400, { error: 'body is not JSON' }) }
+      const ref = b.doorId ?? b.door ?? b.property ?? b.propertyId ?? b.listing ?? b.unit;
+      const door = resolveDoor(ctx, ref);
+      if (!door) { logHook(ctx, { ok: false, reason: 'unknown door', ref: String(ref ?? ''), bytes: raw.length });
+        return json(res, 404, { error: 'unknown door', got: ref ?? null,
+          known: (ctx.config.doors || []).map(d => ({ id: d.id, name: d.name, externalId: d.externalId || null })) }) }
+      const status = normaliseStatus(b.status ?? b.state ?? b.linenStatus);
+      if (!status) { logHook(ctx, { ok: false, reason: 'bad status', door: door.name, got: String(b.status ?? b.state ?? ''), bytes: raw.length });
+        return json(res, 400, { error: 'bad status', got: b.status ?? b.state ?? null,
+          accepted: LINEN_STATUSES, aliases: Object.keys(LINEN_ALIASES) }) }
+      const linen = setLinen(ctx, door, { status,
+        where: b.where ?? b.location ?? b.laundromat ?? '',
+        note:  b.note ?? b.notes ?? b.comment ?? '',
+        by:    b.by ?? b.user ?? b.cleaner ?? 'webhook', via: 'webhook' });
+      logHook(ctx, { ok: true, door: door.name, status, by: linen.by, bytes: raw.length });
+      log(`webhook: ${door.name} linen -> ${status} (by ${linen.by})`);
+      return json(res, 200, { ok: true, door: { id: door.id, name: door.name }, linen });
+    }
+
+    /* ---- Public Legal Pages (/privacy, /terms) ---- */
+    if ((url.pathname === '/privacy' || url.pathname === '/privacy/') && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+      return res.end(renderPrivacyHtml());
+    }
+    if ((url.pathname === '/terms' || url.pathname === '/terms/') && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+      return res.end(renderTermsHtml());
+    }
+
+    /* ---- UI files (strict explicit allowlist — never serve server/, data, or dotfiles) ---- */
+    if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {
+      const isSpaRoute = url.pathname === '/' || url.pathname === '/demo' || url.pathname === '/demo/'
+        || url.pathname === '/login' || url.pathname === '/signup' || url.pathname === '/reset'
+        || url.pathname === '/verify' || url.pathname.startsWith('/invite/');
+      const rel = isSpaRoute ? 'index.html' : url.pathname.replace(/^\/+/, '');
+      if (PUBLIC_STATIC_FILES.has(rel)) {
+        const file = join(HERE, '..', rel);
+        if (existsSync(file) && statSync(file).isFile()) {
+          const ext = file.slice(file.lastIndexOf('.'));
+          const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.ico': 'image/x-icon' }[ext] || 'application/octet-stream';
+          const body = readFileSync(file);
+          if (rel === 'index.html') {
+            const html = '<!doctype html><html><head><meta charset="utf-8">'
+              + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+              + '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}'
+              + 'img{max-width:100%}[hidden]{display:none!important}</style>'
+              + body.toString('utf8') + '</body></html>';
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+            return res.end(html);
+          }
+          res.writeHead(200, { 'Content-Type': type });
+          return res.end(body);
+        }
+      }
+    }
+    json(res, 404, { error: 'not found', routes: ['/', '/healthz', '/api/state', 'POST /api/signup', 'POST /api/login', 'POST /api/poll'] });
+  } catch (e) { json(res, 500, { error: String(e.message || e) }) }
+});
+
+/* ---------- boot ---------- */
+const every = ((!HOSTED_MODE && singleCtx?.config?.pollMinutes) || 30) * 60000;
+if (has('--once')) {
+  await pollAll();
+  if (!HOSTED_MODE && singleCtx.config.connecteam && (singleCtx.config.connecteam.apiKey || DRY)) {
+    console.log(JSON.stringify(await syncConnecteam(), null, 2));
+  }
+  process.exit(0);
+} else {
+  server.listen(PORT, '0.0.0.0', () => {
+    if (HOSTED_MODE) {
+      log(`turn-board (HOSTED multi-tenant) on port ${PORT} — ${tenantMgr.listUserIds().length} account(s), free tier limit: ${FREE_PROPERTY_LIMIT} property`);
+      log(`tenant data in ${tenantMgr.tenantsRoot}`);
+      if (!process.env.SESSION_SECRET) {
+        log('WARNING: SESSION_SECRET is not set — sessions will reset on restart. Set a persistent SESSION_SECRET in production.');
+      }
+    } else {
+      const n = (singleCtx.config.doors || []).length;
+      log(`turn-board on port ${PORT} — ${n} propert${n === 1 ? 'y' : 'ies'}, checking every ${singleCtx.config.pollMinutes || 30}m${DRY ? ' (dry run)' : ''}`);
+      log(`data in ${DATA_DIR}`);
+      if (OPEN_SETUP) log('WARNING: --open-setup — anyone who can reach this can change its settings');
+      else if (ADMIN_PW) log('settings need the password in ADMIN_PASSWORD');
+      else log('settings open on this computer only — set ADMIN_PASSWORD or HOSTED_MODE=true before hosting');
+    }
+  });
+  await pollAll();
+  setInterval(() => pollAll().catch(e => log('poll error', e.message)), every);
+  if (HOSTED_MODE) {
+    // Periodic automated workspace snapshots every 6 hours (never runs on startup).
+    setInterval(() => {
+      for (const userId of tenantMgr.listUserIds()) {
+        try {
+          const ctx = tenantMgr.getTenant(userId);
+          if (!(ctx.config.doors || []).length) continue;
+          const snapshot = buildWorkspaceSnapshot(ctx);
+          tenantMgr.createLocalBackup(userId, 'auto', snapshot);
+          if (isSqlConfigured()) {
+            createBackupInSql({ workspaceId: userId, trigger: 'auto', snapshotJson: snapshot })
+              .catch(e => log('auto backup sql warning:', e.message));
+          }
+        } catch (e) {
+          log('auto backup warning:', e.message);
+        }
+      }
+    }, 6 * 60 * 60 * 1000);
+  }
+  if (!HOSTED_MODE && singleCtx.config.connecteam?.autoSync) {
+    setInterval(() => syncConnecteam().catch(e => log('sync error', e.message)), every);
+  }
+}
+
+export { pollAll, pollDoor, allJobs, syncConnecteam, notifyForJob };

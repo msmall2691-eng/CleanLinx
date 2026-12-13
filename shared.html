@@ -1,0 +1,256 @@
+<title>Cleaning Schedule — Turn Board</title>
+<meta name="description" content="Live Airbnb and Vrbo cleaning turnover schedule shared via Turn Board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Read-only shared turnover schedule — Notion document clarity, mobile-friendly. */
+:root{
+  --bg:#ffffff;
+  --rail:#f7f7f5;
+  --sunk:#f1f1ef;
+  --hover:#efeeeb;
+  --rule:#e9e9e7;
+  --rule-strong:#dcdcd9;
+  --fg:#37352f;
+  --fg2:#6b6a66;
+  --fg3:#9b9a97;
+  --ac:#2383e2;
+  --ac-hover:#1a6ec4;
+  --ac-ink:#ffffff;
+  --ac-soft:#ebf4fd;
+  --ok:#0f7b6c;
+  --hot:#c43e39;
+  --hot-soft:#fdebeb;
+  --hot-rule:#f4c7c5;
+  --fh:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
+  --fb:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
+  --fm:"IBM Plex Mono",ui-monospace,monospace;
+  --ease:cubic-bezier(0.16,1,0.3,1);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#191919; --rail:#202020; --sunk:#252525; --hover:#2c2c2c;
+  --rule:#2f2f2f; --rule-strong:#3c3c3c;
+  --fg:#e8e8e6; --fg2:#a1a09c; --fg3:#73726e;
+  --ac:#4598ee; --ac-hover:#5ba6f3; --ac-ink:#0b1724; --ac-soft:#192838;
+  --ok:#4cc3b1; --hot:#ff8580; --hot-soft:#351e1f; --hot-rule:#5a2f30;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#191919; --rail:#202020; --sunk:#252525; --hover:#2c2c2c;
+  --rule:#2f2f2f; --rule-strong:#3c3c3c;
+  --fg:#e8e8e6; --fg2:#a1a09c; --fg3:#73726e;
+  --ac:#4598ee; --ac-hover:#5ba6f3; --ac-ink:#0b1724; --ac-soft:#192838;
+  --ok:#4cc3b1; --hot:#ff8580; --hot-soft:#351e1f; --hot-rule:#5a2f30;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--fg);font-family:var(--fb);
+  font-size:15px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;
+  font-variant-numeric:tabular-nums lining-nums;
+}
+.topbar{
+  height:48px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;border-bottom:1px solid var(--rule);
+  font-size:13px;color:var(--fg2);
+}
+.topbar-brand{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--fg)}
+.topbar-mark{
+  width:20px;height:20px;border-radius:4px;background:var(--fg);color:var(--bg);
+  display:grid;place-items:center;
+}
+#themeBtn{
+  background:transparent;border:1px solid var(--rule);border-radius:6px;
+  padding:4px 10px;cursor:pointer;font-size:12.5px;font-weight:500;color:var(--fg2);
+  font-family:inherit;
+}
+#themeBtn:hover{background:var(--hover);color:var(--fg)}
+#themeBtn:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+
+.wrap{
+  max-width:680px;margin:0 auto;
+  padding:32px max(20px,env(safe-area-inset-right,0px)) 64px max(20px,env(safe-area-inset-left,0px));
+}
+header.page-hd{margin-bottom:24px}
+h1{font-family:var(--fh);font-size:28px;font-weight:700;margin:0 0 6px;letter-spacing:-.024em;text-wrap:balance}
+header.page-hd p{margin:0;color:var(--fg2);font-size:14.5px}
+
+.sub{
+  display:flex;flex-wrap:wrap;gap:12px;align-items:center;
+  margin-bottom:24px;
+  background:var(--rail);border:1px solid var(--rule);
+  border-radius:8px;padding:14px 16px;
+}
+.sub .t{font-size:13.5px;color:var(--fg2);flex:1 1 260px;line-height:1.5}
+.sub .t b{color:var(--fg);font-weight:600;display:block;font-size:14px;margin-bottom:2px}
+.sub-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--ac);color:var(--ac-ink);
+  border:1px solid transparent;border-radius:6px;
+  padding:8px 14px;font-size:13.5px;font-weight:600;
+  cursor:pointer;text-decoration:none;white-space:nowrap;font-family:inherit;
+}
+.btn:hover{background:var(--ac-hover)}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.btn.subtle{background:var(--bg);color:var(--fg);border-color:var(--rule-strong);font-weight:500}
+.btn.subtle:hover{background:var(--hover)}
+
+.note{
+  background:var(--ac-soft);color:var(--fg);border:1px solid var(--rule);
+  border-radius:8px;padding:12px 16px;font-size:14px;margin-bottom:24px;
+}
+
+h2.day{
+  font-family:var(--fh);font-size:15.5px;font-weight:700;
+  margin:28px 0 0;padding-bottom:8px;
+  border-bottom:1px solid var(--rule);
+  display:flex;align-items:baseline;gap:8px;
+}
+h2.day:first-of-type{margin-top:8px}
+h2.day .subd{font-size:13.5px;font-weight:500;color:var(--fg2)}
+h2.day .n{margin-left:auto;font-family:var(--fm);font-size:12px;color:var(--fg3);font-weight:400}
+
+.job{
+  padding:14px 6px;border-bottom:1px solid var(--rule);
+}
+.job .top{display:flex;align-items:baseline;gap:12px}
+.job .nm{font-size:16px;font-weight:600;letter-spacing:-.01em;min-width:0;color:var(--fg)}
+.job .tm{margin-left:auto;font-family:var(--fm);font-size:13.5px;color:var(--fg2);white-space:nowrap}
+.job .meta{color:var(--fg2);font-size:13.5px;margin-top:3px}
+.job .urg{font-size:13.5px;font-weight:600;margin-top:5px}
+.job .urg.hot{color:var(--hot)}
+.job .urg.calm{color:var(--ok);font-weight:500}
+
+.empty{
+  border:1px dashed var(--rule-strong);border-radius:8px;
+  padding:40px 20px;text-align:center;color:var(--fg2);font-size:14px;
+}
+.empty b{display:block;font-size:16px;color:var(--fg);margin-bottom:4px}
+footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--fg3);text-align:center}
+</style>
+
+<div class="topbar">
+  <div class="topbar-brand">
+    <span class="topbar-mark" aria-hidden="true">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 7h12"/>
+      </svg>
+    </span>
+    <span id="brandName">Turn Board</span>
+  </div>
+  <button id="themeBtn">System</button>
+</div>
+
+<div class="wrap">
+  <header class="page-hd">
+    <h1 id="title">Cleaning Schedule</h1>
+    <p id="meta">Live turnover calendar</p>
+  </header>
+  <div id="app"><div class="empty">Loading schedule…</div></div>
+  <footer id="foot"></footer>
+</div>
+
+<script>
+/* theme */
+const THEMES=["auto","light","dark"],LABEL={auto:"System",light:"Light",dark:"Dark"};
+let theme="auto";
+try{const v=localStorage.getItem("tb-share-theme"); if(THEMES.includes(v)) theme=v}catch{}
+function applyTheme(){
+  const r=document.documentElement;
+  if(theme==="auto") r.removeAttribute("data-theme"); else r.setAttribute("data-theme",theme);
+  const b=document.getElementById("themeBtn");
+  if(b){b.textContent=LABEL[theme]; b.setAttribute("aria-label","Appearance: "+LABEL[theme]+". Click to change.")}
+}
+applyTheme();
+document.getElementById("themeBtn").onclick=()=>{
+  theme=THEMES[(THEMES.indexOf(theme)+1)%3];
+  try{localStorage.setItem("tb-share-theme",theme)}catch{}
+  applyTheme();
+};
+
+const TOKEN=location.pathname.replace(/^\/s\//,"").replace(/\/$/,"");
+const DOW=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MON=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const noon=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10),12);
+const dowS=s=>DOW[new Date(noon(s)).getUTCDay()];
+const md=s=>MON[+s.slice(5,7)-1]+" "+(+s.slice(8,10));
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dur=m=>{const h=Math.floor(m/60),r=m%60;return h&&r?h+"h "+r+"m":h?h+"h":r+"m"};
+const el=s=>document.querySelector(s);
+
+function label(date,today){
+  if(date===today) return {w:"Today", d:md(date)};
+  const t=new Date(noon(today)+864e5).toISOString().slice(0,10);
+  if(date===t) return {w:"Tomorrow", d:md(date)};
+  return {w:dowS(date), d:md(date)};
+}
+
+fetch("/api/s/"+TOKEN,{cache:"no-store"}).then(async r=>{
+  if(!r.ok) throw new Error(r.status===404
+    ? "This link isn't recognised. Ask whoever sent it for a new one."
+    : "Couldn't load the schedule ("+r.status+").");
+  return r.json();
+}).then(data=>{
+  if(data.branding){
+    if(data.branding.workspaceName){
+      const bn=el("#brandName"); if(bn) bn.textContent=data.branding.workspaceName;
+      document.title=data.name+" — "+data.branding.workspaceName;
+    }
+    if(/^#[0-9a-fA-F]{6}$/.test(data.branding.accentColor||"")){
+      document.documentElement.style.setProperty("--ac",data.branding.accentColor);
+      document.documentElement.style.setProperty("--ac-hover",data.branding.accentColor);
+    }
+  }
+  el("#title").textContent=data.name;
+  const sub=location.origin+"/s/"+TOKEN+".ics";
+  const webcal=sub.replace(/^https?:/,"webcal:");
+  el("#meta").textContent=data.jobs.length
+    ? data.jobs.length+" upcoming clean"+(data.jobs.length===1?"":"s")+" · Updates automatically as bookings change"
+    : "No upcoming cleans booked right now";
+
+  let h=`<div class="sub">
+    <span class="t"><b>Subscribe in your calendar app</b>Add this feed to Apple Calendar, Google Calendar, or Outlook so new bookings and cancellations sync automatically.</span>
+    <div class="sub-actions">
+      <a class="btn" href="${esc(webcal)}">Add to calendar</a>
+      <button class="btn subtle" id="cp">Copy feed URL</button>
+    </div>
+  </div>`;
+  if(data.note) h+=`<div class="note">${esc(data.note)}</div>`;
+
+  if(!data.jobs.length){
+    h+=`<div class="empty"><b>Nothing coming up</b>When a guest books, the cleaning turnover will appear here automatically.</div>`;
+  }else{
+    const by={}; for(const j of data.jobs)(by[j.date]=by[j.date]||[]).push(j);
+    for(const date of Object.keys(by).sort()){
+      const js=by[date], L=label(date,data.today);
+      h+=`<h2 class="day"><span>${esc(L.w)}</span><span class="subd">${esc(L.d)}</span>
+        <span class="n">${js.length} clean${js.length===1?"":"s"}</span></h2>`;
+      for(const j of js){
+        h+=`<div class="job"><div class="top"><span class="nm">${esc(j.door)}</span>
+          <span class="tm">${esc(j.from)} – ${esc(j.to)}</span></div>
+          <div class="meta">${j.who?esc(j.who)+" · ":""}${esc(dur(j.minutes))}</div>
+          ${j.kind==="sameday"
+            ? `<div class="urg hot">Same-day turn · Next guest arrives ${esc(j.to)}</div>`
+            : `<div class="urg calm">Flexible · No guest arriving that day</div>`}</div>`;
+      }
+    }
+  }
+  el("#app").innerHTML=h;
+  const footBrand=data.branding?.workspaceName||"Turn Board";
+  el("#foot").textContent="Live schedule powered by "+footBrand+" — refreshes automatically as bookings change.";
+  const cp=el("#cp");
+  if(cp) cp.onclick=async()=>{
+    try{ await navigator.clipboard.writeText(sub); cp.textContent="Copied"; setTimeout(()=>{cp.textContent="Copy feed URL"},1800) }
+    catch{ cp.textContent="Copy blocked" }
+  };
+}).catch(e=>{
+  el("#app").innerHTML=`<div class="empty"><b>Unable to load schedule</b>${esc(e.message)}</div>`;
+});
+</script>

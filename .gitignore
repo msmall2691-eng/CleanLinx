@@ -1,0 +1,26 @@
+# Your real settings, accounts, and schedule — these live on the server's volume,
+# never in the repo.
+.env
+.env.*
+!.env.example
+server/config.json
+server/store.json
+server/config.demo.json
+server/store.demo.json
+server/users.json
+server/resets.json
+server/invites.json
+server/licenses.json
+server/tenants/
+
+# test leftovers
+server/e2e-*.json
+server/inlet-*.json
+
+# bundles
+*.zip
+*.tar.gz
+
+node_modules
+.DS_Store
+.archive/

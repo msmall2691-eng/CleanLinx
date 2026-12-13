@@ -1,0 +1,41 @@
+{
+  "timezone": "America/New_York",
+  "pollMinutes": 30,
+  "doors": [
+    {
+      "id": "seaside-a",
+      "name": "Seaside Flat A",
+      "ical": "https://www.airbnb.com/calendar/ical/REPLACE-ME.ics",
+      "who": "Dana R.",
+      "cleaner": "Rosa M.",
+      "minutes": 120,
+      "checkout": "11:00",
+      "checkin": "15:00",
+      "externalId": "OPTIONAL-id-another-app-uses-for-this-property"
+    }
+  ],
+  "connecteam": {
+    "schedulerId": 0,
+    "apiKey": "PUT-YOUR-X-API-KEY-HERE",
+    "timezone": "America/New_York",
+    "horizonDays": 30,
+    "notifyUsers": true,
+    "autoSync": false,
+    "publish": true,
+    "userIdByDoor": {
+      "seaside-a": [
+        123456
+      ]
+    }
+  },
+  "cleaners": [
+    {
+      "name": "Rosa M.",
+      "token": "CHANGE-ME-long-random-string"
+    }
+  ],
+  "webhook": {
+    "secret": "CHANGE-ME-long-random-string",
+    "hmacSecret": ""
+  }
+}

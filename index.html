@@ -1,0 +1,3554 @@
+<title>Turn Board — Airbnb & Vrbo Cleaning Turnover Schedule</title>
+<meta name="description" content="Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.">
+<meta property="og:title" content="Turn Board — Cleaning Turnover Schedule">
+<meta property="og:description" content="See your Airbnb and Vrbo cleaning schedule in one Notion-clean workspace, flag same-day turns, and share live calendar links.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Notion-inspired workspace: crisp paper canvas, calm warm-neutral sidebar,
+   hairline 1px structure, unboxed inline metadata, and clear turnover urgency. */
+:root{
+  --bg:#ffffff;
+  --rail:#f7f7f5;
+  --surface:#ffffff;
+  --sunk:#f1f1ef;
+  --hover:#efeeeb;
+  --rule:#e9e9e7;
+  --rule-strong:#dcdcd9;
+  --fg:#37352f;
+  --fg2:#6b6a66;
+  --fg3:#9b9a97;
+  --ac:#2383e2;
+  --ac-hover:#1a6ec4;
+  --ac-ink:#ffffff;
+  --ac-soft:#ebf4fd;
+  --ok:#0f7b6c;
+  --ok-soft:#edf7f5;
+  --warn:#c26a11;
+  --warn-soft:#fbf3ea;
+  --hot:#c43e39;
+  --hot-soft:#fdebeb;
+  --hot-rule:#f4c7c5;
+  --s0:2px; --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
+  --r1:4px; --r2:6px; --r3:8px;
+  --fh:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
+  --fb:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
+  --fm:"IBM Plex Mono",ui-monospace,monospace;
+  --ease:cubic-bezier(0.16,1,0.3,1);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#191919;
+  --rail:#202020;
+  --surface:#191919;
+  --sunk:#252525;
+  --hover:#2c2c2c;
+  --rule:#2f2f2f;
+  --rule-strong:#3c3c3c;
+  --fg:#e8e8e6;
+  --fg2:#a1a09c;
+  --fg3:#73726e;
+  --ac:#4598ee;
+  --ac-hover:#5ba6f3;
+  --ac-ink:#0b1724;
+  --ac-soft:#192838;
+  --ok:#4cc3b1;
+  --ok-soft:#172b28;
+  --warn:#e79c4c;
+  --warn-soft:#2f2317;
+  --hot:#ff8580;
+  --hot-soft:#351e1f;
+  --hot-rule:#5a2f30;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#191919;
+  --rail:#202020;
+  --surface:#191919;
+  --sunk:#252525;
+  --hover:#2c2c2c;
+  --rule:#2f2f2f;
+  --rule-strong:#3c3c3c;
+  --fg:#e8e8e6;
+  --fg2:#a1a09c;
+  --fg3:#73726e;
+  --ac:#4598ee;
+  --ac-hover:#5ba6f3;
+  --ac-ink:#0b1724;
+  --ac-soft:#192838;
+  --ok:#4cc3b1;
+  --ok-soft:#172b28;
+  --warn:#e79c4c;
+  --warn-soft:#2f2317;
+  --hot:#ff8580;
+  --hot-soft:#351e1f;
+  --hot-rule:#5a2f30;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--fg);
+  font-family:var(--fb);
+  font-size:14px;
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  font-variant-numeric:tabular-nums lining-nums;
+  font-feature-settings:"tnum" 1,"lnum" 1;
+}
+:root[data-theme="dark"] body{letter-spacing:.005em}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{letter-spacing:.005em}}
+
+h1,h2,h3{margin:0;font-family:var(--fh);line-height:1.25;letter-spacing:-.022em;text-wrap:balance}
+p{margin:0}
+a{color:var(--ac);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font:inherit;color:inherit;transition:background-color .14s var(--ease),color .14s var(--ease),border-color .14s var(--ease),opacity .14s var(--ease),transform .1s var(--ease)}
+.mono{font-family:var(--fm);font-variant-numeric:tabular-nums}
+.ic-svg{width:16px;height:16px;flex:0 0 auto;display:block}
+
+/* ===== Layout Shell ===== */
+.shell{display:flex;min-height:100vh}
+
+/* Left Sidebar — Notion workspace rail */
+.rail{
+  flex:0 0 248px;
+  background:var(--rail);
+  border-right:1px solid var(--rule);
+  display:flex;
+  flex-direction:column;
+  position:sticky;
+  top:0;
+  height:100vh;
+  overflow-y:auto;
+  padding:14px 10px 14px max(10px,env(safe-area-inset-left,0px));
+}
+.brand{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:6px 8px 14px;
+  margin-bottom:4px;
+}
+.brand-mark{
+  width:24px;height:24px;
+  border-radius:var(--r2);
+  background:var(--fg);
+  color:var(--bg);
+  display:grid;place-items:center;
+  flex:0 0 auto;
+}
+.brand-text{min-width:0}
+.brand-name{
+  font-size:14px;font-weight:700;letter-spacing:-.015em;
+  color:var(--fg);white-space:nowrap;line-height:1.2;
+}
+.brand-sub{
+  font-size:11.5px;color:var(--fg3);white-space:nowrap;line-height:1.25;margin-top:1px;
+}
+
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{
+  display:flex;align-items:center;gap:10px;
+  padding:7px 10px;
+  border:0;border-radius:var(--r2);
+  background:transparent;
+  font-size:13.5px;font-weight:500;color:var(--fg2);
+  cursor:pointer;text-align:left;width:100%;
+  white-space:nowrap;
+}
+.nav button:hover{background:var(--hover);color:var(--fg)}
+.nav button[aria-current="true"]{background:var(--hover);color:var(--fg);font-weight:600}
+.nav button .ic-svg{color:var(--fg3)}
+.nav button[aria-current="true"] .ic-svg{color:var(--fg)}
+.nav button .nav-ct{
+  margin-left:auto;font-family:var(--fm);font-size:11.5px;color:var(--fg3);font-weight:400;
+}
+.nav button:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+
+.rail-sec{margin-top:20px;padding-top:14px;border-top:1px solid var(--rule)}
+.rail-hd{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 10px 6px;
+  font-size:12px;font-weight:600;color:var(--fg3);
+}
+.rail-hd button{
+  border:0;background:none;padding:0;font-size:11.5px;color:var(--ac);cursor:pointer;font-weight:500;
+}
+.rail-hd button:hover{text-decoration:underline}
+
+.pk{
+  display:flex;align-items:center;gap:9px;
+  padding:6px 10px;border-radius:var(--r2);
+  font-size:13px;color:var(--fg);
+  cursor:pointer;background:0;border:0;width:100%;text-align:left;
+}
+.pk:hover{background:var(--hover)}
+.pk .sw{width:10px;height:10px;border-radius:3px;flex:0 0 auto;background:var(--sw,var(--ac))}
+.pk[aria-pressed="false"] .sw{background:transparent;border:1.5px solid var(--fg3)}
+.pk[aria-pressed="false"]{color:var(--fg3)}
+.pk .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk .ct{margin-left:auto;font-family:var(--fm);font-size:11.5px;color:var(--fg3)}
+.pk:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+
+.rail-foot{
+  margin-top:auto;
+  padding-top:12px;
+  border-top:1px solid var(--rule);
+  display:flex;flex-direction:column;gap:2px;
+}
+.rail-act{
+  display:flex;align-items:center;gap:9px;
+  padding:7px 10px;border-radius:var(--r2);
+  border:0;background:transparent;
+  font-size:13px;font-weight:500;color:var(--fg2);
+  cursor:pointer;text-align:left;width:100%;white-space:nowrap;
+}
+.rail-act:hover{background:var(--hover);color:var(--fg)}
+.rail-act:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+.rail-act .tag-val{margin-left:auto;font-size:11.5px;color:var(--fg3)}
+.rail-user{
+  padding:6px 10px 10px;
+  margin-bottom:4px;
+  border-bottom:1px solid var(--rule);
+}
+.rail-user-nm{
+  font-size:13px;font-weight:600;color:var(--fg);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.rail-user-sub{
+  font-size:11.5px;color:var(--fg3);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+
+/* Main Workspace */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
+
+/* Sticky Top Breadcrumb Bar — 3-zone SaaS contract */
+.topbar{
+  height:48px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:0 24px;
+  border-bottom:1px solid var(--rule);
+  position:sticky;top:env(safe-area-inset-top,0px);z-index:20;
+  background:var(--bg);
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:21;background:var(--bg)}
+.crumbs{
+  display:flex;align-items:center;gap:8px;min-width:0;
+  font-size:13.5px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.crumbs .root{color:var(--fg3);cursor:pointer;border:0;background:none;padding:2px 4px;border-radius:var(--r1)}
+.crumbs .root:hover{background:var(--hover);color:var(--fg)}
+.crumbs .sep{color:var(--fg3)}
+.crumbs .cur{color:var(--fg);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.crumbs .mode-note{color:var(--fg3);font-size:12.5px}
+.topbar-right{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+
+/* Canvas Container */
+.canvas{
+  flex:1;
+  width:100%;
+  max-width:1120px;
+  margin:0 auto;
+  padding:32px max(32px,env(safe-area-inset-right,0px)) 72px max(32px,env(safe-area-inset-left,0px));
+  min-width:0;
+}
+
+/* Notion Page Header */
+.page-hd{margin-bottom:24px}
+.page-hd-top{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.page-ic{
+  width:32px;height:32px;border-radius:var(--r2);
+  background:var(--sunk);color:var(--fg2);
+  display:grid;place-items:center;flex:0 0 auto;
+}
+.page-hd h1{font-size:28px;font-weight:700;color:var(--fg);letter-spacing:-.026em}
+.page-desc{font-size:14.5px;color:var(--fg2);max-width:68ch;line-height:1.55}
+
+/* Notion Callout (flat surface, 1px hairline border — never a thick left bar) */
+.callout{
+  display:flex;flex-wrap:wrap;align-items:center;gap:12px;
+  padding:12px 16px;
+  border-radius:var(--r3);
+  border:1px solid var(--rule);
+  background:var(--rail);
+  font-size:13.5px;color:var(--fg2);
+  margin-bottom:20px;
+}
+.callout.hot{background:var(--hot-soft);border-color:var(--hot-rule);color:var(--hot)}
+.callout b{color:var(--fg);font-weight:600}
+.callout.hot b{color:var(--hot)}
+.callout .callout-act{margin-left:auto;display:flex;align-items:center;gap:8px}
+
+/* Inline Summary Metrics Strip (flat Notion divider layout, zero pill clutter) */
+.metrics{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  border-top:1px solid var(--rule);
+  border-bottom:1px solid var(--rule);
+  margin-bottom:24px;
+}
+.metric{
+  padding:14px 16px 14px 0;
+  min-width:0;
+}
+.metric + .metric{
+  padding-left:16px;
+  border-left:1px solid var(--rule);
+}
+.metric-k{font-size:12px;font-weight:500;color:var(--fg3);margin-bottom:4px}
+.metric-v{
+  font-size:20px;font-weight:700;letter-spacing:-.02em;color:var(--fg);
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.metric-v.hot{color:var(--hot)}
+.metric-sub{font-size:12px;color:var(--fg2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Notion Database Toolbar (View Tabs + Search + Controls) */
+.db-bar{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+  border-bottom:1px solid var(--rule);
+  padding-bottom:8px;
+  margin-bottom:16px;
+}
+.view-tabs{display:flex;align-items:center;gap:4px}
+.view-tab{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:6px 10px;
+  border:0;background:transparent;border-radius:var(--r2);
+  font-size:13.5px;font-weight:500;color:var(--fg2);
+  cursor:pointer;position:relative;white-space:nowrap;
+}
+.view-tab:hover{background:var(--hover);color:var(--fg)}
+.view-tab[aria-pressed="true"]{color:var(--fg);font-weight:600}
+.view-tab[aria-pressed="true"]::after{
+  content:"";position:absolute;left:8px;right:8px;bottom:-9px;height:2px;background:var(--fg);
+}
+.view-tab:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+
+.db-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.search-wrap{position:relative;display:flex;align-items:center}
+.search-wrap .ic-svg{position:absolute;left:9px;color:var(--fg3);pointer-events:none;width:14px;height:14px}
+.search-in{
+  width:190px;padding:5px 10px 5px 28px;
+  font-family:inherit;font-size:13px;color:var(--fg);
+  background:var(--rail);border:1px solid var(--rule);border-radius:var(--r2);
+}
+.search-in:focus{outline:none;border-color:var(--ac);background:var(--bg)}
+.search-in::placeholder{color:var(--fg3)}
+
+.seg{
+  display:inline-flex;align-items:center;
+  background:var(--sunk);border-radius:var(--r2);padding:2px;
+}
+.seg button{
+  border:0;background:transparent;border-radius:var(--r1);
+  padding:4px 10px;font-size:12.5px;font-weight:500;color:var(--fg2);
+  cursor:pointer;white-space:nowrap;
+}
+.seg button[aria-pressed="true"]{background:var(--bg);color:var(--fg);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.seg button:focus-visible{outline:2px solid var(--ac);outline-offset:-1px}
+
+.cal-nav{display:inline-flex;align-items:center;gap:4px}
+.cal-month{
+  font-size:13.5px;font-weight:600;color:var(--fg);
+  padding:0 6px;min-width:118px;text-align:center;white-space:nowrap;
+}
+
+/* Buttons */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  background:var(--ac);color:var(--ac-ink);
+  border:1px solid transparent;border-radius:var(--r2);
+  padding:7px 14px;font-size:13px;font-weight:600;
+  cursor:pointer;white-space:nowrap;text-decoration:none;
+}
+.btn:hover{background:var(--ac-hover);text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.5;cursor:default;transform:none}
+.btn:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.btn.subtle{
+  background:var(--bg);color:var(--fg);border-color:var(--rule-strong);font-weight:500;
+}
+.btn.subtle:hover{background:var(--hover)}
+.btn.ghost{
+  background:transparent;color:var(--fg2);border-color:transparent;font-weight:500;padding:6px 10px;
+}
+.btn.ghost:hover{background:var(--hover);color:var(--fg)}
+.btn.danger{background:transparent;color:var(--hot);border-color:transparent;font-weight:500;padding:6px 10px}
+.btn.danger:hover{background:var(--hot-soft)}
+.btn.sm{padding:5px 10px;font-size:12.5px}
+.btn.icon{padding:5px 8px;min-width:28px;min-height:28px}
+
+/* ===== Notion Calendar View ===== */
+.cal-shell{
+  border:1px solid var(--rule);
+  border-radius:var(--r3);
+  overflow:hidden;
+  background:var(--bg);
+}
+.dows{
+  display:grid;grid-template-columns:repeat(7,1fr);
+  border-bottom:1px solid var(--rule);
+  background:var(--rail);
+}
+.dows span{
+  padding:8px 10px;font-size:12px;font-weight:600;color:var(--fg2);text-align:left;
+}
+.mgrid{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
+  background:var(--rule);
+  gap:1px;
+}
+.mc{
+  background:var(--bg);
+  border:0;
+  min-height:106px;
+  padding:8px;
+  display:flex;flex-direction:column;gap:4px;
+  overflow:hidden;cursor:pointer;text-align:left;
+  position:relative;
+}
+.mc:hover{background:var(--rail)}
+.mc.off{background:var(--rail);opacity:.45;cursor:default}
+.mc.off:hover{background:var(--rail)}
+.mc[aria-pressed="true"]{background:var(--ac-soft)}
+.mc:focus-visible{outline:2px solid var(--ac);outline-offset:-2px;z-index:2}
+.mc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+.mc .d{
+  font-family:var(--fm);font-size:12px;font-weight:500;color:var(--fg2);
+  width:24px;height:24px;display:grid;place-items:center;border-radius:var(--r1);
+}
+.mc.now .d{background:var(--ac);color:var(--ac-ink);font-weight:600}
+.mc-ct{font-family:var(--fm);font-size:10.5px;color:var(--fg3)}
+
+.ev{
+  display:flex;align-items:center;gap:5px;
+  font-size:11.5px;line-height:1.3;
+  padding:3px 6px;border-radius:var(--r1);
+  background:var(--ok-soft);color:var(--fg);
+  border:1px solid transparent;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-weight:500;
+}
+.ev .edot{width:6px;height:6px;border-radius:2px;flex:0 0 auto;background:var(--sw,var(--ok))}
+.ev .enm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ev .eflag{margin-left:auto;font-size:10.5px;font-weight:700;color:var(--hot);flex:0 0 auto}
+.ev.hot{background:var(--hot-soft);color:var(--hot);border-color:var(--hot-rule)}
+.ev.more{background:transparent;color:var(--fg3);padding:1px 4px;font-size:11px}
+
+/* Selected Day Inspector below Calendar */
+.day-panel{
+  margin-top:20px;
+  border-top:1px solid var(--rule);
+  padding-top:18px;
+}
+
+/* ===== List View (Clean Notion Rows, Zero Pills) ===== */
+.dayhd{
+  display:flex;align-items:baseline;gap:10px;
+  padding:20px 0 8px;
+  border-bottom:1px solid var(--rule);
+}
+.dayhd:first-child{padding-top:4px}
+.dayhd .d{font-size:15px;font-weight:700;color:var(--fg)}
+.dayhd .w{font-size:13px;font-weight:500;color:var(--fg2)}
+.dayhd .n{margin-left:auto;font-family:var(--fm);font-size:12px;color:var(--fg3)}
+
+.job-list{display:flex;flex-direction:column}
+.job-row{
+  display:grid;
+  grid-template-columns:minmax(150px,1.2fr) minmax(165px,1.1fr) minmax(130px,1fr) auto auto;
+  align-items:center;
+  gap:10px 14px;
+  padding:11px 10px;
+  border-bottom:1px solid var(--rule);
+  border-radius:var(--r1);
+}
+.job-row:hover{background:var(--rail)}
+.job-prop{display:flex;align-items:center;gap:9px;min-width:0}
+.job-prop .sw{width:9px;height:9px;border-radius:2px;flex:0 0 auto;background:var(--sw,var(--ac))}
+.job-prop .nm{font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job-urg{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job-urg.hot{color:var(--hot)}
+.job-urg.ok{color:var(--ok);font-weight:500}
+.job-meta{font-size:13px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.job-time{font-family:var(--fm);font-size:12.5px;color:var(--fg2);white-space:nowrap;text-align:right}
+.job-act{display:flex;align-items:center;justify-content:flex-end}
+.job-notified{font-size:12px;color:var(--fg3);white-space:nowrap}
+.job-linen{
+  grid-column:1 / -1;
+  font-size:12.5px;color:var(--warn);
+  padding-left:18px;
+}
+.job-done{
+  grid-column:1 / -1;
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;
+  font-size:12.5px;color:var(--ok);
+  padding-left:18px;
+}
+.job-done-note{color:var(--fg2);font-weight:400}
+.photo-modal{
+  position:fixed;inset:0;z-index:100;
+  background:rgba(15,15,15,.68);
+  display:grid;place-items:center;padding:24px;
+}
+.photo-card{
+  background:var(--bg);border:1px solid var(--rule);border-radius:var(--r3);
+  max-width:640px;width:100%;padding:16px 18px;
+  box-shadow:0 20px 48px rgba(0,0,0,.28);
+}
+.photo-card-hd{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;
+}
+.photo-card-hd b{font-size:14.5px;color:var(--fg)}
+.photo-card img{
+  width:100%;max-height:68vh;object-fit:contain;border-radius:var(--r2);
+  border:1px solid var(--rule);display:block;background:var(--rail);
+}
+.photo-card-meta{margin-top:10px;font-size:13px;color:var(--fg2)}
+.preflight{
+  margin-top:12px;padding:12px 14px;border-radius:var(--r2);
+  border:1px solid var(--rule);background:var(--rail);font-size:13px;color:var(--fg2);
+  line-height:1.55;
+}
+.preflight.bad{border-color:var(--hot-rule);background:var(--hot-soft);color:var(--hot)}
+.preflight-stats{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:4px;color:var(--fg);font-weight:500}
+.setup-box{
+  border:1px solid var(--rule);border-radius:var(--r3);background:var(--rail);
+  padding:16px 18px;margin-bottom:20px;
+}
+.setup-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.setup-hd b{font-size:14px;color:var(--fg)}
+.setup-steps{display:flex;flex-direction:column;gap:8px}
+.setup-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  font-size:13.5px;color:var(--fg2);
+}
+.setup-row.done{color:var(--fg3);text-decoration:line-through}
+.setup-row .st-ic{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;border-radius:4px;border:1px solid var(--rule-strong);
+  margin-right:8px;font-size:11px;font-weight:700;flex:0 0 auto;
+}
+.setup-row.done .st-ic{background:var(--ok);border-color:var(--ok);color:#fff}
+.auth-div{
+  display:flex;align-items:center;gap:10px;margin:14px 0;
+  font-size:12px;color:var(--fg3);
+}
+.auth-div::before,.auth-div::after{content:"";flex:1;height:1px;background:var(--rule)}
+.google-btn{width:100%;justify-content:center;gap:9px;font-weight:600}
+.danger-panel{border-color:var(--hot-rule)}
+
+/* ===== Notion Database Table View ===== */
+.tbl-wrap{
+  width:100%;overflow-x:auto;
+  border:1px solid var(--rule);border-radius:var(--r3);
+}
+.ntbl{width:100%;border-collapse:collapse;font-size:13.5px;text-align:left}
+.ntbl th{
+  font-size:12px;font-weight:600;color:var(--fg2);
+  background:var(--rail);
+  padding:9px 12px;
+  border-bottom:1px solid var(--rule);
+  white-space:nowrap;
+}
+.ntbl td{
+  padding:10px 12px;
+  border-bottom:1px solid var(--rule);
+  vertical-align:middle;
+  color:var(--fg);
+}
+.ntbl tr:last-child td{border-bottom:0}
+.ntbl tbody tr:hover td{background:var(--rail)}
+.ntbl .num{font-family:var(--fm);font-size:12.5px;color:var(--fg2);white-space:nowrap}
+.ntbl .cell-prop{display:flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap}
+.ntbl .cell-prop .sw{width:8px;height:8px;border-radius:2px;flex:0 0 auto;background:var(--sw,var(--ac))}
+.ntbl .urg-hot{color:var(--hot);font-weight:600;white-space:nowrap}
+.ntbl .urg-ok{color:var(--ok);font-weight:500;white-space:nowrap}
+.ntbl .linen-warn{color:var(--warn);font-size:12.5px}
+.ntbl .muted{color:var(--fg3)}
+
+/* ===== Onboarding / Empty State (Clear Value Proposition) ===== */
+.onboard{
+  padding:28px 0 8px;
+}
+.onboard-hero{
+  max-width:680px;
+  margin-bottom:32px;
+}
+.onboard-hero h2{
+  font-size:24px;font-weight:700;letter-spacing:-.024em;margin-bottom:10px;color:var(--fg);
+}
+.onboard-hero p{
+  font-size:15px;color:var(--fg2);line-height:1.6;margin-bottom:20px;
+}
+.onboard-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+.steps-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:24px;
+  padding-top:24px;
+  border-top:1px solid var(--rule);
+}
+.step-item h3{
+  font-size:14.5px;font-weight:600;color:var(--fg);margin-bottom:6px;
+}
+.step-item p{
+  font-size:13.5px;color:var(--fg2);line-height:1.55;
+}
+.step-num{
+  font-family:var(--fm);font-size:12px;color:var(--fg3);margin-bottom:6px;display:block;
+}
+
+/* ===== Forms & Sections (Flat Notion Panels) ===== */
+.panel{
+  border:1px solid var(--rule);
+  border-radius:var(--r3);
+  padding:22px 24px;
+  background:var(--bg);
+  margin-bottom:24px;
+}
+.panel h2{font-size:16px;font-weight:600;margin-bottom:4px;color:var(--fg)}
+.panel .lead{font-size:13.5px;color:var(--fg2);margin-bottom:16px;max-width:66ch;line-height:1.55}
+
+/* Notion-style collapsible toggle */
+details.ntoggle{
+  margin-bottom:16px;
+  border-radius:var(--r2);
+  background:var(--rail);
+  border:1px solid var(--rule);
+  padding:10px 14px;
+  font-size:13px;color:var(--fg2);
+}
+details.ntoggle summary{
+  cursor:pointer;font-weight:600;color:var(--fg);list-style:none;
+  display:flex;align-items:center;gap:8px;
+}
+details.ntoggle summary::-webkit-details-marker{display:none}
+details.ntoggle summary::before{
+  content:"▸";display:inline-block;transition:transform .14s var(--ease);color:var(--fg3);
+}
+details.ntoggle[open] summary::before{transform:rotate(90deg)}
+details.ntoggle .t-body{margin-top:10px;padding-left:16px;display:flex;flex-direction:column;gap:6px;line-height:1.55}
+
+label.f{
+  display:block;font-size:12.5px;font-weight:600;color:var(--fg2);margin-bottom:5px;
+}
+input[type=text],input[type=number],input[type=password],select,textarea{
+  width:100%;font-family:inherit;font-size:14px;
+  background:var(--rail);color:var(--fg);
+  border:1px solid var(--rule);border-radius:var(--r2);
+  padding:8px 11px;
+  transition:border-color .14s var(--ease),background-color .14s var(--ease),box-shadow .14s var(--ease);
+}
+input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:none;border-color:var(--ac);background:var(--bg);
+  box-shadow:0 0 0 3px var(--ac-soft);
+}
+textarea{font-family:var(--fm);font-size:12.5px;min-height:110px;resize:vertical;line-height:1.55}
+.form-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  gap:14px;margin-bottom:14px;
+}
+.form-grid>div{min-width:0}
+.field-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.field-row label.f{margin-bottom:0}
+.field-help{border:0;background:none;padding:0;font-size:12px;color:var(--ac);cursor:pointer;font-weight:500}
+.field-help:hover{text-decoration:underline}
+
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ok{font-size:13px;color:var(--ok);font-weight:500;margin-top:10px}
+.err{font-size:13px;color:var(--hot);font-weight:500;margin-top:10px}
+
+/* Property Scope Checkboxes on Share Page */
+.scope-list{
+  display:flex;flex-wrap:wrap;gap:8px 16px;
+  margin-top:12px;padding-top:12px;border-top:1px solid var(--rule);
+  font-size:13px;color:var(--fg2);
+}
+.scope-opt{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.scope-opt input{width:auto;accent-color:var(--ac);cursor:pointer}
+
+/* Share Link List */
+.share-item{
+  border-bottom:1px solid var(--rule);
+  padding:16px 0;
+}
+.share-item:first-child{padding-top:4px}
+.share-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.share-nm{font-size:15px;font-weight:600;color:var(--fg)}
+.share-meta{font-size:13px;color:var(--fg2)}
+.share-act{margin-left:auto;display:flex;align-items:center;gap:6px}
+.link-box{
+  display:flex;align-items:center;gap:8px;margin-top:10px;
+}
+.link-box code{
+  flex:1;min-width:0;overflow-x:auto;white-space:nowrap;
+  font-family:var(--fm);font-size:12.5px;color:var(--fg2);
+  background:var(--rail);border:1px solid var(--rule);
+  padding:7px 10px;border-radius:var(--r2);
+}
+
+/* Notification Rules & Controls */
+.rule-list{display:flex;flex-direction:column}
+.rule-row{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:12px 0;border-top:1px solid var(--rule);cursor:pointer;
+}
+.rule-row:first-child{border-top:0;padding-top:4px}
+.rule-info{min-width:0}
+.rule-title{font-size:14px;font-weight:600;color:var(--fg)}
+.rule-desc{font-size:13px;color:var(--fg2);margin-top:2px}
+.rule-row input[type=checkbox]{width:16px;height:16px;accent-color:var(--ac);flex:0 0 auto;cursor:pointer}
+.quick-row{
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+  margin-bottom:14px;font-size:13px;color:var(--fg2);
+}
+.log-msg{max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg2);font-size:12.5px}
+.st-sent{color:var(--ok);font-weight:600}
+.st-preview{color:var(--warn);font-weight:500}
+.st-failed{color:var(--hot);font-weight:600}
+.st-muted{color:var(--fg3)}
+input[type=email],input[type=tel]{
+  width:100%;font-family:inherit;font-size:14px;
+  background:var(--rail);color:var(--fg);
+  border:1px solid var(--rule);border-radius:var(--r2);
+  padding:8px 11px;
+  transition:border-color .14s var(--ease),background-color .14s var(--ease),box-shadow .14s var(--ease);
+}
+
+/* Handbook / How It Works Page */
+.doc{max-width:720px}
+.doc-sec{padding:20px 0;border-top:1px solid var(--rule)}
+.doc-sec:first-child{border-top:0;padding-top:0}
+.doc-sec h2{font-size:17px;font-weight:700;margin-bottom:8px;color:var(--fg)}
+.doc-sec p{font-size:14.5px;color:var(--fg2);line-height:1.65;margin-bottom:10px}
+.doc-sec p:last-child{margin-bottom:0}
+.doc-list{margin:10px 0 0;padding-left:20px;color:var(--fg2);font-size:14px;line-height:1.65}
+.doc-list li{margin-bottom:6px}
+.doc-list b{color:var(--fg);font-weight:600}
+
+code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5px;border-radius:var(--r1)}
+
+.empty-inline{
+  padding:36px 20px;text-align:center;color:var(--fg2);
+  border:1px dashed var(--rule-strong);border-radius:var(--r3);
+}
+.empty-inline b{display:block;font-size:15px;color:var(--fg);margin-bottom:4px}
+
+/* Sign-in & Sign-up box */
+.login-wrap{max-width:420px;margin:40px auto}
+.auth-tabs{
+  display:flex;gap:16px;
+  border-bottom:1px solid var(--rule);
+  margin-bottom:18px;
+}
+.auth-tab{
+  border:0;background:transparent;padding:0 2px 10px;
+  font-size:13.5px;font-weight:500;color:var(--fg2);
+  cursor:pointer;position:relative;
+}
+.auth-tab:hover{color:var(--fg)}
+.auth-tab[aria-selected="true"]{color:var(--fg);font-weight:600}
+.auth-tab[aria-selected="true"]::after{
+  content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--fg);
+}
+.auth-field{margin-bottom:14px}
+.auth-note{font-size:12.5px;color:var(--fg3);margin-top:12px;line-height:1.5}
+.auth-foot{
+  margin-top:18px;text-align:center;font-size:13px;color:var(--fg2);
+}
+.plan-meta{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:12.5px;color:var(--fg2);margin-top:8px;
+}
+.plan-meta b{color:var(--fg);font-weight:600}
+
+/* Plan & Billing Grid (flat Notion hairline borders, zero pills) */
+.plan-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px;
+  margin-bottom:24px;
+}
+.plan-card{
+  border:1px solid var(--rule);
+  border-radius:var(--r3);
+  padding:22px 24px;
+  background:var(--bg);
+  display:flex;flex-direction:column;gap:14px;
+}
+.plan-card.active{border-color:var(--fg3)}
+.plan-card-hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.plan-card-hd h2{font-size:17px;font-weight:700;color:var(--fg)}
+.plan-price{font-family:var(--fm);font-size:16px;font-weight:600;color:var(--fg)}
+.plan-sub{font-size:13.5px;color:var(--fg2);line-height:1.5}
+.plan-list{
+  list-style:none;margin:0;padding:12px 0 0;
+  border-top:1px solid var(--rule);
+  display:flex;flex-direction:column;gap:7px;
+  font-size:13.5px;color:var(--fg2);
+}
+.plan-list li{display:flex;align-items:baseline;gap:8px}
+.plan-list li::before{content:"✓";color:var(--ok);font-weight:700;font-size:12px}
+.plan-foot{margin-top:auto;padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.plan-cur{font-size:13px;font-weight:600;color:var(--ok)}
+@media (max-width:760px){.plan-grid{grid-template-columns:1fr}}
+
+/* Workspace Switcher (sidebar) */
+.ws-wrap{padding:0 8px 12px;margin-bottom:4px;border-bottom:1px solid var(--rule)}
+.ws-label{font-size:11px;font-weight:600;color:var(--fg3);margin-bottom:4px;letter-spacing:.02em}
+.ws-select{
+  width:100%;font-family:inherit;font-size:12.5px;font-weight:600;
+  color:var(--fg);background:var(--bg);
+  border:1px solid var(--rule-strong);border-radius:var(--r2);
+  padding:5px 8px;cursor:pointer;
+}
+.ws-select:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+
+/* Branding Color Row & Reply-To Row */
+.color-row{display:flex;align-items:center;gap:8px}
+.color-swatch{
+  width:36px;height:36px;padding:2px;border-radius:var(--r2);
+  border:1px solid var(--rule-strong);background:var(--rail);cursor:pointer;flex:0 0 auto;
+}
+.inline-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.inline-form input{flex:1;min-width:220px}
+.role-sel{width:auto;min-width:110px;padding:4px 8px;font-size:12.5px}
+
+/* Auth helper links */
+.auth-links{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin-top:12px;font-size:12.5px;color:var(--fg2);
+}
+.link-btn{
+  border:0;background:none;padding:0;font:inherit;color:var(--ac);cursor:pointer;font-weight:500;
+}
+.link-btn:hover{text-decoration:underline}
+
+/* Public Landing Page (Notion-calm, zero pill clutter) */
+.land{max-width:960px;margin:0 auto;padding:20px 0 48px}
+.land-hero{max-width:680px;padding:28px 0 36px}
+.land-kicker{font-size:13px;font-weight:600;color:var(--fg3);margin-bottom:12px}
+.land-hero h1{font-size:38px;font-weight:700;letter-spacing:-.032em;line-height:1.14;color:var(--fg);margin-bottom:16px}
+.land-hero p{font-size:16px;color:var(--fg2);line-height:1.65;margin-bottom:24px;max-width:60ch}
+.land-cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.land-meta{font-size:13px;color:var(--fg3);margin-top:14px}
+.land-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;
+  padding:28px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);
+  margin-bottom:32px;
+}
+.land-feat h3{font-size:15px;font-weight:700;color:var(--fg);margin-bottom:6px}
+.land-feat p{font-size:13.5px;color:var(--fg2);line-height:1.6}
+.land-sec-hd{margin-bottom:16px}
+.land-sec-hd h2{font-size:20px;font-weight:700;color:var(--fg);margin-bottom:4px}
+.land-sec-hd p{font-size:14px;color:var(--fg2)}
+.land-foot{
+  margin-top:40px;padding-top:20px;border-top:1px solid var(--rule);
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;
+  font-size:13px;color:var(--fg3);
+}
+.land-foot-links{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.land-foot a,.auth-note a,.auth-foot a{color:var(--fg2);text-decoration:underline;text-underline-offset:2px}
+.land-foot a:hover,.auth-note a:hover,.auth-foot a:hover{color:var(--fg)}
+.sms-consent-box{
+  margin-top:12px;padding:10px 12px;border-radius:var(--r2);
+  border:1px solid var(--rule);background:var(--rail);font-size:13px;color:var(--fg2);line-height:1.5;
+}
+@media (max-width:760px){
+  .land-hero h1{font-size:28px}
+  .land-grid{grid-template-columns:1fr;gap:18px}
+  .ws-wrap{display:none}
+}
+
+/* Responsive */
+@media (max-width:900px){
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metric:nth-child(3){padding-left:0;border-left:0;border-top:1px solid var(--rule)}
+  .metric:nth-child(4){border-top:1px solid var(--rule)}
+  .steps-grid{grid-template-columns:1fr;gap:18px}
+  .job-row{grid-template-columns:1fr auto;gap:4px 12px}
+  .job-urg{grid-column:1 / -1}
+  .job-meta{grid-column:1 / 2}
+  .job-time{grid-row:1;grid-column:2}
+}
+@media (max-width:760px){
+  .shell{flex-direction:column}
+  .rail{
+    position:static;height:auto;flex:none;
+    border-right:0;border-bottom:1px solid var(--rule);
+    flex-direction:row;align-items:center;gap:8px;
+    padding:10px 14px;overflow-x:auto;
+  }
+  .brand{padding:0 8px 0 0;margin:0;flex:0 0 auto}
+  .brand-sub{display:none}
+  .nav{flex-direction:row;gap:2px}
+  .nav button{padding:6px 10px;width:auto}
+  .nav button .nav-ct{display:none}
+  .rail-sec,.rail-foot{display:none}
+  .topbar{padding:0 16px;position:static}
+  .canvas{padding:20px 16px 56px}
+  .page-hd h1{font-size:23px}
+  .search-in{width:100%}
+  .mc{min-height:64px;padding:5px 4px}
+  .ev{padding:2px 4px;font-size:10px}
+  .ev .eflag{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important}
+}
+</style>
+
+<div class="shell">
+  <aside class="rail" id="rail">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="12" height="11" rx="2"/>
+          <path d="M5 1.5v3M11 1.5v3M2 7h12"/>
+        </svg>
+      </span>
+      <div class="brand-text">
+        <div class="brand-name" id="brandName">Turn Board</div>
+        <div class="brand-sub">Turnover schedule</div>
+      </div>
+    </div>
+
+    <div class="ws-wrap" id="wsWrap" hidden></div>
+
+    <nav class="nav" id="nav" aria-label="Workspace navigation">
+      <button data-p="schedule" aria-current="true">
+        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M7 2.5v3M13 2.5v3M3 8.5h14"/></svg>
+        <span>Schedule</span>
+        <span class="nav-ct" id="ctSchedule"></span>
+      </button>
+      <button data-p="props">
+        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L10 3.5l7 6"/><path d="M5 8.5V16.5h10V8.5"/><path d="M8.5 16.5v-4.5h3v4.5"/></svg>
+        <span>Properties</span>
+        <span class="nav-ct" id="ctProps"></span>
+      </button>
+      <button data-p="share">
+        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 11.5l3-3"/><path d="M10.5 6.5l1.4-1.4a2.8 2.8 0 0 1 4 4L14.5 10.5"/><path d="M9.5 13.5l-1.4 1.4a2.8 2.8 0 0 1-4-4l1.4-1.4"/></svg>
+        <span>Share Links</span>
+        <span class="nav-ct" id="ctShare"></span>
+      </button>
+      <button data-p="notify">
+        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1.5 4.5-1.5 4.5h12s-1.5-1.5-1.5-4.5A4.5 4.5 0 0 0 10 3z"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0"/></svg>
+        <span>Notifications</span>
+        <span class="nav-ct" id="ctNotify"></span>
+      </button>
+      <button data-p="team" id="navTeam" hidden>
+        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.6"/><path d="M3 16a4.5 4.5 0 0 1 9 0"/><circle cx="13.8" cy="7.8" r="2.1"/><path d="M13.5 11.8a3.8 3.8 0 0 1 3.5 4.2"/></svg>
+        <span>Team & Branding</span>
+        <span class="nav-ct" id="ctTeam"></span>
+      </button>
+      <button data-p="billing" id="navBilling" hidden>
+        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M2.5 8.5h15M6 12.5h3"/></svg>
+        <span>Plan & Billing</span>
+        <span class="nav-ct" id="ctBilling"></span>
+      </button>
+      <button data-p="account" id="navAccount" hidden>
+        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7.2" r="3"/><path d="M4.5 16.2a5.5 5.5 0 0 1 11 0"/></svg>
+        <span>Account</span>
+      </button>
+      <button data-p="guide">
+        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v14H5.5A1.5 1.5 0 0 1 4 15.5v-11z"/><path d="M7.5 7h5M7.5 10h5M7.5 13h3"/></svg>
+        <span>How it works</span>
+      </button>
+    </nav>
+
+    <div class="rail-sec" id="railProps" hidden></div>
+
+    <div class="rail-foot" id="railFoot"></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="canvas" id="canvas">
+      <div class="empty-inline"><b>Loading workspace</b>One moment while Turn Board checks your calendars.</div>
+    </main>
+  </div>
+</div>
+
+<script>
+/* ===== theme ===== */
+const THEMES=["auto","light","dark"],LABEL={auto:"System",light:"Light",dark:"Dark"};
+let theme="auto";
+try{const v=localStorage.getItem("tb-theme"); if(THEMES.includes(v)) theme=v}catch{}
+function applyTheme(){
+  const r=document.documentElement;
+  if(theme==="auto") r.removeAttribute("data-theme"); else r.setAttribute("data-theme",theme);
+  document.querySelectorAll("[data-theme-btn]").forEach(b=>{
+    const v=b.querySelector(".tag-val");
+    if(v) v.textContent=LABEL[theme]; else b.textContent=LABEL[theme];
+    b.setAttribute("aria-label","Appearance: "+LABEL[theme]+". Click to change.");
+  });
+}
+applyTheme();
+
+/* ===== calendar reading (the tested logic, unchanged) ===== */
+const pad=n=>String(n).padStart(2,"0");
+const unfold=t=>t.replace(/\r\n/g,"\n").replace(/\n[ \t]/g,"");
+const pI=r=>{const m=/^(\d{4})(\d{2})(\d{2})/.exec(r.trim());return m?{y:+m[1],m:+m[2],d:+m[3]}:null};
+const ymd=p=>p.y+"-"+pad(p.m)+"-"+pad(p.d);
+const noon=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10),12);
+const dd=(a,b)=>Math.round((noon(b)-noon(a))/864e5);
+const DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const DOW_FULL=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MON=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const dowOf=s=>new Date(noon(s)).getUTCDay();
+const dowS=s=>DOW[dowOf(s)];
+const dowFull=s=>DOW_FULL[dowOf(s)];
+const md=s=>MON[+s.slice(5,7)-1].slice(0,3)+" "+(+s.slice(8,10));
+const BLOCK=/not available|unavailable|blocked|owner|maintenance/i;
+const dur=m=>{const h=Math.floor(m/60),r=m%60;return h&&r?h+"h "+r+"m":h?h+"h":r+"m"};
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const el=s=>document.querySelector(s);
+
+/* Muted Notion-friendly property swatch colors for instant visual scanning */
+const SWATCHES=["#2383e2","#0f7b6c","#9065b0","#d9730d","#ad1a72","#6940a5","#4d6461"];
+const swatchFor=(id)=>{
+  const i=activeProps().findIndex(p=>p.id===id);
+  return SWATCHES[(i>=0?i:0)%SWATCHES.length];
+};
+
+function parseFeed(ics){
+  const out=[];
+  for(const raw of unfold(String(ics||"")).split(/BEGIN:VEVENT/).slice(1)){
+    const b=raw.split(/END:VEVENT/)[0];
+    const g=k=>{const m=new RegExp("^"+k+"(?:;[^:\\n]*)?:(.*)$","mi").exec(b);return m?m[1].trim():null};
+    const s=pI(g("DTSTART")||""),e=pI(g("DTEND")||"");
+    if(!s||!e)continue;
+    const sum=g("SUMMARY")||"";
+    // DTEND is EXCLUSIVE — it is checkout day, not the last night.
+    out.push({uid:g("UID")||ymd(s)+"_"+ymd(e),summary:sum,firstNight:ymd(s),checkout:ymd(e),
+      isBlock:BLOCK.test(sum)});
+  }
+  return out.sort((a,b)=>a.firstNight.localeCompare(b.firstNight));
+}
+function deriveJobs(p,events){
+  const jobs=[],guests=events.filter(e=>!e.isBlock);
+  const L=p.linen||null;
+  const linenPick=L&&L.status==="offsite"?(L.where||"the laundromat"):null;
+  const linenStuck=!!(L&&L.status==="dirtyout");
+  for(const ev of guests){
+    const nx=guests.filter(o=>o.uid!==ev.uid&&o.firstNight>=ev.checkout)
+      .sort((a,b)=>a.firstNight.localeCompare(b.firstNight))[0];
+    let kind="open",next=null,slack=null;
+    if(nx){next=nx.firstNight;slack=dd(ev.checkout,nx.firstNight);kind=slack===0?"sameday":"flex"}
+    jobs.push({id:p.id+":"+ev.uid,doorId:p.id,door:p.name,who:p.who||"",date:ev.checkout,kind,next,slack,
+      minutes:+p.minutes||120,from:p.checkoutTime||"11:00",
+      to:kind==="sameday"?(p.checkinTime||"15:00"):"20:00",uid:ev.uid,
+      linen:L,linenPick,linenStuck});
+  }
+  return jobs.sort((a,b)=>a.date.localeCompare(b.date));
+}
+
+/* ===== state ===== */
+const CLEAN_PATH=location.pathname.replace(/\/+$/,"")||"/";
+const URL_PARAMS=new URLSearchParams(location.search);
+let DB=null, props=[], sampleProps=[], shares=[], cleaners=[], sampleCleaners=[],
+    completions={}, firebaseCfg=null, verifyResult=null,
+    preflight=null, preflightTesting=false, photoModal=null,
+    backupsList=null, backupsLoading=false,
+    dismissedSetup=false,
+    notifyState={enabled:true,sameDayOnly:false,includeLinenNotes:true,replyTo:"",usage:null,providers:{},log:[],notified:{}},
+    sampleNotify={enabled:true,sameDayOnly:false,includeLinenNotes:true,replyTo:"",usage:null,providers:{},log:[],notified:{}},
+    editingCleaner=null, srv=false, srvChanges=[], msg={}, needLogin=false, polling=false,
+    hostedMode=false, currentUser=null, authToken=null,
+    workspaceInfo=null, workspacesList=[], teamState={members:[],invites:[]},
+    domainBrand=null, pendingInvite=null, lastInviteLink="",
+    inviteToken=CLEAN_PATH.startsWith("/invite/")?decodeURIComponent(CLEAN_PATH.slice(8)):"",
+    resetToken=URL_PARAMS.get("token")||"",
+    billingState={stripeConfigured:false,stripeWebhookConfigured:false,licenseConfigured:false,priceLabel:"$19/mo"},
+    authView=(CLEAN_PATH==="/login"?"login":CLEAN_PATH==="/signup"||inviteToken?"signup":CLEAN_PATH==="/reset"?"reset":CLEAN_PATH==="/verify"?"verify":"landing");
+try{ dismissedSetup = localStorage.getItem("tb-setup-dismissed")==="1" }catch{}
+const authForm={name:"",email:"",password:""};
+const resetForm={email:"",password:"",token:resetToken};
+const DEMO=CLEAN_PATH==="/demo";
+let previewSample=false;
+const TODAY=new Date().toISOString().slice(0,10);
+const TOMORROW=new Date(noon(TODAY)+864e5).toISOString().slice(0,10);
+const DEFAULT_CHECKLIST_TEXT="Strip and remake all beds\nSanitize bathroom and kitchen\nRestock essentials and toiletries\nLock up and check thermostat";
+function fmtClock(iso){
+  if(!iso) return "";
+  try{ return new Date(iso).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}); }
+  catch{ return String(iso).slice(11,16); }
+}
+
+const S={
+  page:"schedule",
+  view:(matchMedia("(max-width:760px)").matches?"list":"calendar"),
+  month:TODAY.slice(0,7),
+  sel:TODAY,
+  off:new Set(),
+  q:"",
+  urgency:"all"
+};
+const form={
+  name:"",who:"",ical:"",minutes:"120",co:"11:00",ci:"15:00",ics:"",checklist:DEFAULT_CHECKLIST_TEXT,
+  shareName:"",shareProps:new Set(),
+  cName:"",cEmail:"",cPhone:"",cEmailOn:true,cSmsOn:false,cSmsConsent:false,
+  licenseKey:"",
+  replyTo:"",
+  inviteEmail:"",inviteRole:"cohost",
+  brandName:"",brandColor:"",customDomain:"",
+  accName:"",curPw:"",newPw:"",delPw:"",delConfirm:""
+};
+
+const isSample=()=>DEMO||previewSample;
+const canWrite=()=>!isSample() && (!hostedMode || !workspaceInfo || workspaceInfo.role!=="viewer");
+const isOwner=()=>!hostedMode || !workspaceInfo || workspaceInfo.role==="owner";
+const activeWorkspaceName=()=>workspaceInfo?.branding?.workspaceName || domainBrand?.workspaceName || "Turn Board";
+const ROLE_LABEL={owner:"Owner",cohost:"Co-host",viewer:"Viewer"};
+const activeProps=()=>isSample()?sampleProps:props;
+const activeCleaners=()=>isSample()?sampleCleaners:cleaners;
+const activeNotify=()=>isSample()?sampleNotify:notifyState;
+
+function applyBranding(){
+  const b=(!needLogin && workspaceInfo?.branding) ? workspaceInfo.branding : (domainBrand||null);
+  const name=b?.workspaceName || "Turn Board";
+  const bn=el("#brandName");
+  if(bn) bn.textContent=name;
+  const root=document.documentElement;
+  if(b?.accentColor && /^#[0-9a-fA-F]{6}$/.test(b.accentColor)){
+    root.style.setProperty("--ac", b.accentColor);
+    root.style.setProperty("--ac-hover", b.accentColor);
+  }else{
+    root.style.removeProperty("--ac");
+    root.style.removeProperty("--ac-hover");
+  }
+}
+const cleanerByName=(nm)=>!nm?null:activeCleaners().find(c=>c.name.toLowerCase()===nm.trim().toLowerCase())||null;
+const jobsAll=()=>activeProps().flatMap(p=>deriveJobs(p,parseFeed(p.ics)))
+  .sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));
+const jobsShown=()=>{
+  const q=S.q.trim().toLowerCase();
+  return jobsAll().filter(j=>{
+    if(S.off.has(j.doorId)) return false;
+    if(S.urgency==="sameday"&&j.kind!=="sameday") return false;
+    if(q && !j.door.toLowerCase().includes(q) && !j.who.toLowerCase().includes(q)) return false;
+    return true;
+  });
+};
+function changes(){
+  if(isSample()) return 0;
+  if(srv) return srvChanges.length;
+  let n=0;
+  for(const p of props){
+    if(!p.seenUids) continue;
+    const seen=new Set(p.seenUids);
+    const now=parseFeed(p.ics).filter(e=>!e.isBlock);
+    n+=now.filter(e=>!seen.has(e.uid)).length;
+    n+=[...seen].filter(u=>!now.some(e=>e.uid===u)).length;
+  }
+  return n;
+}
+function dayTitle(d){
+  if(d===TODAY) return {w:"Today", d:md(d)};
+  if(d===TOMORROW) return {w:"Tomorrow", d:md(d)};
+  return {w:dowFull(d), d:md(d)};
+}
+function byUrgency(a,b){
+  const r=j=>j.kind==="sameday"?0:(j.slack==null?2:1);
+  return r(a)-r(b) || (a.slack??99)-(b.slack??99) || a.door.localeCompare(b.door);
+}
+
+/* ===== SVG icons ===== */
+const IC={
+  cal:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M7 2.5v3M13 2.5v3M3 8.5h14"/></svg>`,
+  list:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5.5h10M7 10h10M7 14.5h10"/><circle cx="4" cy="5.5" r=".9" fill="currentColor" stroke="none"/><circle cx="4" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="4" cy="14.5" r=".9" fill="currentColor" stroke="none"/></svg>`,
+  table:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="1.8"/><path d="M3 8.5h14M8 8.5V16"/></svg>`,
+  home:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L10 3.5l7 6"/><path d="M5 8.5V16.5h10V8.5"/></svg>`,
+  link:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 11.5l3-3"/><path d="M10.5 6.5l1.4-1.4a2.8 2.8 0 0 1 4 4L14.5 10.5"/><path d="M9.5 13.5l-1.4 1.4a2.8 2.8 0 0 1-4-4l1.4-1.4"/></svg>`,
+  book:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v14H5.5A1.5 1.5 0 0 1 4 15.5v-11z"/><path d="M7.5 7h5M7.5 10h5M7.5 13h3"/></svg>`,
+  search:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="M13.5 13.5L17 17"/></svg>`,
+  plus:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 4.5v11M4.5 10h11"/></svg>`,
+  sync:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10a6 6 0 0 1-10.3 4.2M4 10a6 6 0 0 1 10.3-4.2"/><path d="M14.5 3.5v3h-3M5.5 16.5v-3h3"/></svg>`,
+  theme:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="4"/><path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7l1.3 1.3M14 14l1.3 1.3M15.3 4.7L14 6M6 14l-1.3 1.3"/></svg>`,
+  sample:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10s2.5-4.5 6-4.5S16 10 16 10s-2.5 4.5-6 4.5S4 10 4 10z"/><circle cx="10" cy="10" r="2"/></svg>`,
+  bell:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1.5 4.5-1.5 4.5h12s-1.5-1.5-1.5-4.5A4.5 4.5 0 0 0 10 3z"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0"/></svg>`,
+  card:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M2.5 8.5h15M6 12.5h3"/></svg>`,
+  users:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.6"/><path d="M3 16a4.5 4.5 0 0 1 9 0"/><circle cx="13.8" cy="7.8" r="2.1"/><path d="M13.5 11.8a3.8 3.8 0 0 1 3.5 4.2"/></svg>`,
+  out:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H5a1.5 1.5 0 0 0-1.5 1.5v9A1.5 1.5 0 0 0 5 16h3"/><path d="M12.5 13.5L16 10l-3.5-3.5M16 10H8"/></svg>`,
+};
+
+/* ===== rail ===== */
+function renderRail(){
+  const list=activeProps();
+  const upcoming=jobsAll().filter(j=>j.date>=TODAY);
+  const enrolled=activeCleaners().filter(c=>(c.email||c.phone)&&(c.channels||[]).length).length;
+  el("#ctSchedule").textContent=upcoming.length?String(upcoming.length):"";
+  el("#ctProps").textContent=list.length?String(list.length):"";
+  el("#ctShare").textContent=!isSample()&&shares.length?String(shares.length):"";
+  el("#ctNotify").textContent=enrolled?String(enrolled):"";
+
+  const showHosted=hostedMode && !!currentUser && !DEMO;
+  const nt=el("#navTeam");
+  if(nt){
+    nt.hidden=!showHosted;
+    const mCt=(teamState.members||[]).length;
+    el("#ctTeam").textContent=showHosted && mCt?String(mCt):"";
+  }
+  const nb=el("#navBilling");
+  if(nb){
+    nb.hidden=!showHosted;
+    const activePlan=workspaceInfo?.plan || currentUser?.plan;
+    el("#ctBilling").textContent=showHosted?(activePlan==="pro"?"Pro":"Free"):"";
+  }
+  const na=el("#navAccount");
+  if(na) na.hidden=!showHosted;
+
+  const ww=el("#wsWrap");
+  if(ww){
+    if(showHosted && workspacesList.length>1){
+      ww.hidden=false;
+      ww.innerHTML=`<div class="ws-label">Workspace</div>
+        <select class="ws-select" id="wsSwitch" aria-label="Switch workspace">
+          ${workspacesList.map(w=>`<option value="${esc(w.workspaceId)}" ${w.workspaceId===workspaceInfo?.id?"selected":""}>${esc(w.workspaceName||w.ownerName)} (${esc(ROLE_LABEL[w.role]||w.role)})</option>`).join("")}
+        </select>`;
+    }else{
+      ww.hidden=true;
+      ww.innerHTML="";
+    }
+  }
+
+  document.querySelectorAll("#nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.p===S.page));
+
+  const r=el("#railProps");
+  if(!list.length){
+    r.hidden=true;
+    r.innerHTML="";
+  }else{
+    r.hidden=false;
+    const anyOff=S.off.size>0;
+    r.innerHTML=`<div class="rail-hd"><span>Properties</span>${anyOff?`<button id="resetProps">Show all</button>`:""}</div>`
+      + list.map((p,i)=>{
+        const on=!S.off.has(p.id);
+        const ct=upcoming.filter(j=>j.doorId===p.id).length;
+        return `<button class="pk" data-tog="${esc(p.id)}" aria-pressed="${on}" style="--sw:${SWATCHES[i%SWATCHES.length]}">
+          <i class="sw"></i><span class="nm">${esc(p.name)}</span>
+          <span class="ct">${ct}</span></button>`;
+      }).join("");
+  }
+
+  const foot=el("#railFoot");
+  let fh="";
+  if(hostedMode && currentUser && !needLogin && !DEMO){
+    const wPlan=workspaceInfo?.plan || currentUser.plan;
+    const roleTag=workspaceInfo && workspaceInfo.role!=="owner" ? ` · ${ROLE_LABEL[workspaceInfo.role]||workspaceInfo.role}` : "";
+    const planLabel=(wPlan==="pro"?"Pro":"Free") + roleTag;
+    fh+=`<div class="rail-user">
+      <div class="rail-user-nm">${esc(currentUser.name||currentUser.email)}</div>
+      <div class="rail-user-sub">${esc(currentUser.email)} · ${esc(planLabel)}</div>
+    </div>`;
+  }
+  if(!DEMO && srv && !needLogin){
+    fh+=`<button class="rail-act" id="toggleSample">${IC.sample}<span>${previewSample?"Exit sample":"Preview sample"}</span></button>`;
+  }
+  fh+=`<button class="rail-act" data-theme-btn>${IC.theme}<span>Appearance</span><span class="tag-val">${LABEL[theme]}</span></button>`;
+  if(srv && !needLogin && !DEMO){
+    fh+=`<button class="rail-act" id="signout">${IC.out}<span>Sign out</span></button>`;
+  }
+  foot.innerHTML=fh;
+}
+
+function setTopbar(crumb, rightHtml){
+  const rootName=activeWorkspaceName();
+  const roleNote=hostedMode && !needLogin && !isSample() && workspaceInfo && workspaceInfo.role!=="owner"
+    ? `<span class="mode-note">· ${esc(ROLE_LABEL[workspaceInfo.role]||workspaceInfo.role)}</span>` : "";
+  el("#topbar").innerHTML=`
+    <div class="crumbs">
+      <button class="root" data-go="schedule">${esc(rootName)}</button>
+      ${crumb?`<span class="sep" aria-hidden="true">/</span><span class="cur">${esc(crumb)}</span>`:""}
+      ${isSample()?`<span class="mode-note">· Sample workspace</span>`:roleNote}
+    </div>
+    <div class="topbar-right">${rightHtml||""}</div>`;
+}
+
+/* ===== Schedule Page ===== */
+function pageSchedule(){
+  const list=activeProps();
+  const writable=canWrite();
+  const topRight=list.length
+    ? `${writable&&srv?`<button class="btn subtle sm" id="syncNow" ${polling?"disabled":""}>${IC.sync}<span>${polling?"Syncing…":"Sync calendars"}</span></button>`:""}
+       ${writable&&!DEMO?`<button class="btn sm" data-go="props">${IC.plus}<span>Add property</span></button>`:""}`
+    : `${writable&&!DEMO?`<button class="btn sm" data-go="props">${IC.plus}<span>Add property</span></button>`:""}`;
+  setTopbar("Schedule", topRight);
+
+  const header=`<div class="page-hd">
+    <div class="page-hd-top">
+      <span class="page-ic" aria-hidden="true">${IC.cal}</span>
+      <h1>Cleaning Schedule</h1>
+    </div>
+    <p class="page-desc">Every upcoming checkout turnover from your connected Airbnb and Vrbo calendars, sorted so tight same-day arrivals always come first.</p>
+  </div>`;
+
+  if(!list.length){
+    return header + `
+      <div class="onboard">
+        <div class="onboard-hero">
+          <h2>See every turnover in one calm workspace</h2>
+          <p>Paste each rental's Airbnb or Vrbo iCal link once. Turn Board reads checkout days automatically, flags same-day guest arrivals, ignores owner blocks, and gives cleaners a live schedule link that updates itself.</p>
+          <div class="onboard-actions">
+            <button class="btn" data-go="props">${IC.plus}<span>Add your first property</span></button>
+            ${srv?`<button class="btn subtle" id="enterSample">${IC.sample}<span>Preview sample schedule</span></button>`:""}
+            <button class="btn ghost" data-go="guide">How it works</button>
+          </div>
+        </div>
+        <div class="steps-grid">
+          <div class="step-item">
+            <span class="step-num">01.</span>
+            <h3>Connect iCal links</h3>
+            <p>Copy the calendar export URL from Airbnb or Vrbo under Properties. Turn Board verifies the feed and refreshes it automatically.</p>
+          </div>
+          <div class="step-item">
+            <span class="step-num">02.</span>
+            <h3>Spot same-day turns</h3>
+            <p>Checkout mornings are derived from exclusive <code>DTEND</code> dates. Tight guest-to-guest windows rise to the top; owner blocks never cry wolf.</p>
+          </div>
+          <div class="step-item">
+            <span class="step-num">03.</span>
+            <h3>Share one live link</h3>
+            <p>Generate a clean mobile page and subscribable calendar feed for each cleaner or owner — no app install, no password, no manual texts.</p>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  const allUp=jobsAll().filter(j=>j.date>=TODAY);
+  const shownAll=jobsShown();
+  const shownUp=shownAll.filter(j=>j.date>=TODAY);
+  const sameDayCount=shownUp.filter(j=>j.kind==="sameday").length;
+  const nextJob=shownUp[0]||null;
+
+  let h=header;
+
+  // Calm dismissible setup checklist for new hosted workspaces
+  if(!isSample() && hostedMode && currentUser && !dismissedSetup){
+    const s1=props.length>0;
+    const s2=shares.length>0 || cleaners.length>0;
+    const s3=Boolean(currentUser.emailVerified) || (notifyState.log||[]).length>0;
+    const doneCt=[s1,s2,s3].filter(Boolean).length;
+    if(doneCt<3){
+      h+=`<div class="setup-box">
+        <div class="setup-hd">
+          <b>Workspace setup · ${doneCt} of 3 complete</b>
+          <button type="button" class="btn ghost sm" id="dismissSetup">Dismiss</button>
+        </div>
+        <div class="setup-steps">
+          <div class="setup-row ${s1?"done":""}">
+            <span style="display:flex;align-items:center"><span class="st-ic">${s1?"✓":""}</span>Connect your first Airbnb or Vrbo iCal link</span>
+            ${s1?"":`<button type="button" class="btn subtle sm" data-go="props">Add property</button>`}
+          </div>
+          <div class="setup-row ${s2?"done":""}">
+            <span style="display:flex;align-items:center"><span class="st-ic">${s2?"✓":""}</span>Add a cleaner contact or create a live share link</span>
+            ${s2?"":`<button type="button" class="btn subtle sm" data-go="share">Create link</button>`}
+          </div>
+          <div class="setup-row ${s3?"done":""}">
+            <span style="display:flex;align-items:center"><span class="st-ic">${s3?"✓":""}</span>Verify your account email or send a test cleaner alert</span>
+            ${s3?"":`<button type="button" class="btn subtle sm" data-go="account">Verify email</button>`}
+          </div>
+        </div>
+      </div>`;
+    }
+  }
+
+  // Metrics strip — clean flat Notion horizontal dividers
+  h+=`<div class="metrics">
+    <div class="metric">
+      <div class="metric-k">Upcoming cleans</div>
+      <div class="metric-v">${shownUp.length}</div>
+      <div class="metric-sub">${S.off.size||S.q||S.urgency!=="all"?`Filtered from ${allUp.length} total`:"Across active calendars"}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k">Same-day rush</div>
+      <div class="metric-v ${sameDayCount?"hot":""}">${sameDayCount}</div>
+      <div class="metric-sub">${sameDayCount?"Next guest arrives same day":"No tight turnarounds ahead"}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k">Properties</div>
+      <div class="metric-v">${list.length - S.off.size}</div>
+      <div class="metric-sub">${S.off.size?`${S.off.size} hidden in sidebar`:"All synced calendars"}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k">Next turnover</div>
+      <div class="metric-v">${nextJob?esc(md(nextJob.date)):"—"}</div>
+      <div class="metric-sub">${nextJob?esc(nextJob.door)+(nextJob.who?" · "+esc(nextJob.who):""):"No upcoming bookings"}</div>
+    </div>
+  </div>`;
+
+  // Booking change callout
+  const n=changes();
+  if(n){
+    h+=`<div class="callout hot">
+      <span><b>${n} booking change${n>1?"s":""} detected</b> — a stay was added or cancelled since you last checked.</span>
+      <span class="callout-act"><button class="btn subtle sm" id="seen">Mark as seen</button></span>
+    </div>`;
+  }
+
+  // Database View Toolbar
+  const [Y,M]=S.month.split("-").map(Number);
+  h+=`<div class="db-bar">
+    <div class="view-tabs" role="tablist" aria-label="Schedule views">
+      <button class="view-tab" data-v="calendar" aria-pressed="${S.view==="calendar"}">${IC.cal}<span>Calendar</span></button>
+      <button class="view-tab" data-v="list" aria-pressed="${S.view==="list"}">${IC.list}<span>List</span></button>
+      <button class="view-tab" data-v="table" aria-pressed="${S.view==="table"}">${IC.table}<span>Table</span></button>
+    </div>
+    <div class="db-tools">
+      <div class="search-wrap">
+        ${IC.search}
+        <input class="search-in" type="text" id="qSearch" value="${esc(S.q)}" placeholder="Filter property or cleaner…">
+      </div>
+      <div class="seg" aria-label="Filter by urgency">
+        <button data-urg="all" aria-pressed="${S.urgency==="all"}">All</button>
+        <button data-urg="sameday" aria-pressed="${S.urgency==="sameday"}">Same-day</button>
+      </div>
+      ${S.view==="calendar"?`<div class="cal-nav">
+        <button class="btn subtle icon" id="prev" aria-label="Previous month">‹</button>
+        <span class="cal-month">${MON[M-1]} ${Y}</span>
+        <button class="btn subtle icon" id="next" aria-label="Next month">›</button>
+        <button class="btn subtle sm" id="today">Today</button>
+      </div>`:""}
+    </div>
+  </div>`;
+
+  if(S.view==="list"){
+    if(!shownUp.length){
+      return h+`<div class="empty-inline"><b>No matching cleans</b>${S.q||S.urgency!=="all"||S.off.size?"Try clearing your filters to see all upcoming turnovers.":"No upcoming checkouts found in your connected calendars."}</div>`;
+    }
+    const by={};
+    for(const j of shownUp)(by[j.date]=by[j.date]||[]).push(j);
+    for(const k in by) by[k].sort(byUrgency);
+    for(const d of Object.keys(by).sort()){
+      const js=by[d], L=dayTitle(d);
+      h+=`<div class="dayhd"><span class="d">${esc(L.w)}</span><span class="w">${esc(L.d)}</span>
+        <span class="n">${js.length} clean${js.length===1?"":"s"}</span></div>
+        <div class="job-list">${js.map(jobRow).join("")}</div>`;
+    }
+    return h;
+  }
+
+  if(S.view==="table"){
+    if(!shownUp.length){
+      return h+`<div class="empty-inline"><b>No matching cleans</b>${S.q||S.urgency!=="all"||S.off.size?"Try clearing your filters to see all upcoming turnovers.":"No upcoming checkouts found in your connected calendars."}</div>`;
+    }
+    const sorted=[...shownUp].sort((a,b)=>a.date.localeCompare(b.date)||byUrgency(a,b));
+    h+=`<div class="tbl-wrap"><table class="ntbl">
+      <thead><tr>
+        <th>Checkout Date</th>
+        <th>Property</th>
+        <th>Priority</th>
+        <th>Window</th>
+        <th>Cleaner</th>
+        <th>Est. Time</th>
+        <th>Linen</th>
+        ${!isSample()&&srv?`<th style="text-align:right">Alert</th>`:""}
+      </tr></thead>
+      <tbody>${sorted.map(j=>{
+        const L=dayTitle(j.date);
+        const comp=(!isSample()?completions:{})[j.id]||null;
+        const urg=comp
+          ? `<span class="urg-ok">Done · ${esc(fmtClock(comp.completedAt))}</span>${comp.photoDataUrl?` <button type="button" class="link-btn" data-view-photo="${esc(j.id)}">Photo</button>`:""}`
+          : j.kind==="sameday"
+            ? `<span class="urg-hot">Same-day · Guest arrives ${esc(j.to)}</span>`
+            : `<span class="urg-ok">${j.slack==null?"Open · No arrival scheduled":j.slack+" day"+(j.slack===1?"":"s")+" clear"}</span>`;
+        const linenCell=j.linenPick
+          ? `<span class="linen-warn">Pick up: ${esc(j.linenPick)}</span>`
+          : j.linenStuck
+            ? `<span class="urg-hot">Dirty out · Not back</span>`
+            : `<span class="muted">On site</span>`;
+        return `<tr>
+          <td class="num">${esc(L.w===dowFull(j.date)?dowS(j.date)+", "+md(j.date):L.w+" · "+md(j.date))}</td>
+          <td><div class="cell-prop" style="--sw:${swatchFor(j.doorId)}"><i class="sw"></i><span>${esc(j.door)}</span></div></td>
+          <td>${urg}</td>
+          <td class="num">${esc(j.from)} – ${esc(j.to)}</td>
+          <td>${j.who?esc(j.who):`<span class="muted">Unassigned</span>`}</td>
+          <td class="num">${esc(dur(j.minutes))}</td>
+          <td>${linenCell}</td>
+          ${!isSample()&&srv?`<td style="text-align:right">${notifyActionCell(j)}</td>`:""}
+        </tr>`;
+      }).join("")}</tbody></table></div>`;
+    return h;
+  }
+
+  // Calendar View
+  const days=new Date(Date.UTC(Y,M,0)).getUTCDate();
+  const lead=(dowOf(`${Y}-${pad(M)}-01`)+6)%7;
+  const by={};
+  for(const j of shownAll)(by[j.date]=by[j.date]||[]).push(j);
+  for(const k in by) by[k].sort(byUrgency);
+
+  let cells="";
+  for(let i=0;i<lead;i++) cells+=`<div class="mc off" aria-hidden="true"></div>`;
+  for(let d=1;d<=days;d++){
+    const date=`${Y}-${pad(M)}-${pad(d)}`, js=by[date]||[];
+    cells+=`<button class="mc${date===TODAY?" now":""}" data-day="${date}"
+      aria-pressed="${S.sel===date}" aria-label="${md(date)}, ${js.length} clean${js.length===1?"":"s"}">
+      <div class="mc-top">
+        <span class="d">${d}</span>
+        ${js.length?`<span class="mc-ct">${js.length}</span>`:""}
+      </div>
+      ${js.slice(0,3).map(j=>{
+        const done=!isSample()&&!!completions[j.id];
+        return `<span class="ev${!done&&j.kind==="sameday"?" hot":""}" style="--sw:${swatchFor(j.doorId)}">
+          <i class="edot"></i><span class="enm">${done?"✓ ":""}${esc(j.door)}</span>
+          ${!done&&j.kind==="sameday"?`<span class="eflag">Rush</span>`:""}
+        </span>`;
+      }).join("")}
+      ${js.length>3?`<span class="ev more">+${js.length-3} more</span>`:""}
+    </button>`;
+  }
+  const rem=(lead+days)%7;
+  if(rem) for(let i=0;i<7-rem;i++) cells+=`<div class="mc off" aria-hidden="true"></div>`;
+
+  h+=`<div class="cal-shell">
+    <div class="dows">${["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(x=>`<span>${x}</span>`).join("")}</div>
+    <div class="mgrid">${cells}</div>
+  </div>`;
+
+  if(S.sel){
+    const selJobs=by[S.sel]||[];
+    const L=dayTitle(S.sel);
+    h+=`<div class="day-panel">
+      <div class="dayhd" style="padding-top:0">
+        <span class="d">${esc(L.w)}</span><span class="w">${esc(L.d)}</span>
+        <span class="n">${selJobs.length} clean${selJobs.length===1?"":"s"}</span>
+      </div>
+      ${selJobs.length
+        ? `<div class="job-list">${selJobs.map(jobRow).join("")}</div>`
+        : `<p style="padding:14px 0;font-size:13.5px;color:var(--fg3)">No checkouts scheduled on ${esc(md(S.sel))}.</p>`}
+    </div>`;
+  }
+  return h;
+}
+
+function notifyActionCell(j){
+  if(!canWrite()||!srv||j.date<TODAY) return "";
+  const cl=cleanerByName(j.who);
+  const can=cl&&((cl.channels||[]).includes("email")&&cl.email || (cl.channels||[]).includes("sms")&&cl.phone);
+  if(!can) return "";
+  const nMap=notifyState.notified||{};
+  const sent=!!(nMap[j.id+":email"]||nMap[j.id+":sms"]);
+  return `<button class="btn ghost sm" data-notify-job="${esc(j.id)}">${sent?"Resend":"Notify"}</button>`;
+}
+
+function jobRow(j){
+  const comp=(!isSample()?completions:{})[j.id]||null;
+  const urg=comp
+    ? `<span class="job-urg ok">Done · ${esc(fmtClock(comp.completedAt))}</span>`
+    : j.kind==="sameday"
+      ? `<span class="job-urg hot">Same-day · Guest arrives ${esc(j.to)}</span>`
+      : `<span class="job-urg ok">${j.slack==null?"Flexible · No arrival after":j.slack+" day"+(j.slack===1?"":"s")+" clear"}</span>`;
+  const meta=[j.who||"Unassigned", dur(j.minutes)].join(" · ");
+  const linen=j.linenPick
+    ? `<div class="job-linen">Linen pickup: ${esc(j.linenPick)}${j.linen?.note?" · "+esc(j.linen.note):""}</div>`
+    : j.linenStuck
+      ? `<div class="job-linen" style="color:var(--hot)">Linen alert: dirty dropped off, clean not back yet</div>`
+      : "";
+  const doneTot=(comp?.checklist||[]).length;
+  const doneOk=(comp?.checklist||[]).filter(x=>x.done).length;
+  const doneLine=comp
+    ? `<div class="job-done">
+        <span>Confirmed by ${esc(comp.cleanerName||j.who||"cleaner")}${doneTot?` · ${doneOk}/${doneTot} checklist`:""}</span>
+        ${comp.note?`<span class="job-done-note">“${esc(comp.note)}”</span>`:""}
+        ${comp.photoDataUrl?`<button type="button" class="link-btn" data-view-photo="${esc(j.id)}">View proof photo</button>`:""}
+      </div>`
+    : "";
+  const act=notifyActionCell(j);
+  return `<div class="job-row" style="--sw:${swatchFor(j.doorId)}">
+    <div class="job-prop"><i class="sw"></i><span class="nm">${esc(j.door)}</span></div>
+    ${urg}
+    <span class="job-meta">${esc(meta)}</span>
+    <span class="job-time">${esc(j.from)} – ${esc(j.to)}</span>
+    <span class="job-act">${act}</span>
+    ${doneLine}
+    ${linen}
+  </div>`;
+}
+
+/* ===== Properties Page ===== */
+function pageProps(){
+  setTopbar("Properties", "");
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const writable=canWrite();
+  const activePlan=workspaceInfo?.plan || currentUser?.plan || "free";
+  const isPro=activePlan==="pro";
+  const propLimit=hostedMode && currentUser && !isPro ? (workspaceInfo?.propertyLimit ?? currentUser.propertyLimit ?? 1) : null;
+  const atLimit=propLimit!==null && props.length>=propLimit;
+
+  let h=`<div class="page-hd">
+    <div class="page-hd-top">
+      <span class="page-ic" aria-hidden="true">${IC.home}</span>
+      <h1>Properties</h1>
+    </div>
+    <p class="page-desc">Connect each rental's Airbnb or Vrbo iCal export link. Turn Board checks every calendar automatically and updates the schedule whenever bookings change.</p>
+    ${hostedMode && currentUser && !isSample()?`<div class="plan-meta">
+      <b>${isPro?"Pro plan":"Free plan"}</b>
+      <span>·</span>
+      <span>${isPro?`${props.length} propert${props.length===1?"y":"ies"} · Unlimited`:`${props.length} of ${propLimit} property used`}</span>
+    </div>`:""}
+  </div>`;
+
+  if(isSample()){
+    h+=`<div class="callout">
+      <span><b>Sample properties</b> — these three units are generated from live iCal feeds so you can inspect how Turn Board works. View a raw feed: <a href="/sample.ics?unit=harbour">Harbour Studio .ics</a>.</span>
+      ${!DEMO?`<span class="callout-act"><button class="btn subtle sm" id="exitSample">Exit sample to add yours</button></span>`:""}
+    </div>` + propTable();
+    return h;
+  }
+
+  if(!writable){
+    h+=`<div class="callout">
+      <span><b>Read-only access</b> — you are viewing this workspace as a Viewer. Ask the workspace owner to switch your role to Co-host if you need to add or edit properties.</span>
+    </div>` + propTable();
+    return h;
+  }
+
+  if(atLimit){
+    h+=`<div class="callout">
+      <span><b>Free plan limit reached (${propLimit} property)</b> — this workspace's Free plan includes 1 active property. ${isOwner()?"Upgrade to Pro for unlimited properties, or remove your current property below to swap listings.":"Ask the workspace owner to upgrade to Pro for unlimited properties."}</span>
+      ${isOwner()?`<span class="callout-act"><button class="btn sm" data-go="billing">Upgrade to Pro</button></span>`:""}
+    </div>`;
+  }
+
+  h+=`<div class="panel">
+    <h2>Add a property</h2>
+    <p class="lead">Give your unit a name, default checkout/check-in times, and paste its calendar export link. Turn Board validates the feed before saving.</p>
+
+    <details class="ntoggle">
+      <summary>Where do I find my Airbnb or Vrbo iCal link?</summary>
+      <div class="t-body">
+        <div><b>Airbnb:</b> Open your listing → <em>Calendar</em> → <em>Availability</em> → <em>Connect to another website</em> → <em>Export calendar</em> → copy the <code>.ics</code> link.</div>
+        <div><b>Vrbo:</b> Open your property → <em>Calendar</em> → <em>Import / Export</em> → <em>Export calendar</em> → copy the link.</div>
+      </div>
+    </details>
+
+    <div class="form-grid">
+      <div><label class="f" for="fName">Property name</label><input type="text" id="fName" data-f="name" value="${esc(form.name)}" placeholder="Harbour Studio" ${atLimit?"disabled":""}></div>
+      <div><label class="f" for="fWho">Assigned cleaner</label><input type="text" id="fWho" data-f="who" value="${esc(form.who)}" placeholder="Rosa M." ${atLimit?"disabled":""}></div>
+      <div><label class="f" for="fMin">Clean time (min)</label><input type="number" id="fMin" data-f="minutes" value="${esc(form.minutes)}" min="15" step="15" ${atLimit?"disabled":""}></div>
+      <div><label class="f" for="fCo">Checkout time</label><input type="text" id="fCo" data-f="co" value="${esc(form.co)}" placeholder="11:00" ${atLimit?"disabled":""}></div>
+      <div><label class="f" for="fCi">Next check-in</label><input type="text" id="fCi" data-f="ci" value="${esc(form.ci)}" placeholder="15:00" ${atLimit?"disabled":""}></div>
+    </div>`;
+
+  h+=srv
+    ? `<div class="field-row">
+         <label class="f" for="fIcal">iCal calendar export URL</label>
+         ${atLimit?"":`<button type="button" class="field-help" id="fillSampleUrl">Try with sample iCal URL</button>`}
+       </div>
+       <div class="row">
+         <input type="text" id="fIcal" data-f="ical" value="${esc(form.ical)}" placeholder="https://www.airbnb.com/calendar/ical/…" style="flex:1;min-width:240px" ${atLimit?"disabled":""}>
+         <button type="button" class="btn subtle" id="testIcal" ${atLimit||preflightTesting?"disabled":""}>${preflightTesting?"Testing…":"Test link"}</button>
+       </div>
+       ${preflight ? (preflight.ok
+         ? `<div class="preflight">
+              <b style="color:var(--ok)">Calendar link verified</b>
+              <div class="preflight-stats">
+                <span>${preflight.guests} guest booking${preflight.guests===1?"":"s"}</span>
+                <span>${preflight.blocks} owner block${preflight.blocks===1?"":"s"} ignored</span>
+                <span>${preflight.upcoming} upcoming clean${preflight.upcoming===1?"":"s"}</span>
+                ${preflight.sameDayCount?`<span style="color:var(--hot)">${preflight.sameDayCount} same-day rush</span>`:""}
+              </div>
+              ${preflight.nextCheckout?`<div style="margin-top:4px">Next checkout: <b>${esc(md(preflight.nextCheckout))}</b>${preflight.preview?.length>1?" · Also "+preflight.preview.slice(1).map(p=>md(p.date)).join(", "):""}</div>`:""}
+            </div>`
+         : `<div class="preflight bad"><b>Could not read calendar:</b> ${esc(preflight.error||"Invalid feed")}</div>`)
+         : ""}`
+    : `<label class="f" for="fIcs">Paste iCal calendar text</label>
+       <textarea id="fIcs" data-f="ics" spellcheck="false" placeholder="BEGIN:VCALENDAR…" ${atLimit?"disabled":""}>${esc(form.ics)}</textarea>`;
+
+  if(srv && !atLimit){
+    h+=`<details class="ntoggle" style="margin-top:14px;margin-bottom:0">
+      <summary>Customize cleaning checklist (optional)</summary>
+      <div class="t-body" style="padding-left:0">
+        <span style="font-size:12.5px;color:var(--fg2)">One task per line. Cleaners see these checkboxes on their mobile turn card before marking a clean complete.</span>
+        <textarea id="fChecklist" data-f="checklist" style="min-height:92px">${esc(form.checklist)}</textarea>
+      </div>
+    </details>`;
+  }
+
+  h+=`<div class="row" style="margin-top:16px">
+    <button class="btn" id="add" ${atLimit?"disabled":""}>${IC.plus}<span>${atLimit?"Free plan limit reached":"Add property"}</span></button>
+  </div>${M("add")}</div>`;
+
+  h+=propTable();
+  return h;
+}
+
+function propTable(){
+  const list=activeProps();
+  const writable=canWrite();
+  if(!list.length){
+    return `<div class="empty-inline"><b>No properties connected yet</b>${writable?"Add your first rental above, or click <b>Try with sample iCal URL</b> to test with a live sample feed.":"No properties have been connected in this workspace yet."}</div>`;
+  }
+  return `<div class="tbl-wrap"><table class="ntbl">
+    <thead><tr>
+      <th>Property</th>
+      <th>Cleaner</th>
+      <th>Window</th>
+      <th>Est. Time</th>
+      <th>Upcoming</th>
+      <th>Feed Status</th>
+      ${writable?`<th style="text-align:right">Actions</th>`:""}
+    </tr></thead>
+    <tbody>${list.map((p,i)=>{
+      const ev=parseFeed(p.ics), up=deriveJobs(p,ev).filter(j=>j.date>=TODAY);
+      const status=p.failures
+        ? `<span class="urg-hot">${p.failures} failed check${p.failures===1?"":"s"}</span>`
+        : `<span class="urg-ok">Synced</span>`;
+      return `<tr>
+        <td><div class="cell-prop" style="--sw:${SWATCHES[i%SWATCHES.length]}"><i class="sw"></i><span>${esc(p.name)}</span></div></td>
+        <td>${p.who?esc(p.who):`<span class="muted">Unassigned</span>`}</td>
+        <td class="num">${esc(p.checkoutTime||"11:00")} – ${esc(p.checkinTime||"15:00")}</td>
+        <td class="num">${esc(dur(+p.minutes||120))}</td>
+        <td class="num">${up.length} clean${up.length===1?"":"s"}</td>
+        <td>${status}</td>
+        ${writable?`<td style="text-align:right"><button class="btn danger sm" data-del="${esc(p.id)}">Remove</button></td>`:""}
+      </tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+
+/* ===== Share Links Page ===== */
+function pageShare(){
+  setTopbar("Share Links", "");
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+
+  let h=`<div class="page-hd">
+    <div class="page-hd-top">
+      <span class="page-ic" aria-hidden="true">${IC.link}</span>
+      <h1>Share Links</h1>
+    </div>
+    <p class="page-desc">Send a live schedule link to cleaners, co-hosts, or owners. They open it on their phone with no login, and can subscribe in Apple or Google Calendar so changes sync automatically.</p>
+  </div>`;
+
+  if(!srv){
+    return h+`<div class="panel"><h2>Share links require the server</h2>
+      <p class="lead" style="margin:0">Start Turn Board with <code>npm start</code> or <code>npm run demo</code> so links can be served to cleaners and calendar apps.</p></div>`;
+  }
+  if(isSample()){
+    return h+`<div class="panel">
+      <h2>Zero-texting schedule handoff</h2>
+      <p class="lead">On your own board, you create a private link for each cleaner or property owner. They get a clean mobile view of their upcoming turns plus a one-tap <code>.ics</code> calendar subscription that updates whenever a guest books or cancels.</p>
+      <p class="lead" style="margin-bottom:0">Share links are disabled in the sample workspace. ${!DEMO?`Exit sample mode to create links for your own properties.`:""}</p>
+      ${!DEMO?`<div class="row" style="margin-top:16px"><button class="btn subtle" id="exitSample">Exit sample workspace</button></div>`:""}
+    </div>`;
+  }
+
+  const o=(!isSample() && workspaceInfo?.publicOrigin) ? workspaceInfo.publicOrigin : location.origin;
+  const writable=canWrite();
+
+  if(writable){
+    h+=`<div class="panel">
+      <h2>Create a live schedule link</h2>
+      <p class="lead">Name who this link is for and optionally limit it to specific properties. Leave all unchecked to include every property.</p>
+      <div class="row">
+        <input type="text" id="fShare" data-f="shareName" value="${esc(form.shareName)}"
+          placeholder="Recipient name (e.g. Rosa M., or Dana — Owner)" style="flex:1;min-width:220px">
+        <button class="btn" id="mkShare">${IC.plus}<span>Create link</span></button>
+      </div>
+      ${props.length?`<div class="scope-list">
+        <span style="font-weight:600;color:var(--fg)">Properties:</span>
+        ${props.map(p=>`<label class="scope-opt">
+          <input type="checkbox" data-sp="${esc(p.id)}" ${form.shareProps.has(p.id)?"checked":""}>
+          <span>${esc(p.name)}</span>
+        </label>`).join("")}
+      </div>`:""}
+      ${M("share")}
+    </div>`;
+  }else{
+    h+=`<div class="callout"><span><b>Read-only access</b> — you can preview and copy existing share links below, while creating or deleting links requires Owner or Co-host access.</span></div>`;
+  }
+
+  if(!shares.length){
+    h+=`<div class="empty-inline"><b>No share links created yet</b>${writable?"Create a link above to share a live, always-current cleaning schedule.":"No share links have been created in this workspace yet."}</div>`;
+    return h;
+  }
+
+  h+=`<div class="panel" style="padding-top:14px;padding-bottom:8px">`;
+  for(const s of shares){
+    const only=s.properties||[];
+    const scopeText=only.length
+      ? only.map(id=>props.find(p=>p.id===id)?.name||id).join(", ")
+      : "All properties";
+    const fullUrl=o+s.link;
+    h+=`<div class="share-item">
+      <div class="share-top">
+        <span class="share-nm">${esc(s.name)}</span>
+        <span class="share-meta">· ${esc(scopeText)}</span>
+        <span class="share-act">
+          <a class="btn ghost sm" href="${esc(s.link)}" target="_blank" rel="noopener">Preview</a>
+          <button class="btn subtle sm" data-cp="${esc(fullUrl)}">Copy link</button>
+          ${writable?`<button class="btn ghost sm" data-newlink="${esc(s.id)}">Rotate</button>
+          <button class="btn danger sm" data-delshare="${esc(s.id)}">Delete</button>`:""}
+        </span>
+      </div>
+      <div class="link-box"><code>${esc(fullUrl)}</code></div>
+    </div>`;
+  }
+  h+=`</div>`;
+  return h;
+}
+
+/* ===== Notifications Page ===== */
+function fmtTimeShort(iso){
+  if(!iso) return "—";
+  try{
+    const d=new Date(iso);
+    return MON[d.getMonth()].slice(0,3)+" "+d.getDate()+", "+pad(d.getHours())+":"+pad(d.getMinutes());
+  }catch{ return String(iso).slice(0,16) }
+}
+
+function pageNotify(){
+  setTopbar("Notifications", "");
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const st=activeNotify();
+  const prov=st.providers||{};
+  const list=activeCleaners();
+  const enrolled=list.filter(c=>(c.email||c.phone)&&(c.channels||[]).length).length;
+  const emailLabel=prov.emailConfigured?(prov.emailProvider==="sendgrid"?"SendGrid":"Resend"):"Preview mode";
+  const smsLabel=prov.smsConfigured?"Twilio":"Preview mode";
+
+  let h=`<div class="page-hd">
+    <div class="page-hd-top">
+      <span class="page-ic" aria-hidden="true">${IC.bell}</span>
+      <h1>Cleaner Notifications</h1>
+    </div>
+    <p class="page-desc">Automatically email or text assigned cleaners whenever a new turnover appears on their properties — including checkout windows, same-day urgency, and linen pickup notes.</p>
+  </div>`;
+
+  if(!srv){
+    return h+`<div class="panel"><h2>Notifications require the polling server</h2>
+      <p class="lead" style="margin:0">Start Turn Board with <code>npm start</code> so calendars are polled in the background and alerts can be dispatched.</p></div>`;
+  }
+
+  const writable=canWrite();
+  const u=st.usage||null;
+  const emailUsageVal=u && u.emailLimit!=null ? `${u.emailUsed} / ${u.emailLimit}` : emailLabel;
+  const emailUsageSub=u && u.emailLimit!=null
+    ? `${emailLabel} · Monthly emails (${u.month})`
+    : (prov.emailConfigured?"Live provider connected":"Set env vars to send live");
+  const smsUsageVal=u && u.smsLimit!=null ? (u.smsLimit===0?"Pro only":`${u.smsUsed} / ${u.smsLimit}`) : smsLabel;
+  const smsUsageSub=u && u.smsLimit!=null
+    ? (u.smsLimit===0?"Upgrade to Pro for SMS alerts":`${smsLabel} · Monthly SMS (${u.month})`)
+    : (prov.smsConfigured?"Live Twilio connected":"Set env vars to send live");
+
+  h+=`<div class="metrics">
+    <div class="metric">
+      <div class="metric-k">Automation</div>
+      <div class="metric-v">${st.enabled?"Active":"Paused"}</div>
+      <div class="metric-sub">${st.sameDayOnly?"Same-day turns only":"All newly booked turns"}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k">${u && u.emailLimit!=null?"Monthly emails":"Email delivery"}</div>
+      <div class="metric-v">${esc(emailUsageVal)}</div>
+      <div class="metric-sub">${esc(emailUsageSub)}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k">${u && u.smsLimit!=null?"Monthly SMS":"SMS delivery"}</div>
+      <div class="metric-v">${esc(smsUsageVal)}</div>
+      <div class="metric-sub">${esc(smsUsageSub)}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k">Enrolled cleaners</div>
+      <div class="metric-v">${enrolled}</div>
+      <div class="metric-sub">of ${list.length} cleaner profile${list.length===1?"":"s"}</div>
+    </div>
+  </div>`;
+
+  if(!isSample() && (!prov.emailConfigured || !prov.smsConfigured)){
+    h+=`<div class="callout">
+      <span><b>Server credentials needed for live delivery</b> — until email or SMS provider environment variables are set on the server, notifications run in preview mode and record exact messages in the delivery log below.</span>
+    </div>`;
+  }
+
+  // Automation Rules & Reply-To Panel
+  h+=`<div class="panel">
+    <h2>Automation rules</h2>
+    <p class="lead">Choose when Turn Board dispatches alerts after calendar polling detects a newly booked stay. Existing bookings from an initial sync never flood cleaners.</p>
+    <div class="rule-list">
+      <label class="rule-row">
+        <div class="rule-info">
+          <div class="rule-title">Send automated alerts on new turnovers</div>
+          <div class="rule-desc">Automatically email or text the property's assigned cleaner as soon as a new booking appears.</div>
+        </div>
+        <input type="checkbox" data-nrule="enabled" ${st.enabled?"checked":""} ${writable?"":"disabled"}>
+      </label>
+      <label class="rule-row">
+        <div class="rule-info">
+          <div class="rule-title">Same-day turns only</div>
+          <div class="rule-desc">Only send automatic alerts when another guest arrives the same afternoon and timing is tight.</div>
+        </div>
+        <input type="checkbox" data-nrule="sameDayOnly" ${st.sameDayOnly?"checked":""} ${writable?"":"disabled"}>
+      </label>
+      <label class="rule-row">
+        <div class="rule-info">
+          <div class="rule-title">Include linen handoff instructions</div>
+          <div class="rule-desc">Attach active laundromat pickup addresses or dirty-linen alerts directly inside each email and text.</div>
+        </div>
+        <input type="checkbox" data-nrule="includeLinenNotes" ${st.includeLinenNotes?"checked":""} ${writable?"":"disabled"}>
+      </label>
+    </div>
+    ${!isSample()?`<div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--rule)">
+      <label class="f" for="fReplyTo">Reply-To email address</label>
+      <p class="lead" style="margin-bottom:10px">When a cleaner replies to an automated email, their reply goes straight to this inbox${currentUser?.email?` (defaults to ${esc(currentUser.email)})`:""}.</p>
+      <div class="inline-form">
+        <input type="email" id="fReplyTo" data-f="replyTo" value="${esc(form.replyTo)}" placeholder="${esc(currentUser?.email||"host@yourcompany.com")}" ${writable?"":"disabled"}>
+        ${writable?`<button class="btn subtle" id="saveReplyTo">Save Reply-To</button>`:""}
+      </div>
+    </div>`:""}
+    ${M("nrule")}
+    <details class="ntoggle" style="margin-top:16px;margin-bottom:0">
+      <summary>How to connect Email (Resend / SendGrid) and SMS (Twilio)</summary>
+      <div class="t-body">
+        <div>Set these environment variables on your Turn Board server (see <code>.env.example</code>) — credentials stay strictly on the server and are never entered in the browser:</div>
+        <div><b>Email via Resend:</b> <code>RESEND_API_KEY</code> and <code>NOTIFY_EMAIL_FROM</code></div>
+        <div><b>Email via SendGrid:</b> <code>SENDGRID_API_KEY</code> and <code>NOTIFY_EMAIL_FROM</code></div>
+        <div><b>SMS via Twilio:</b> <code>TWILIO_ACCOUNT_SID</code>, <code>TWILIO_AUTH_TOKEN</code>, and <code>TWILIO_FROM_NUMBER</code>. Outbound texts automatically include <code>Reply STOP to unsubscribe</code>; configure Twilio's inbound webhook to <code>/webhooks/twilio/sms</code> so opt-outs take effect immediately.</div>
+        <div><b>Cleaner link base URL (optional):</b> <code>PUBLIC_APP_URL</code> so automated messages include each cleaner's personal mobile schedule link.</div>
+      </div>
+    </details>
+  </div>`;
+
+  // Cleaner Contact Directory Panel
+  if(writable){
+    const assignedNames=[...new Set(props.map(p=>p.who).filter(Boolean))];
+    const missingNames=assignedNames.filter(nm=>!cleaners.some(c=>c.name.toLowerCase()===nm.toLowerCase()));
+    h+=`<div class="panel">
+      <h2>${editingCleaner?`Edit ${esc(editingCleaner)}`:"Add cleaner contact"}</h2>
+      <p class="lead">Match the cleaner name used on your properties so Turn Board knows where to send automated email or SMS turnover alerts.</p>
+      ${!editingCleaner && missingNames.length?`<div class="quick-row">
+        <span>Assigned on your properties:</span>
+        ${missingNames.map(nm=>`<button type="button" class="btn subtle sm" data-prefill-cleaner="${esc(nm)}">+ ${esc(nm)}</button>`).join("")}
+      </div>`:""}
+      <div class="form-grid">
+        <div>
+          <label class="f" for="fCName">Cleaner name</label>
+          <input type="text" id="fCName" data-f="cName" value="${esc(form.cName)}" placeholder="Rosa M." ${editingCleaner?"disabled":""}>
+        </div>
+        <div>
+          <label class="f" for="fCEmail">Email address</label>
+          <input type="email" id="fCEmail" data-f="cEmail" value="${esc(form.cEmail)}" placeholder="rosa@example.com">
+        </div>
+        <div>
+          <label class="f" for="fCPhone">Mobile number (SMS)</label>
+          <input type="tel" id="fCPhone" data-f="cPhone" value="${esc(form.cPhone)}" placeholder="+15551234567">
+        </div>
+      </div>
+      <div class="row" style="margin-top:4px;gap:18px">
+        <label class="scope-opt"><input type="checkbox" id="fCEmailOn" ${form.cEmailOn?"checked":""}><span>Send email alerts</span></label>
+        <label class="scope-opt"><input type="checkbox" id="fCSmsOn" ${form.cSmsOn?"checked":""}><span>Send SMS alerts</span></label>
+      </div>
+      ${form.cSmsOn?`<div class="sms-consent-box">
+        <label class="scope-opt"><input type="checkbox" id="fCSmsConsent" ${form.cSmsConsent?"checked":""}><span>I confirm this cleaner agreed to receive automated SMS turnover alerts (messages append <code>Reply STOP to unsubscribe</code>).</span></label>
+      </div>`:""}
+      <div class="row" style="margin-top:16px">
+        <button class="btn" id="saveCleaner">${editingCleaner?"Save changes":"Add cleaner"}</button>
+        ${editingCleaner?`<button class="btn ghost" id="cancelCleaner">Cancel</button>`:""}
+      </div>
+      ${M("cleaner")}
+    </div>`;
+  }
+
+  // Cleaners Table
+  h+=`<h2 style="font-size:16px;font-weight:600;margin:24px 0 12px">Cleaner directory</h2>`;
+  if(!list.length){
+    h+=`<div class="empty-inline"><b>No cleaners added yet</b>Add a cleaner with an email or phone number above to activate automated turnover alerts.</div>`;
+  }else{
+    h+=`<div class="tbl-wrap" style="margin-bottom:28px"><table class="ntbl">
+      <thead><tr>
+        <th>Cleaner</th>
+        <th>Contact</th>
+        <th>Channels</th>
+        <th>Assigned Properties</th>
+        ${writable?`<th style="text-align:right">Actions</th>`:""}
+      </tr></thead>
+      <tbody>${list.map(c=>{
+        const chs=(c.channels||[]).map(x=>x==="sms"?(c.smsOptedOut?"SMS (STOP)":(c.smsConsent?"SMS":"SMS (unconfirmed)")):"Email").join(" · ")||"Off";
+        const contact=[c.email, c.phone].filter(Boolean).join(" · ")||"No contact saved";
+        const matched=activeProps().filter(p=>p.who.toLowerCase()===c.name.toLowerCase()).map(p=>p.name);
+        const canTest=(c.channels||[]).some(ch=>(ch==="email"&&c.email)||(ch==="sms"&&c.phone));
+        return `<tr>
+          <td><b>${esc(c.name)}</b></td>
+          <td class="num">${esc(contact)}</td>
+          <td>${c.notifyEnabled===false?`<span class="st-muted">Paused</span>`:(c.smsOptedOut?`${esc(chs)} <span class="st-failed">Opted out</span>`:esc(chs))}</td>
+          <td>${matched.length?esc(matched.join(", ")):`<span class="muted">None matched</span>`}</td>
+          ${writable?`<td style="text-align:right;white-space:nowrap">
+            ${canTest?`<button class="btn subtle sm" data-test-cleaner="${esc(c.name)}">Send test</button>`:""}
+            <button class="btn ghost sm" data-edit-cleaner="${esc(c.name)}">Edit</button>
+            <button class="btn danger sm" data-del-cleaner="${esc(c.name)}">Remove</button>
+          </td>`:""}
+        </tr>`;
+      }).join("")}</tbody></table></div>`;
+  }
+  if(msg.test) h+=M("test");
+
+  // Delivery Log Table
+  const logs=st.log||[];
+  h+=`<h2 style="font-size:16px;font-weight:600;margin:24px 0 12px">Recent delivery log</h2>`;
+  if(!logs.length){
+    h+=`<div class="empty-inline"><b>No notifications sent yet</b>Use <b>Send test</b> on a cleaner above, or alerts will appear here automatically whenever a new booking is detected.</div>`;
+  }else{
+    h+=`<div class="tbl-wrap"><table class="ntbl">
+      <thead><tr>
+        <th>Sent At</th>
+        <th>Cleaner</th>
+        <th>Turnover</th>
+        <th>Channel</th>
+        <th>Status</th>
+        <th>Message</th>
+      </tr></thead>
+      <tbody>${logs.map(l=>{
+        const stCls=l.status==="sent"?"st-sent":(l.status==="preview"?"st-preview":(l.status==="failed"||l.status==="blocked"?"st-failed":"st-muted"));
+        const stTxt=l.status==="sent"?"Sent":(l.status==="preview"?"Preview":(l.status==="failed"?"Failed":(l.status==="blocked"?"Blocked":esc(l.status||"—"))));
+        return `<tr>
+          <td class="num">${esc(fmtTimeShort(l.at))}</td>
+          <td><b>${esc(l.cleaner)}</b></td>
+          <td>${esc(l.door)} · <span class="num">${esc(l.date)}</span></td>
+          <td>${l.channel==="sms"?"SMS":"Email"}</td>
+          <td><span class="${stCls}">${stTxt}</span></td>
+          <td><div class="log-msg" title="${esc(l.error?l.error+" — "+l.summary:l.summary)}">${esc(l.summary||l.error||"—")}</div></td>
+        </tr>`;
+      }).join("")}</tbody></table></div>`;
+  }
+
+  return h;
+}
+
+/* ===== How It Works Page (Notion Doc) ===== */
+function pageGuide(){
+  setTopbar("How it works", !DEMO?`<button class="btn sm" data-go="props">${IC.plus}<span>Add property</span></button>`:"");
+  return `<div class="page-hd">
+    <div class="page-hd-top">
+      <span class="page-ic" aria-hidden="true">${IC.book}</span>
+      <h1>How Turn Board Works</h1>
+    </div>
+    <p class="page-desc">A plain-English guide to turning Airbnb and Vrbo calendars into an accurate, shareable cleaning schedule.</p>
+  </div>
+
+  <div class="doc">
+    <div class="doc-sec">
+      <h2>What this app does</h2>
+      <p>Managing short-term rentals means constantly checking Airbnb and Vrbo calendars to figure out when guests leave, whether another guest arrives the same afternoon, and texting your cleaning team whenever a booking changes.</p>
+      <p><b>Turn Board</b> reads each property's iCal export feed, turns bookings into concrete cleaning jobs, puts tight same-day turnovers at the top of each day, sends automated email or SMS alerts to assigned cleaners, and gives you shareable links that stay current automatically.</p>
+    </div>
+
+    <div class="doc-sec">
+      <h2>How turnovers are calculated accurately</h2>
+      <ul class="doc-list">
+        <li><b>Exclusive checkout dates (<code>DTEND</code>):</b> In iCal exports, the end date is the morning guests check out — not their final night. Turn Board schedules cleans on checkout morning so cleaners never arrive while guests are still there.</li>
+        <li><b>Same-day turns vs. flexible windows:</b> If a new guest checks in on the exact same day another checks out, Turn Board marks it <b>Same-day</b> with the check-in deadline (e.g., 11:00 – 15:00). Otherwise, it calculates how many clear days exist before the next guest.</li>
+        <li><b>Owner blocks never cry wolf:</b> When you block off dates for maintenance or personal use (<code>Not available</code>), Turn Board recognizes it is not a guest arrival and will not trigger a false same-day panic.</li>
+        <li><b>Automated cleaner alerts:</b> Add cleaner emails or mobile numbers under <b>Notifications</b>. Whenever polling detects a newly booked stay, Turn Board emails or texts the assigned cleaner automatically with the window, urgency, and linen notes — with built-in deduplication so nobody gets spammed.</li>
+      </ul>
+    </div>
+
+    <div class="doc-sec">
+      <h2>Sharing with cleaners & owners</h2>
+      <p>Instead of taking screenshots or sending texts every week, go to <b>Share Links</b> and generate a private URL for a cleaner or property owner. You can include all properties or only the specific units they handle.</p>
+      <p>Recipients open the link on any phone — no app download or password needed — and can tap <b>Add to calendar</b> to subscribe in Apple Calendar, Google Calendar, or Outlook.</p>
+    </div>
+
+    <div class="doc-sec">
+      <h2>Ready to try it?</h2>
+      <div class="row" style="margin-top:12px">
+        ${!DEMO?`<button class="btn" data-go="props">${IC.plus}<span>Add a property</span></button>`:""}
+        ${!DEMO&&srv&&!previewSample?`<button class="btn subtle" id="enterSample">${IC.sample}<span>Preview sample schedule</span></button>`:""}
+        <button class="btn ghost" data-go="schedule">Back to Schedule</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ===== Team & Branding Page ===== */
+function pageTeam(){
+  setTopbar("Team & Branding", "");
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const owner=isOwner();
+  const isPro=(workspaceInfo?.plan || currentUser?.plan)==="pro";
+  const members=teamState.members||[];
+  const invites=teamState.invites||[];
+  const brand=workspaceInfo?.branding||{workspaceName:"Turn Board",accentColor:"",customDomain:""};
+
+  let h=`<div class="page-hd">
+    <div class="page-hd-top">
+      <span class="page-ic" aria-hidden="true">${IC.users}</span>
+      <h1>Team & Branding</h1>
+    </div>
+    <p class="page-desc">Invite co-hosts or property owners into this workspace with role-based access, and customize the name, accent color, and custom domain shown on share links and cleaner alerts.</p>
+  </div>`;
+
+  if(!owner){
+    h+=`<div class="callout">
+      <span><b>Managed by workspace owner</b> — you are signed in as a ${esc(ROLE_LABEL[workspaceInfo?.role]||"member")}. Only the workspace owner can invite teammates, change roles, or edit branding.</span>
+    </div>`;
+  }
+
+  if(owner){
+    h+=`<div class="panel">
+      <h2>Invite a teammate</h2>
+      <p class="lead"><b>Co-hosts</b> can add properties, manage share links, and send cleaner notifications. <b>Viewers</b> get read-only access to schedules and links. Billing and team settings stay Owner-only.</p>
+      <div class="inline-form">
+        <input type="email" id="fInvEmail" data-f="inviteEmail" value="${esc(form.inviteEmail)}" placeholder="cohost@example.com">
+        <select id="fInvRole" data-f="inviteRole" class="role-sel">
+          <option value="cohost" ${form.inviteRole==="cohost"?"selected":""}>Co-host</option>
+          <option value="viewer" ${form.inviteRole==="viewer"?"selected":""}>Viewer (read-only)</option>
+        </select>
+        <button class="btn" id="sendInvite">${IC.plus}<span>Send invite</span></button>
+      </div>
+      ${lastInviteLink?`<div class="link-box" style="margin-top:12px">
+        <code>${esc(location.origin+lastInviteLink)}</code>
+        <button class="btn subtle sm" data-cp="${esc(location.origin+lastInviteLink)}">Copy invite link</button>
+      </div>`:""}
+      ${M("invite")}
+    </div>`;
+  }
+
+  h+=`<h2 style="font-size:16px;font-weight:600;margin:0 0 12px">Workspace members (${members.length})</h2>
+  <div class="tbl-wrap" style="margin-bottom:24px"><table class="ntbl">
+    <thead><tr>
+      <th>Member</th>
+      <th>Email</th>
+      <th>Role</th>
+      ${owner?`<th style="text-align:right">Actions</th>`:""}
+    </tr></thead>
+    <tbody>${members.map(m=>`<tr>
+      <td><b>${esc(m.name)}</b></td>
+      <td class="num">${esc(m.email)}</td>
+      <td>${m.role==="owner"
+        ? `<b>Owner</b>`
+        : owner
+          ? `<select class="role-sel" data-member-role="${esc(m.userId)}" aria-label="Role for ${esc(m.email)}">
+               <option value="cohost" ${m.role==="cohost"?"selected":""}>Co-host</option>
+               <option value="viewer" ${m.role==="viewer"?"selected":""}>Viewer</option>
+             </select>`
+          : esc(ROLE_LABEL[m.role]||m.role)}</td>
+      ${owner?`<td style="text-align:right">${m.role==="owner"
+        ? `<span class="muted">Workspace owner</span>`
+        : `<button class="btn danger sm" data-rm-member="${esc(m.userId)}">Remove</button>`}</td>`:""}
+    </tr>`).join("")}</tbody></table></div>`;
+
+  if(owner && invites.length){
+    h+=`<h2 style="font-size:16px;font-weight:600;margin:0 0 12px">Pending invitations (${invites.length})</h2>
+    <div class="tbl-wrap" style="margin-bottom:28px"><table class="ntbl">
+      <thead><tr>
+        <th>Email</th>
+        <th>Role</th>
+        <th>Expires</th>
+        <th style="text-align:right">Actions</th>
+      </tr></thead>
+      <tbody>${invites.map(inv=>`<tr>
+        <td class="num">${esc(inv.email)}</td>
+        <td>${esc(ROLE_LABEL[inv.role]||inv.role)}</td>
+        <td class="num">${esc(fmtTimeShort(inv.expiresAt))}</td>
+        <td style="text-align:right"><button class="btn danger sm" data-revoke-inv="${esc(inv.id)}">Revoke</button></td>
+      </tr>`).join("")}</tbody></table></div>`;
+  }
+
+  h+=`<div class="panel">
+    <h2>Workspace branding & custom domain</h2>
+    <p class="lead">Your workspace name and accent color appear across public share links, cleaner phone schedules, and automated emails. Custom domains are included with Pro.</p>
+    <div class="form-grid">
+      <div>
+        <label class="f" for="fBrandName">Workspace name</label>
+        <input type="text" id="fBrandName" data-f="brandName" value="${esc(form.brandName)}" placeholder="Coastal Stays" ${owner?"":"disabled"}>
+      </div>
+      <div>
+        <label class="f" for="fBrandColor">Accent color (hex)</label>
+        <div class="color-row">
+          <input type="color" class="color-swatch" id="fBrandPicker" value="${/^#[0-9a-fA-F]{6}$/.test(form.brandColor)?esc(form.brandColor):"#2383e2"}" ${owner?"":"disabled"} aria-label="Pick accent color">
+          <input type="text" id="fBrandColor" data-f="brandColor" value="${esc(form.brandColor)}" placeholder="#2383e2" class="mono" ${owner?"":"disabled"}>
+          ${owner&&form.brandColor?`<button type="button" class="btn ghost sm" id="clearBrandColor">Reset</button>`:""}
+        </div>
+      </div>
+    </div>
+    <div style="margin-bottom:14px">
+      <div class="field-row">
+        <label class="f" for="fCustomDomain">Custom domain ${isPro?"(Pro active)":"(Pro plan required)"}</label>
+        ${!isPro && owner?`<button type="button" class="field-help" data-go="billing">Upgrade to Pro</button>`:""}
+      </div>
+      <input type="text" id="fCustomDomain" data-f="customDomain" value="${esc(form.customDomain)}" placeholder="schedule.yourcompany.com" class="mono" ${owner&&isPro?"":"disabled"}>
+    </div>
+    ${owner?`<div class="row">
+      <button class="btn" id="saveBrand">Save branding</button>
+    </div>`:""}
+    ${M("brand")}
+    <details class="ntoggle" style="margin-top:16px;margin-bottom:0">
+      <summary>How to point your custom domain (DNS CNAME)</summary>
+      <div class="t-body">
+        <div>1. In your domain DNS provider (Cloudflare, Namecheap, Route 53, etc.), create a <b>CNAME</b> record for your subdomain (for example <code>schedule</code>) pointing to your Turn Board host (<code>${esc(location.hostname)}</code>).</div>
+        <div>2. Enter the full hostname above (e.g. <code>schedule.yourcompany.com</code>) and click <b>Save branding</b>.</div>
+        <div>3. All new and existing share links and cleaner notifications will automatically use <code>https://${esc(brand.customDomain||"schedule.yourcompany.com")}</code>.</div>
+      </div>
+    </details>
+  </div>`;
+
+  return h;
+}
+
+/* ===== Plan & Billing Page ===== */
+function pageBilling(){
+  setTopbar("Plan & Billing", "");
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const u=currentUser||{plan:"free",propertyLimit:1};
+  const owner=isOwner();
+  const isPro=(workspaceInfo?.plan || u.plan)==="pro";
+  const b=billingState||{};
+  const priceLabel=b.priceLabel||"$19/mo";
+  const sourceText=isPro
+    ? (u.billingSource==="license"
+        ? `License key${u.licenseLabel?" · "+u.licenseLabel:""}`
+        : `Stripe${u.subscriptionStatus?" · "+u.subscriptionStatus:""}`)
+    : "Free tier";
+
+  let h=`<div class="page-hd">
+    <div class="page-hd-top">
+      <span class="page-ic" aria-hidden="true">${IC.card}</span>
+      <h1>Plan & Billing</h1>
+    </div>
+    <p class="page-desc">Upgrade to Turn Board Pro for unlimited properties, SMS cleaner alerts, and custom domain branding via Stripe subscription or a Pro license key.</p>
+  </div>`;
+
+  if(!owner){
+    h+=`<div class="callout">
+      <span><b>Owner-only billing</b> — you are viewing a shared workspace as a ${esc(ROLE_LABEL[workspaceInfo?.role]||"member")}. Switch to your personal workspace to manage your own subscription.</span>
+    </div>`;
+  }
+
+  if(msg.billingBanner){
+    h+=`<div class="callout${msg.billingBanner.bad?" hot":""}">
+      <span><b>${esc(msg.billingBanner.title||"Billing update")}</b> — ${esc(msg.billingBanner.text)}</span>
+    </div>`;
+  }
+
+  h+=`<div class="metrics">
+    <div class="metric">
+      <div class="metric-k">Current plan</div>
+      <div class="metric-v">${isPro?"Pro":"Free"}</div>
+      <div class="metric-sub">${isPro?"Unlimited properties":"1 property included"}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k">Properties</div>
+      <div class="metric-v">${props.length}</div>
+      <div class="metric-sub">${isPro?"No property cap":`of ${workspaceInfo?.propertyLimit??u.propertyLimit??1} allowed on Free`}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k">Billing method</div>
+      <div class="metric-v">${isPro?(u.billingSource==="license"?"License":"Stripe"):"None"}</div>
+      <div class="metric-sub">${esc(sourceText)}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k">Pro subscription</div>
+      <div class="metric-v">${esc(priceLabel)}</div>
+      <div class="metric-sub">${b.stripeConfigured?"Stripe Checkout ready":"Set Stripe env vars to enable"}</div>
+    </div>
+  </div>`;
+
+  h+=`<div class="plan-grid">
+    <div class="plan-card${!isPro?" active":""}">
+      <div class="plan-card-hd">
+        <h2>Free</h2>
+        <span class="plan-price">$0</span>
+      </div>
+      <p class="plan-sub">Everything you need to run turnovers for a single rental property.</p>
+      <ul class="plan-list">
+        <li>1 active Airbnb or Vrbo property</li>
+        <li>Automatic calendar polling & change alerts</li>
+        <li>25 automated cleaner emails per month</li>
+        <li>Unlimited share links & .ics calendar feeds</li>
+      </ul>
+      <div class="plan-foot">
+        ${!isPro?`<span class="plan-cur">Current plan</span>`:`<span class="plan-sub">Included in your Pro workspace</span>`}
+      </div>
+    </div>
+
+    <div class="plan-card${isPro?" active":""}">
+      <div class="plan-card-hd">
+        <h2>Pro</h2>
+        <span class="plan-price">${esc(priceLabel)}</span>
+      </div>
+      <p class="plan-sub">For hosts and property managers running multiple listings with a team.</p>
+      <ul class="plan-list">
+        <li>Unlimited Airbnb & Vrbo properties</li>
+        <li>500 automated emails + 250 SMS alerts / month</li>
+        <li>Custom domain & branded cleaner links</li>
+        <li>Team workspaces with Co-host & Viewer roles</li>
+      </ul>
+      <div class="plan-foot">
+        ${isPro
+          ? (owner && u.hasStripeCustomer
+              ? `<span class="plan-cur">Pro active</span>
+                 <div class="row"><button class="btn subtle" id="openPortal">Manage subscription in Stripe</button></div>`
+              : `<span class="plan-cur">Pro active${owner && u.licenseLabel?" · "+esc(u.licenseLabel):""}</span>`)
+          : owner
+            ? `<div class="row">
+                 <button class="btn" id="startCheckout" ${!b.stripeConfigured?"disabled":""}>Upgrade with Stripe (${esc(priceLabel)})</button>
+               </div>
+               ${!b.stripeConfigured?`<p class="plan-sub" style="font-size:12.5px">Stripe Checkout activates once <code>STRIPE_SECRET_KEY</code> and <code>STRIPE_PRICE_ID</code> are set on the server.</p>`:""}`
+            : `<span class="plan-sub">Ask the workspace owner to upgrade to Pro.</span>`}
+        ${M("stripe")}
+      </div>
+    </div>
+  </div>`;
+
+  if(owner){
+    h+=`<div class="panel">
+      <h2>${isPro?"Pro license key":"Have a Pro license key?"}</h2>
+      <p class="lead">${isPro
+        ? "Your account already has unlimited properties unlocked. You can still attach a license key below if you are switching off a monthly Stripe subscription."
+        : "Enter a Turn Board Pro license key to unlock unlimited properties, SMS alerts, and custom domain branding immediately."}</p>
+      <div class="row">
+        <input type="text" id="fLicenseKey" data-f="licenseKey" value="${esc(form.licenseKey)}"
+          placeholder="TBPRO-XXXX-XXXXXXXXXXXXXXXX" style="flex:1;min-width:240px;font-family:var(--fm)">
+        <button class="btn subtle" id="redeemLicense">Activate license</button>
+      </div>
+      ${M("license")}
+      <details class="ntoggle" style="margin-top:16px;margin-bottom:0">
+        <summary>Server setup for Stripe Checkout & License Keys</summary>
+        <div class="t-body">
+          <div>Set these environment variables on your Turn Board server (see <code>.env.example</code>) — credentials stay strictly on the server:</div>
+          <div><b>Stripe Checkout:</b> <code>STRIPE_SECRET_KEY</code>, <code>STRIPE_PRICE_ID</code>, and <code>STRIPE_WEBHOOK_SECRET</code> (point your Stripe webhook to <code>/webhooks/stripe</code>).</div>
+          <div><b>Static license keys:</b> set comma-separated keys in <code>PRO_LICENSE_KEYS</code>.</div>
+          <div><b>Signed license keys:</b> set <code>LICENSE_SIGNING_SECRET</code> and run <code>npm run license</code> to mint unique <code>TBPRO-...</code> keys.</div>
+        </div>
+      </details>
+    </div>`;
+  }
+
+  return h;
+}
+
+/* ===== Account Management Page (HOSTED_MODE) ===== */
+function pageAccount(){
+  setTopbar("Account", "");
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const u=currentUser||{};
+  const owner=isOwner();
+
+  let h=`<div class="page-hd">
+    <div class="page-hd-top">
+      <span class="page-ic" aria-hidden="true">${IC.users}</span>
+      <h1>Account</h1>
+    </div>
+    <p class="page-desc">Manage your display name, email verification, password, workspace backups, and account deletion.</p>
+  </div>`;
+
+  if(verifyResult){
+    h+=`<div class="callout ${verifyResult.bad?"hot":""}">
+      <span><b>${verifyResult.bad?"Verification failed":"Email verified"}</b> — ${esc(verifyResult.text)}</span>
+    </div>`;
+  }
+
+  h+=`<div class="panel">
+    <h2>Profile &amp; email verification</h2>
+    <p class="lead">Your display name appears on team invitations and workspace ownership details.</p>
+    <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      <div>
+        <label class="f" for="fAccName">Display name</label>
+        <input type="text" id="fAccName" data-f="accName" value="${esc(form.accName||u.name||"")}" placeholder="Your name">
+      </div>
+      <div>
+        <label class="f">Email address</label>
+        <div style="padding:8px 0;font-size:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span>${esc(u.email||"")}</span>
+          ${u.emailVerified
+            ? `<span class="st-sent" style="font-size:12.5px">Verified</span>`
+            : `<span class="st-preview" style="font-size:12.5px">Unverified</span>`}
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn" id="saveProfile">Save name</button>
+      ${!u.emailVerified?`<button class="btn subtle" id="sendVerify">Send verification email</button>`:""}
+    </div>
+    ${M("profile")}${M("verify")}
+  </div>`;
+
+  h+=`<div class="panel">
+    <h2>${u.hasPassword?"Change password":"Set a password"}</h2>
+    <p class="lead">${u.hasPassword
+      ? "Choose a new password of at least 8 characters. Other signed-in sessions are automatically signed out."
+      : "Your account currently signs in with Google. Set a password below if you also want to sign in with email and password."}</p>
+    <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      ${u.hasPassword?`<div>
+        <label class="f" for="fCurPw">Current password</label>
+        <input type="password" id="fCurPw" data-f="curPw" value="${esc(form.curPw)}" autocomplete="current-password" placeholder="Enter current password">
+      </div>`:""}
+      <div>
+        <label class="f" for="fNewPw">New password</label>
+        <input type="password" id="fNewPw" data-f="newPw" value="${esc(form.newPw)}" autocomplete="new-password" placeholder="At least 8 characters">
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn subtle" id="savePassword">${u.hasPassword?"Update password":"Set password"}</button>
+    </div>
+    ${M("password")}
+  </div>`;
+
+  if(owner){
+    const rows=Array.isArray(backupsList)?backupsList:[];
+    h+=`<div class="panel">
+      <h2>Workspace backups &amp; export</h2>
+      <p class="lead">Create a point-in-time snapshot of your properties, cleaners, share links, and completion history, or download a portable JSON copy.</p>
+      <div class="row" style="margin-bottom:14px">
+        <button class="btn subtle" id="createBackup">Create backup snapshot</button>
+        <button class="btn ghost" id="exportWorkspace">Download workspace JSON</button>
+      </div>
+      ${M("backup")}
+      ${backupsLoading
+        ? `<p style="font-size:13px;color:var(--fg3)">Loading recent snapshots…</p>`
+        : rows.length
+          ? `<div class="tbl-wrap"><table class="ntbl">
+              <thead><tr><th>Saved at</th><th>Type</th></tr></thead>
+              <tbody>${rows.map(b=>`<tr>
+                <td class="num">${esc(b.createdAt?new Date(b.createdAt).toLocaleString():b.id)}</td>
+                <td>${b.trigger==="auto"?"Automatic":"Manual"}</td>
+              </tr>`).join("")}</tbody></table></div>`
+          : `<p style="font-size:13px;color:var(--fg3)">No snapshots saved yet. Automatic snapshots run periodically once you connect a property, or you can create one anytime above.</p>`}
+    </div>`;
+  }
+
+  h+=`<div class="panel danger-panel">
+    <h2 style="color:var(--hot)">Delete account</h2>
+    <p class="lead">Permanently delete your account, your owned workspace, all connected properties, cleaner links, and completion records. This cannot be undone.</p>
+    ${u.hasPassword
+      ? `<div style="max-width:340px;margin-bottom:12px">
+           <label class="f" for="fDelPw">Confirm with your current password</label>
+           <input type="password" id="fDelPw" data-f="delPw" value="${esc(form.delPw)}" autocomplete="current-password" placeholder="Enter your password">
+         </div>`
+      : `<div style="max-width:340px;margin-bottom:12px">
+           <label class="f" for="fDelConf">Type DELETE to confirm</label>
+           <input type="text" id="fDelConf" data-f="delConfirm" value="${esc(form.delConfirm)}" placeholder="DELETE">
+         </div>`}
+    <div class="row">
+      <button class="btn danger" id="deleteAccount">Delete my account</button>
+    </div>
+    ${M("deleteAcc")}
+  </div>`;
+
+  return h;
+}
+
+/* ===== Public Landing, Login, Signup, Forgot, Reset & Verify ===== */
+function pageLogin(){
+  const brandTitle=domainBrand?.workspaceName || "Turn Board";
+  const priceLabel=billingState?.priceLabel || "$19/mo";
+
+  if(hostedMode && authView==="landing"){
+    setTopbar("",
+      `<a class="btn ghost sm" href="/demo">Live sample</a>
+       <button class="btn ghost sm" data-auth-view="login">Sign in</button>
+       <button class="btn sm" data-auth-view="signup">Get started free</button>`);
+    return `<div class="land">
+      <div class="land-hero">
+        <div class="land-kicker">${esc(brandTitle)} · Cleaning turnover workspace</div>
+        <h1>Every Airbnb &amp; Vrbo turnover in one calm schedule.</h1>
+        <p>Connect your calendar export links once. Turn Board reads checkout mornings automatically, pushes tight same-day arrivals to the top, texts or emails your assigned cleaners, and gives every cleaner a live phone schedule with zero logins.</p>
+        <div class="land-cta">
+          <button class="btn" data-auth-view="signup">Get started free</button>
+          <button class="btn subtle" data-auth-view="login">Sign in</button>
+          <a class="btn ghost" href="/demo">Preview live sample</a>
+        </div>
+        <p class="land-meta">Free forever for 1 property · No credit card required · Upgrade anytime for unlimited properties</p>
+      </div>
+
+      <div class="land-grid">
+        <div class="land-feat">
+          <h3>Accurate iCal sync &amp; rush flags</h3>
+          <p>Reads exclusive <code>DTEND</code> checkout dates accurately, ignores owner blocks, and flags tight same-day guest arrivals automatically.</p>
+        </div>
+        <div class="land-feat">
+          <h3>Zero-login cleaner &amp; share links</h3>
+          <p>Give cleaners and property owners a clean mobile page plus a subscribable <code>.ics</code> calendar feed — branded with your own domain on Pro.</p>
+        </div>
+        <div class="land-feat">
+          <h3>Automated alerts &amp; team roles</h3>
+          <p>Send email or SMS alerts when new stays book, route replies to your inbox, and invite co-hosts or read-only owners into your workspace.</p>
+        </div>
+      </div>
+
+      <div class="land-sec-hd">
+        <h2>Simple, transparent pricing</h2>
+        <p>Start free with one property and upgrade only when your portfolio grows.</p>
+      </div>
+      <div class="plan-grid">
+        <div class="plan-card">
+          <div class="plan-card-hd"><h2>Free</h2><span class="plan-price">$0</span></div>
+          <p class="plan-sub">For solo hosts running a single Airbnb or Vrbo rental.</p>
+          <ul class="plan-list">
+            <li>1 active rental property</li>
+            <li>Live calendar polling &amp; booking change alerts</li>
+            <li>25 automated cleaner emails / month</li>
+            <li>Unlimited share links &amp; .ics subscriptions</li>
+          </ul>
+          <div class="plan-foot">
+            <button class="btn subtle" data-auth-view="signup">Start free</button>
+          </div>
+        </div>
+        <div class="plan-card active">
+          <div class="plan-card-hd"><h2>Pro</h2><span class="plan-price">${esc(priceLabel)}</span></div>
+          <p class="plan-sub">For multi-property hosts, co-hosts, and cleaning teams.</p>
+          <ul class="plan-list">
+            <li>Unlimited Airbnb &amp; Vrbo properties</li>
+            <li>500 emails + 250 SMS cleaner alerts / month</li>
+            <li>Custom domain &amp; workspace branding</li>
+            <li>Team access with Co-host &amp; Viewer roles</li>
+          </ul>
+          <div class="plan-foot">
+            <button class="btn" data-auth-view="signup">Create account</button>
+          </div>
+        </div>
+      </div>
+      <footer class="land-foot">
+        <span>Turn Board · Short-term rental turnover scheduling</span>
+        <div class="land-foot-links">
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Service</a>
+          <a href="/demo">Live sample</a>
+          <a href="/login">Sign in</a>
+        </div>
+      </footer>
+    </div>`;
+  }
+
+  if(hostedMode && authView==="forgot"){
+    setTopbar("Reset password",
+      `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
+       <button class="btn ghost sm" data-theme-btn>${LABEL[theme]}</button>`);
+    return `<div class="login-wrap">
+      <div class="page-hd">
+        <div class="page-hd-top">
+          <span class="page-ic" aria-hidden="true">${IC.cal}</span>
+          <h1>Reset your password</h1>
+        </div>
+        <p class="page-desc">Enter your account email and we will send a single-use reset link valid for 30 minutes.</p>
+      </div>
+      <div class="panel">
+        <div class="auth-field" style="margin-bottom:0">
+          <label class="f" for="rEmail">Email address</label>
+          <input type="email" id="rEmail" data-rf="email" value="${esc(resetForm.email)}" autocomplete="email" placeholder="you@example.com">
+        </div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn" id="forgotBtn" style="width:100%">Send reset link</button>
+        </div>
+        ${msg.login?`<p class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
+        <div class="auth-links">
+          <button type="button" class="link-btn" data-auth-view="login">← Back to sign in</button>
+          <button type="button" class="link-btn" data-auth-view="reset">Have a reset token?</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  if(hostedMode && authView==="reset"){
+    setTopbar("Choose new password",
+      `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
+       <button class="btn ghost sm" data-theme-btn>${LABEL[theme]}</button>`);
+    return `<div class="login-wrap">
+      <div class="page-hd">
+        <div class="page-hd-top">
+          <span class="page-ic" aria-hidden="true">${IC.cal}</span>
+          <h1>Set a new password</h1>
+        </div>
+        <p class="page-desc">Choose a new password of at least 8 characters. All earlier sessions will be signed out automatically.</p>
+      </div>
+      <div class="panel">
+        ${!resetToken?`<div class="auth-field">
+          <label class="f" for="rTok">Reset token</label>
+          <input type="text" id="rTok" data-rf="token" value="${esc(resetForm.token)}" class="mono" placeholder="Paste token from your reset email">
+        </div>`:""}
+        <div class="auth-field" style="margin-bottom:0">
+          <label class="f" for="rPass">New password</label>
+          <input type="password" id="rPass" data-rf="password" value="${esc(resetForm.password)}" autocomplete="new-password" placeholder="At least 8 characters">
+        </div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn" id="resetBtn" style="width:100%">Update password</button>
+        </div>
+        ${msg.login?`<p class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
+        <div class="auth-links">
+          <button type="button" class="link-btn" data-auth-view="login">← Back to sign in</button>
+          <button type="button" class="link-btn" data-auth-view="forgot">Request a new link</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  if(hostedMode && authView==="verify"){
+    setTopbar("Email verification",
+      `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
+       <button class="btn ghost sm" data-theme-btn>${LABEL[theme]}</button>`);
+    return `<div class="login-wrap">
+      <div class="page-hd">
+        <div class="page-hd-top">
+          <span class="page-ic" aria-hidden="true">${IC.cal}</span>
+          <h1>Email verification</h1>
+        </div>
+      </div>
+      <div class="panel">
+        ${verifyResult
+          ? `<p class="${verifyResult.bad?"err":"ok"}" style="margin-top:0">${esc(verifyResult.text)}</p>`
+          : `<p class="lead" style="margin-bottom:0">Verifying your email link…</p>`}
+        <div class="row" style="margin-top:16px">
+          <button class="btn" data-auth-view="login" style="width:100%">Continue to sign in</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  if(hostedMode){
+    const isUp=authView==="signup";
+    setTopbar(isUp?"Create account":"Sign in",
+      `<a class="btn ghost sm" href="/demo">Preview sample</a><button class="btn ghost sm" data-theme-btn>${LABEL[theme]}</button>`);
+    const googleBtn=firebaseCfg
+      ? `<div class="auth-div">or</div>
+         <button type="button" class="btn subtle google-btn" id="googleBtn">
+           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+             <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/>
+             <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/>
+             <path fill="#FBBC05" d="M5.2 14.2c-.2-.7-.4-1.5-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z"/>
+             <path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c1-2.9 3.7-5 6.8-5z"/>
+           </svg>
+           <span>Continue with Google</span>
+         </button>`
+      : "";
+    return `<div class="login-wrap">
+      <div class="page-hd">
+        <div class="page-hd-top">
+          <span class="page-ic" aria-hidden="true">${IC.cal}</span>
+          <h1>${esc(brandTitle)}</h1>
+        </div>
+        <p class="page-desc">Turn Airbnb and Vrbo calendars into a live cleaning schedule. Cleaners and owners using a share link never need an account.</p>
+      </div>
+      ${pendingInvite?`<div class="callout">
+        <span><b>Workspace invitation</b> — you're invited to join <b>${esc(pendingInvite.workspaceName)}</b> as a <b>${esc(ROLE_LABEL[pendingInvite.role]||pendingInvite.role)}</b>. ${isUp?"Create your account":"Sign in"} using <code>${esc(pendingInvite.email)}</code> to accept automatically.</span>
+      </div>`:""}
+      <div class="panel">
+        <div class="auth-tabs" role="tablist" aria-label="Account access">
+          <button type="button" class="auth-tab" role="tab" data-auth-view="login" aria-selected="${!isUp}">Sign in</button>
+          <button type="button" class="auth-tab" role="tab" data-auth-view="signup" aria-selected="${isUp}">Create account</button>
+        </div>
+        ${isUp?`<div class="auth-field">
+          <label class="f" for="aName">Your name (optional)</label>
+          <input type="text" id="aName" data-af="name" value="${esc(authForm.name)}" autocomplete="name" placeholder="Alex Rivera">
+        </div>`:""}
+        <div class="auth-field">
+          <label class="f" for="aEmail">Email address</label>
+          <input type="email" id="aEmail" data-af="email" value="${esc(authForm.email)}" autocomplete="email" placeholder="you@example.com">
+        </div>
+        <div class="auth-field" style="margin-bottom:0">
+          <label class="f" for="aPass">Password</label>
+          <input type="password" id="aPass" data-af="password" value="${esc(authForm.password)}" autocomplete="${isUp?"new-password":"current-password"}" placeholder="${isUp?"At least 8 characters":"Enter your password"}">
+        </div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn" id="${isUp?"signupBtn":"signin"}" style="width:100%">${isUp?"Create free account":"Sign in"}</button>
+        </div>
+        ${googleBtn}
+        ${msg.login?`<p class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
+        <div class="auth-links">
+          <button type="button" class="link-btn" data-auth-view="landing">← Overview</button>
+          ${!isUp?`<button type="button" class="link-btn" data-auth-view="forgot">Forgot password?</button>`:""}
+        </div>
+        ${isUp?`<p class="auth-note">By creating an account or continuing with Google, you agree to our <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>. Free plan includes 1 property with live calendar sync and isolated workspace data.</p>`:""}
+      </div>
+      <div class="auth-foot"><a href="/demo">Preview live sample</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></div>
+    </div>`;
+  }
+
+  setTopbar("Sign in", `<button class="btn ghost sm" data-theme-btn>${LABEL[theme]}</button>`);
+  return `<div class="login-wrap">
+    <div class="page-hd">
+      <div class="page-hd-top">
+        <span class="page-ic" aria-hidden="true">${IC.cal}</span>
+        <h1>Turn Board</h1>
+      </div>
+      <p class="page-desc">Sign in to manage your properties and share links. Cleaners and owners using a share link never need a password.</p>
+    </div>
+    <div class="panel">
+      <label class="f" for="pw">Workspace password</label>
+      <input type="password" id="pw" autocomplete="current-password" placeholder="Enter password">
+      <div class="row" style="margin-top:14px"><button class="btn" id="signin" style="width:100%">Sign in</button></div>
+      ${msg.login?`<p class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
+    </div>
+  </div>`;
+}
+
+/* ===== Render ===== */
+function render(){
+  applyBranding();
+  const pages={schedule:pageSchedule,props:pageProps,share:pageShare,notify:pageNotify,team:pageTeam,billing:pageBilling,account:pageAccount,guide:pageGuide};
+  const page=needLogin?pageLogin:(pages[S.page]||pageSchedule);
+  const sampleBanner=isSample() && !needLogin
+    ? `<div class="callout">
+        <span><b>Sample workspace</b> — viewing 3 example rentals (Harbour Studio, Cedar House, Lakeview Loft) built from live iCal feeds.</span>
+        <span class="callout-act">
+          ${DEMO?`<a class="btn subtle sm" href="/sample.ics?unit=harbour">View raw .ics</a>`
+                :`<button class="btn subtle sm" id="exitSample">Exit sample</button>`}
+        </span>
+      </div>`
+    : "";
+  const modalHtml=photoModal
+    ? `<div class="photo-modal" id="photoBackdrop">
+        <div class="photo-card" role="dialog" aria-modal="true" aria-label="Cleaner proof photo">
+          <div class="photo-card-hd">
+            <b>${esc(photoModal.title||"Proof photo")}</b>
+            <button type="button" class="btn ghost sm" id="closePhoto">Close</button>
+          </div>
+          <img src="${esc(photoModal.src)}" alt="Turnover completion proof photo">
+          ${photoModal.meta?`<div class="photo-card-meta">${esc(photoModal.meta)}</div>`:""}
+        </div>
+      </div>`
+    : "";
+  el("#canvas").innerHTML=sampleBanner+page()+modalHtml;
+  el("#rail").hidden=needLogin;
+  renderRail();
+  applyTheme();
+  wire();
+}
+
+/* ===== API ===== */
+function authHeaders(extra){
+  const h=Object.assign({},extra||{});
+  if(authToken) h.Authorization="Bearer "+authToken;
+  return h;
+}
+async function api(path,body){
+  const r=await fetch(path,{method:"POST",headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify(body||{})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||("Something went wrong ("+r.status+")"));
+  return j;
+}
+function mapDoors(doors){
+  return (doors||[]).map(d=>({
+    id:d.id,name:d.name,who:d.cleaner||d.who||"",minutes:d.minutes||120,
+    checkoutTime:d.checkout||"11:00",checkinTime:d.checkin||"15:00",
+    ics:d.ics||"",failures:d.failures||0,linen:d.linen||null
+  }));
+}
+async function loadServer(){
+  const r=await fetch(DEMO?"/api/demo":"/api/state",{cache:"no-store",headers:authHeaders()});
+  const s=await r.json();
+  srv=true; hostedMode=!!s.hostedMode; currentUser=s.user||null;
+  if(s.billing) billingState=s.billing;
+  if(s.workspace){
+    workspaceInfo=s.workspace;
+    const b=s.workspace.branding||{};
+    if(!msg.brand){
+      form.brandName=b.workspaceName||"";
+      form.brandColor=b.accentColor||"";
+      form.customDomain=b.customDomain||"";
+    }
+  }else if(s.needLogin){
+    workspaceInfo=null; workspacesList=[]; teamState={members:[],invites:[]};
+  }
+  if(Array.isArray(s.workspaces)) workspacesList=s.workspaces;
+  if(s.team) teamState=s.team;
+  srvChanges=s.changes||[]; shares=s.shares||[]; needLogin=!DEMO&&!!s.needLogin;
+  if(!DEMO && currentUser && !msg.profile) form.accName=currentUser.name||"";
+  const mapped=mapDoors(s.doors);
+  if(DEMO){
+    sampleProps=mapped;
+    sampleCleaners=s.cleaners||[];
+    sampleNotify=s.notifications||sampleNotify;
+  }else{
+    props=mapped;
+    cleaners=s.cleaners||[];
+    completions=s.completions||{};
+    notifyState=s.notifications||notifyState;
+    if(!msg.nrule && s.notifications) form.replyTo=s.notifications.replyTo||"";
+  }
+  return s;
+}
+async function loadBackups(){
+  if(!hostedMode || !isOwner() || needLogin || DEMO) return;
+  backupsLoading=true; render();
+  try{
+    const r=await fetch("/api/account/backups",{cache:"no-store",headers:authHeaders()});
+    const j=await r.json().catch(()=>({}));
+    backupsList=r.ok && Array.isArray(j.backups) ? j.backups : [];
+  }catch{ backupsList=[] }
+  backupsLoading=false; render();
+}
+async function loadSamplePreview(){
+  const r=await fetch("/api/demo",{cache:"no-store"});
+  const s=await r.json();
+  sampleProps=mapDoors(s.doors);
+  sampleCleaners=s.cleaners||[];
+  sampleNotify=s.notifications||sampleNotify;
+  previewSample=true;
+  S.off.clear(); S.q=""; S.urgency="all";
+  const upcoming=jobsAll().filter(j=>j.date>=TODAY);
+  if(upcoming.length){ S.month=upcoming[0].date.slice(0,7); S.sel=upcoming[0].date; }
+  render();
+}
+async function saveDb(id,body){
+  if(!DB) return false;
+  try{ await DB.collection("doors").doc(id).set(body); return true }
+  catch(e){ msg.add={text:"Couldn't save.",bad:true}; render(); return false }
+}
+
+/* ===== Event Wiring ===== */
+function wire(){
+  const on=(sel,fn,ev="click")=>document.querySelectorAll(sel).forEach(n=>n.addEventListener(ev,e=>fn(n,e)));
+
+  document.querySelectorAll("[data-f]").forEach(i=>{
+    const k=i.dataset.f, h=()=>{form[k]=i.value};
+    i.addEventListener("input",h); i.addEventListener("change",h);
+  });
+  document.querySelectorAll("[data-sp]").forEach(c=>{
+    c.addEventListener("change",()=>{
+      c.checked?form.shareProps.add(c.dataset.sp):form.shareProps.delete(c.dataset.sp);
+    });
+  });
+
+  document.querySelectorAll("[data-af]").forEach(i=>{
+    const k=i.dataset.af, h=()=>{authForm[k]=i.value};
+    i.addEventListener("input",h); i.addEventListener("change",h);
+    i.addEventListener("keydown",e=>{
+      if(e.key==="Enter"){
+        const btn=el("#signupBtn")||el("#signin");
+        if(btn) btn.click();
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-rf]").forEach(i=>{
+    const k=i.dataset.rf, h=()=>{resetForm[k]=i.value};
+    i.addEventListener("input",h); i.addEventListener("change",h);
+    i.addEventListener("keydown",e=>{
+      if(e.key==="Enter"){
+        const btn=el("#forgotBtn")||el("#resetBtn");
+        if(btn) btn.click();
+      }
+    });
+  });
+
+  on("[data-auth-view]",n=>{
+    authView=n.dataset.authView;
+    authForm.password="";
+    delete msg.login;
+    const p=authView==="signup"?"/signup":authView==="login"?"/login":authView==="reset"?"/reset":"/";
+    try{ history.replaceState(null,"",p) }catch{}
+    render();
+    const em=el("#aEmail")||el("#rEmail")||el("#rPass"); if(em) em.focus();
+  });
+
+  on("#forgotBtn",async n=>{
+    for(const i of document.querySelectorAll("[data-rf]")) resetForm[i.dataset.rf]=i.value;
+    const email=resetForm.email.trim();
+    if(!email){ msg.login={text:"Enter your email address.",bad:true}; render(); return }
+    n.disabled=true; n.textContent="Sending…"; delete msg.login;
+    try{
+      const r=await api("/api/password/forgot",{email});
+      msg.login={text:r.message||"If an account matches that email, a reset link has been sent."};
+    }catch(e){ msg.login={text:e.message,bad:true} }
+    render();
+  });
+
+  on("#resetBtn",async n=>{
+    for(const i of document.querySelectorAll("[data-rf]")) resetForm[i.dataset.rf]=i.value;
+    const token=(resetToken||resetForm.token||"").trim();
+    const password=resetForm.password||"";
+    if(!token){ msg.login={text:"Enter the reset token from your email.",bad:true}; render(); return }
+    if(password.length<8){ msg.login={text:"Password must be at least 8 characters.",bad:true}; render(); return }
+    n.disabled=true; n.textContent="Updating password…"; delete msg.login;
+    try{
+      const r=await api("/api/password/reset",{token,password});
+      authToken=r.token||null;
+      currentUser=r.user||null;
+      resetForm.password=""; resetForm.token=""; resetToken="";
+      needLogin=false;
+      S.page="schedule";
+      try{ history.replaceState(null,"","/") }catch{}
+      await refresh();
+    }catch(e){ msg.login={text:e.message,bad:true}; render() }
+  });
+
+  on("#signupBtn",async n=>{
+    for(const i of document.querySelectorAll("[data-af]")) authForm[i.dataset.af]=i.value;
+    const email=authForm.email.trim(), password=authForm.password, name=authForm.name.trim();
+    if(!email){msg.login={text:"Enter your email address.",bad:true};render();return}
+    if(password.length<8){msg.login={text:"Password must be at least 8 characters.",bad:true};render();return}
+    n.disabled=true; n.textContent="Creating account…"; delete msg.login;
+    try{
+      const payload={name,email,password};
+      if(inviteToken) payload.inviteToken=inviteToken;
+      const r=await api("/api/signup",payload);
+      authToken=r.token||null;
+      currentUser=r.user||null;
+      authForm.password="";
+      inviteToken=""; pendingInvite=null;
+      needLogin=false;
+      S.page="schedule";
+      try{ history.replaceState(null,"","/") }catch{}
+      await refresh();
+    }catch(e){ msg.login={text:e.message,bad:true}; render() }
+  });
+
+  const pw=el("#pw");
+  if(pw) pw.onkeydown=e=>{ if(e.key==="Enter") el("#signin").click() };
+  on("#signin",async n=>{
+    if(hostedMode){
+      for(const i of document.querySelectorAll("[data-af]")) authForm[i.dataset.af]=i.value;
+      const email=authForm.email.trim(), password=authForm.password;
+      if(!email||!password){msg.login={text:"Enter your email and password.",bad:true};render();return}
+      n.disabled=true; n.textContent="Signing in…"; delete msg.login;
+      try{
+        const payload={email,password};
+        if(inviteToken) payload.inviteToken=inviteToken;
+        const r=await api("/api/login",payload);
+        authToken=r.token||null;
+        currentUser=r.user||null;
+        authForm.password="";
+        inviteToken=""; pendingInvite=null;
+        needLogin=false;
+        S.page="schedule";
+        try{ history.replaceState(null,"","/") }catch{}
+        await refresh();
+      }catch(e){ msg.login={text:e.message,bad:true}; render() }
+      return;
+    }
+    const v=el("#pw").value;
+    if(!v){msg.login={text:"Enter your password.",bad:true};render();return}
+    n.disabled=true; n.textContent="Signing in…"; delete msg.login;
+    try{ await api("/api/login",{password:v}); needLogin=false; await refresh() }
+    catch(e){ msg.login={text:e.message,bad:true}; render() }
+  });
+  on("#signout",async()=>{
+    try{await api("/api/logout")}catch{}
+    authToken=null; currentUser=null; workspaceInfo=null; workspacesList=[]; teamState={members:[],invites:[]};
+    props=[]; shares=[]; cleaners=[]; srvChanges=[];
+    needLogin=true; previewSample=false; authView="landing"; msg={}; lastInviteLink="";
+    try{ history.replaceState(null,"","/") }catch{}
+    render();
+  });
+
+  const ws=el("#wsSwitch");
+  if(ws){
+    ws.addEventListener("change",async()=>{
+      ws.disabled=true; msg={}; lastInviteLink="";
+      try{
+        await api("/api/team/switch",{workspaceId:ws.value});
+        S.off.clear();
+        await refresh();
+      }catch(e){ ws.disabled=false }
+    });
+  }
+
+  on("#googleBtn",async n=>{
+    if(!firebaseCfg) return;
+    n.disabled=true; n.textContent="Opening Google…"; delete msg.login;
+    try{
+      const [{ initializeApp, getApps, getApp }, { getAuth, GoogleAuthProvider, signInWithPopup }] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js"),
+      ]);
+      const fbApp = getApps().length ? getApp() : initializeApp(firebaseCfg);
+      const fbAuth = getAuth(fbApp);
+      const cred = await signInWithPopup(fbAuth, new GoogleAuthProvider());
+      const idToken = await cred.user.getIdToken();
+      const payload = { idToken };
+      if(inviteToken) payload.inviteToken = inviteToken;
+      const r = await api("/api/auth/google", payload);
+      authToken = r.token || null;
+      currentUser = r.user || null;
+      inviteToken = ""; pendingInvite = null;
+      needLogin = false;
+      S.page = "schedule";
+      try{ history.replaceState(null,"","/") }catch{}
+      await refresh();
+    }catch(e){
+      const m = String(e?.message||"Google sign-in cancelled.");
+      msg.login = { text: m.includes("popup-closed") ? "Google sign-in was cancelled." : m, bad: true };
+      render();
+    }
+  });
+
+  on("#nav button",n=>{
+    S.page=n.dataset.p; msg={}; render();
+    if(S.page==="account" && hostedMode && isOwner() && backupsList===null) loadBackups();
+  });
+  on("[data-go]",n=>{
+    S.page=n.dataset.go; msg={}; render();
+    if(S.page==="account" && hostedMode && isOwner() && backupsList===null) loadBackups();
+  });
+  on("#dismissSetup",()=>{
+    dismissedSetup=true;
+    try{ localStorage.setItem("tb-setup-dismissed","1") }catch{}
+    render();
+  });
+  on("[data-view-photo]",n=>{
+    const c=completions[n.dataset.viewPhoto];
+    if(!c || !c.photoDataUrl) return;
+    photoModal={
+      src:c.photoDataUrl,
+      title:`${c.doorName||"Turnover"} · ${c.date||""}`,
+      meta:`Confirmed by ${c.cleanerName||"cleaner"} at ${fmtClock(c.completedAt)}${c.note?" — "+c.note:""}`
+    };
+    render();
+  });
+  on("#closePhoto",()=>{ photoModal=null; render() });
+  const pb=el("#photoBackdrop");
+  if(pb) pb.addEventListener("click",e=>{ if(e.target===pb){ photoModal=null; render() } });
+  on("[data-tog]",n=>{const id=n.dataset.tog; S.off.has(id)?S.off.delete(id):S.off.add(id); render()});
+  on("#resetProps",()=>{S.off.clear();render()});
+  on(".view-tab",n=>{S.view=n.dataset.v;render()});
+  on("[data-urg]",n=>{S.urgency=n.dataset.urg;render()});
+  on(".mc[data-day]",n=>{S.sel=S.sel===n.dataset.day?null:n.dataset.day;render()});
+  on("#prev",()=>{const[y,m]=S.month.split("-").map(Number);S.month=m===1?`${y-1}-12`:`${y}-${pad(m-1)}`;render()});
+  on("#next",()=>{const[y,m]=S.month.split("-").map(Number);S.month=m===12?`${y+1}-01`:`${y}-${pad(m+1)}`;render()});
+  on("#today",()=>{S.month=TODAY.slice(0,7);S.sel=TODAY;render()});
+
+  const qs=el("#qSearch");
+  if(qs){
+    qs.addEventListener("input",()=>{
+      const pos=qs.selectionStart;
+      S.q=qs.value;
+      render();
+      const next=el("#qSearch");
+      if(next){ next.focus(); try{next.setSelectionRange(pos,pos)}catch{} }
+    });
+  }
+
+  on("[data-theme-btn]",()=>{
+    theme=THEMES[(THEMES.indexOf(theme)+1)%3];
+    try{localStorage.setItem("tb-theme",theme)}catch{}
+    applyTheme();
+  });
+
+  on("#enterSample",async()=>{ await loadSamplePreview(); S.page="schedule"; render() });
+  on("#exitSample",()=>{ previewSample=false; S.off.clear(); S.q=""; S.urgency="all"; render() });
+  on("#toggleSample",async()=>{
+    if(previewSample){ previewSample=false; S.off.clear(); render(); }
+    else { await loadSamplePreview(); }
+  });
+
+  on("#syncNow",async()=>{
+    if(polling) return;
+    polling=true; render();
+    try{ await api("/api/poll"); await loadServer() }catch{}
+    polling=false; render();
+  });
+
+  on("#fillSampleUrl",()=>{
+    const units=[
+      {key:"harbour",name:"Harbour Studio",who:"Rosa M.",min:"120",co:"11:00",ci:"15:00"},
+      {key:"cedar",name:"Cedar House",who:"Rosa M.",min:"180",co:"10:00",ci:"16:00"},
+      {key:"lakeview",name:"Lakeview Loft",who:"Ade K.",min:"150",co:"11:00",ci:"15:00"},
+    ];
+    const pick=units[props.length%units.length];
+    Object.assign(form,{name:pick.name,who:pick.who,minutes:pick.min,co:pick.co,ci:pick.ci,
+      ical:`${location.origin}/sample.ics?unit=${pick.key}`});
+    preflight=null; delete msg.add;
+    render();
+  });
+
+  on("#testIcal",async()=>{
+    const ical=(form.ical=el("#fIcal")?.value||"").trim();
+    if(!ical){ preflight={ok:false,error:"Paste an iCal export link first."}; render(); return }
+    preflightTesting=true; preflight=null; render();
+    try{
+      preflight=await api("/api/setup/check",{ical});
+    }catch(e){
+      preflight={ok:false,error:e.message};
+    }
+    preflightTesting=false; render();
+  });
+
+  on("#seen",async n=>{
+    n.disabled=true;
+    if(srv){ try{await api("/api/changes/seen");srvChanges=[]}catch{} render(); return }
+    for(const p of props){
+      const live=parseFeed(p.ics).filter(e=>!e.isBlock).map(e=>e.uid);
+      const c={...p}; delete c.id; delete c.failures;
+      await saveDb(p.id,{...c,seenUids:live});
+    }
+  });
+
+  on("#add",async n=>{
+    for(const i of document.querySelectorAll("[data-f]")) form[i.dataset.f]=i.value;
+    if(!form.name.trim()){msg.add={text:"Give the property a name first.",bad:true};render();return}
+    n.disabled=true; n.textContent="Checking feed…"; delete msg.add;
+    let ok=false;
+    try{
+      if(srv){
+        if(!form.ical.trim()) throw new Error("Paste the iCal calendar link.");
+        const j=await api("/api/setup/property",{name:form.name.trim(),who:form.who.trim(),cleaner:form.who.trim(),
+          minutes:+form.minutes||120,checkout:form.co.trim()||"11:00",checkin:form.ci.trim()||"15:00",
+          ical:form.ical.trim(),checklist:form.checklist});
+        msg.add={text:`${form.name.trim()} added — ${j.calendar.upcoming} upcoming clean${j.calendar.upcoming===1?"":"s"} found.`};
+      }else{
+        if(!parseFeed(form.ics).length) throw new Error("No calendar events found in that text.");
+        await saveDb("p"+Date.now().toString(36),{name:form.name.trim(),who:form.who.trim(),
+          minutes:+form.minutes||120,checkoutTime:form.co.trim()||"11:00",checkinTime:form.ci.trim()||"15:00",
+          ics:form.ics.trim(),seenUids:null,addedAt:new Date().toISOString()});
+        msg.add={text:form.name.trim()+" added."};
+      }
+      ok=true;
+    }catch(e){ msg.add={text:e.message,bad:true} }
+    if(ok){ Object.assign(form,{name:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",checklist:DEFAULT_CHECKLIST_TEXT}); preflight=null; }
+    await refresh();
+  });
+
+  on("[data-del]",async n=>{
+    if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm remove";
+      setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Remove"}},3500);return}
+    n.disabled=true;
+    try{ srv ? await api("/api/setup/property/delete",{id:n.dataset.del})
+             : (DB && await DB.collection("doors").doc(n.dataset.del).delete()) }catch{}
+    await refresh();
+  });
+
+  on("#mkShare",async n=>{
+    const name=(form.shareName=el("#fShare").value).trim();
+    n.disabled=true; delete msg.share;
+    try{
+      await api("/api/shares/new",{name, properties:[...form.shareProps]});
+      msg.share={text:"Share link created — copy and send it to your recipient."};
+      form.shareName=""; form.shareProps.clear();
+    }catch(e){ msg.share={text:e.message,bad:true} }
+    await refresh();
+  });
+
+  on("[data-newlink]",async n=>{
+    n.disabled=true;
+    try{ await api("/api/shares/update",{id:n.dataset.newlink,regenerate:true});
+      msg.share={text:"Link rotated. The previous link no longer works."} }catch(e){ msg.share={text:e.message,bad:true} }
+    await refresh();
+  });
+
+  on("[data-delshare]",async n=>{
+    if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm delete";
+      setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Delete"}},3500);return}
+    n.disabled=true;
+    try{ await api("/api/shares/delete",{id:n.dataset.delshare}) }catch{}
+    await refresh();
+  });
+
+  on("[data-cp]",async n=>{
+    try{
+      await navigator.clipboard.writeText(n.dataset.cp);
+      const t=n.textContent; n.textContent="Copied";
+      setTimeout(()=>{if(n.isConnected)n.textContent=t},1800);
+    }catch{ msg.share={text:"Copy blocked — select the link and copy manually.",bad:true}; render() }
+  });
+
+  /* Notifications handlers */
+  document.querySelectorAll("[data-nrule]").forEach(c=>{
+    c.addEventListener("change",async()=>{
+      const k=c.dataset.nrule;
+      try{
+        await api("/api/setup/notifications",{[k]:c.checked});
+        msg.nrule={text:"Notification preferences saved."};
+      }catch(e){ msg.nrule={text:e.message,bad:true} }
+      await refresh();
+    });
+  });
+
+  const cEm=el("#fCEmailOn"), cSm=el("#fCSmsOn"), cSc=el("#fCSmsConsent");
+  if(cEm) cEm.addEventListener("change",()=>{ form.cEmailOn=cEm.checked });
+  if(cSm) cSm.addEventListener("change",()=>{
+    for(const i of document.querySelectorAll("[data-f]")) form[i.dataset.f]=i.value;
+    form.cSmsOn=cSm.checked;
+    if(!cSm.checked) form.cSmsConsent=false;
+    render();
+  });
+  if(cSc) cSc.addEventListener("change",()=>{ form.cSmsConsent=cSc.checked });
+
+  on("[data-prefill-cleaner]",n=>{
+    editingCleaner=null;
+    Object.assign(form,{cName:n.dataset.prefillCleaner,cEmail:"",cPhone:"",cEmailOn:true,cSmsOn:false,cSmsConsent:false});
+    delete msg.cleaner; render();
+    const em=el("#fCEmail"); if(em) em.focus();
+  });
+
+  on("[data-edit-cleaner]",n=>{
+    const c=cleaners.find(x=>x.name===n.dataset.editCleaner);
+    if(!c) return;
+    editingCleaner=c.name;
+    Object.assign(form,{
+      cName:c.name,cEmail:c.email||"",cPhone:c.phone||"",
+      cEmailOn:(c.channels||[]).includes("email"),
+      cSmsOn:(c.channels||[]).includes("sms"),
+      cSmsConsent:Boolean(c.smsConsent)
+    });
+    delete msg.cleaner; render();
+  });
+
+  on("#cancelCleaner",()=>{
+    editingCleaner=null;
+    Object.assign(form,{cName:"",cEmail:"",cPhone:"",cEmailOn:true,cSmsOn:false,cSmsConsent:false});
+    delete msg.cleaner; render();
+  });
+
+  on("#saveCleaner",async n=>{
+    for(const i of document.querySelectorAll("[data-f]")) form[i.dataset.f]=i.value;
+    const channels=[];
+    if(form.cEmailOn) channels.push("email");
+    if(form.cSmsOn) channels.push("sms");
+    n.disabled=true; delete msg.cleaner;
+    try{
+      if(editingCleaner){
+        await api("/api/setup/cleaner/update",{
+          originalName:editingCleaner,email:form.cEmail.trim(),phone:form.cPhone.trim(),channels,
+          smsConsent:Boolean(form.cSmsConsent)
+        });
+        msg.cleaner={text:`Updated ${editingCleaner}'s alert preferences.`};
+        editingCleaner=null;
+      }else{
+        if(!form.cName.trim()) throw new Error("Enter the cleaner's name.");
+        await api("/api/setup/cleaner",{
+          name:form.cName.trim(),email:form.cEmail.trim(),phone:form.cPhone.trim(),channels,
+          smsConsent:Boolean(form.cSmsConsent)
+        });
+        msg.cleaner={text:`Added ${form.cName.trim()} to cleaner notifications.`};
+      }
+      Object.assign(form,{cName:"",cEmail:"",cPhone:"",cEmailOn:true,cSmsOn:false,cSmsConsent:false});
+    }catch(e){ msg.cleaner={text:e.message,bad:true} }
+    await refresh();
+  });
+
+  on("[data-del-cleaner]",async n=>{
+    if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm remove";
+      setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Remove"}},3500);return}
+    n.disabled=true;
+    try{ await api("/api/setup/cleaner/delete",{name:n.dataset.delCleaner}) }catch{}
+    if(editingCleaner===n.dataset.delCleaner) editingCleaner=null;
+    await refresh();
+  });
+
+  on("[data-test-cleaner]",async n=>{
+    n.disabled=true; n.textContent="Sending…"; delete msg.test;
+    try{
+      const r=await api("/api/notifications/test",{cleanerName:n.dataset.testCleaner});
+      const summary=(r.results||[]).map(x=>`${x.channel.toUpperCase()}: ${x.status}`).join(", ");
+      msg.test={text:`Test alert for ${n.dataset.testCleaner} — ${summary}.`};
+    }catch(e){ msg.test={text:e.message,bad:true} }
+    await refresh();
+  });
+
+  on("[data-notify-job]",async n=>{
+    const prev=n.textContent;
+    n.disabled=true; n.textContent="Sending…";
+    try{
+      const r=await api("/api/notifications/send",{jobId:n.dataset.notifyJob,force:true});
+      const live=(r.results||[]).some(x=>x.status==="sent");
+      n.textContent=live?"Sent":"Logged";
+      setTimeout(()=>{ refresh() },900);
+    }catch(e){
+      n.textContent=prev; n.disabled=false;
+    }
+  });
+  /* Reply-To save handler */
+  on("#saveReplyTo",async n=>{
+    const val=(form.replyTo=el("#fReplyTo")?.value||"").trim();
+    n.disabled=true; delete msg.nrule;
+    try{
+      await api("/api/setup/notifications",{replyTo:val});
+      msg.nrule={text:val?`Replies will now go to ${val}.`:"Reply-To cleared (defaults to workspace owner email)."};
+    }catch(e){ msg.nrule={text:e.message,bad:true} }
+    await refresh();
+  });
+
+  /* Team & Branding handlers */
+  on("#sendInvite",async n=>{
+    const email=(form.inviteEmail=el("#fInvEmail")?.value||"").trim();
+    const role=form.inviteRole=el("#fInvRole")?.value||"cohost";
+    if(!email){ msg.invite={text:"Enter your teammate's email address.",bad:true}; render(); return }
+    n.disabled=true; n.textContent="Sending…"; delete msg.invite;
+    try{
+      const r=await api("/api/team/invite",{email,role});
+      form.inviteEmail="";
+      lastInviteLink=r.inviteLink||"";
+      msg.invite={text:r.emailStatus==="sent"
+        ? `Invitation emailed to ${email} (${ROLE_LABEL[role]||role}).`
+        : `Invitation created for ${email} — copy the invite link below to share it directly.`};
+    }catch(e){ msg.invite={text:e.message,bad:true} }
+    await refresh();
+  });
+
+  on("[data-revoke-inv]",async n=>{
+    n.disabled=true; delete msg.invite;
+    try{
+      await api("/api/team/invite/revoke",{inviteId:n.dataset.revokeInv});
+      msg.invite={text:"Invitation revoked."};
+    }catch(e){ msg.invite={text:e.message,bad:true} }
+    await refresh();
+  });
+
+  document.querySelectorAll("[data-member-role]").forEach(sel=>{
+    sel.addEventListener("change",async()=>{
+      sel.disabled=true; delete msg.invite;
+      try{
+        await api("/api/team/member/role",{userId:sel.dataset.memberRole,role:sel.value});
+        msg.invite={text:"Member role updated."};
+      }catch(e){ msg.invite={text:e.message,bad:true} }
+      await refresh();
+    });
+  });
+
+  on("[data-rm-member]",async n=>{
+    if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm remove";
+      setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Remove"}},3500);return}
+    n.disabled=true; delete msg.invite;
+    try{
+      await api("/api/team/member/remove",{userId:n.dataset.rmMember});
+      msg.invite={text:"Member removed from workspace."};
+    }catch(e){ msg.invite={text:e.message,bad:true} }
+    await refresh();
+  });
+
+  const bp=el("#fBrandPicker"), bc=el("#fBrandColor");
+  if(bp && bc){
+    bp.addEventListener("input",()=>{ bc.value=bp.value; form.brandColor=bp.value });
+    bc.addEventListener("input",()=>{ if(/^#[0-9a-fA-F]{6}$/.test(bc.value.trim())) bp.value=bc.value.trim() });
+  }
+  on("#clearBrandColor",()=>{ form.brandColor=""; render() });
+
+  on("#saveBrand",async n=>{
+    for(const i of document.querySelectorAll("[data-f]")) form[i.dataset.f]=i.value;
+    n.disabled=true; n.textContent="Saving…"; delete msg.brand;
+    try{
+      const r=await api("/api/branding",{
+        workspaceName:form.brandName.trim(),
+        accentColor:form.brandColor.trim(),
+        customDomain:form.customDomain.trim()
+      });
+      if(workspaceInfo) workspaceInfo.branding=r.branding;
+      form.brandName=r.branding.workspaceName||"";
+      form.brandColor=r.branding.accentColor||"";
+      form.customDomain=r.branding.customDomain||"";
+      msg.brand={text:"Workspace branding saved."};
+    }catch(e){ msg.brand={text:e.message,bad:true} }
+    await refresh();
+  });
+
+  /* Billing handlers */
+  on("#startCheckout",async n=>{
+    n.disabled=true; n.textContent="Opening Stripe Checkout…"; delete msg.stripe;
+    try{
+      const r=await api("/api/billing/checkout",{});
+      if(r.url && /^https?:\/\//i.test(r.url)){
+        window.location.assign(r.url);
+        return;
+      }
+      throw new Error("Could not open Stripe Checkout.");
+    }catch(e){ msg.stripe={text:e.message,bad:true}; render() }
+  });
+
+  on("#openPortal",async n=>{
+    n.disabled=true; n.textContent="Opening Stripe Portal…"; delete msg.stripe;
+    try{
+      const r=await api("/api/billing/portal",{});
+      if(r.url && /^https?:\/\//i.test(r.url)){
+        window.location.assign(r.url);
+        return;
+      }
+      throw new Error("Could not open Stripe Billing Portal.");
+    }catch(e){ msg.stripe={text:e.message,bad:true}; render() }
+  });
+
+  const lk=el("#fLicenseKey");
+  if(lk) lk.onkeydown=e=>{ if(e.key==="Enter") el("#redeemLicense")?.click() };
+  on("#redeemLicense",async n=>{
+    const key=(form.licenseKey=el("#fLicenseKey")?.value||"").trim();
+    if(!key){ msg.license={text:"Enter a license key first.",bad:true}; render(); return }
+    n.disabled=true; n.textContent="Activating…"; delete msg.license; delete msg.billingBanner;
+    try{
+      const r=await api("/api/billing/redeem",{licenseKey:key});
+      form.licenseKey="";
+      currentUser=r.user||currentUser;
+      msg.license={text:r.alreadyOwned?"This license key is already active on your account.":"Turn Board Pro unlocked — unlimited properties, SMS alerts, and custom domain branding are now active."};
+    }catch(e){ msg.license={text:e.message,bad:true} }
+    await refresh();
+  });
+
+  /* Account Management handlers */
+  on("#saveProfile",async n=>{
+    const name=(form.accName=el("#fAccName")?.value||"").trim();
+    if(!name){ msg.profile={text:"Enter a display name.",bad:true}; render(); return }
+    n.disabled=true; n.textContent="Saving…"; delete msg.profile;
+    try{
+      const r=await api("/api/account/profile",{name});
+      currentUser=r.user||currentUser;
+      msg.profile={text:"Display name updated."};
+    }catch(e){ msg.profile={text:e.message,bad:true} }
+    await refresh();
+  });
+
+  on("#sendVerify",async n=>{
+    n.disabled=true; n.textContent="Sending…"; delete msg.verify;
+    try{
+      const r=await api("/api/account/verify/send",{});
+      msg.verify={text:r.message||"Verification email sent."};
+    }catch(e){ msg.verify={text:e.message,bad:true} }
+    render();
+  });
+
+  on("#savePassword",async n=>{
+    const currentPassword=el("#fCurPw")?.value||"";
+    const newPassword=el("#fNewPw")?.value||"";
+    if(newPassword.length<8){ msg.password={text:"New password must be at least 8 characters.",bad:true}; render(); return }
+    n.disabled=true; n.textContent="Updating…"; delete msg.password;
+    try{
+      const r=await api("/api/account/password",{currentPassword,newPassword});
+      authToken=r.token||authToken;
+      currentUser=r.user||currentUser;
+      form.curPw=""; form.newPw="";
+      msg.password={text:"Password updated. Older sessions have been signed out."};
+    }catch(e){ msg.password={text:e.message,bad:true} }
+    render();
+  });
+
+  on("#createBackup",async n=>{
+    n.disabled=true; n.textContent="Saving snapshot…"; delete msg.backup;
+    try{
+      await api("/api/account/backup",{});
+      msg.backup={text:"Workspace snapshot saved."};
+      await loadBackups();
+    }catch(e){ msg.backup={text:e.message,bad:true}; render() }
+  });
+
+  on("#exportWorkspace",async n=>{
+    n.disabled=true; delete msg.backup;
+    try{
+      const r=await fetch("/api/account/export",{cache:"no-store",headers:authHeaders()});
+      if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error||"Export failed.");
+      const blob=await r.blob();
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);
+      a.download="turn-board-workspace.json";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+      msg.backup={text:"Workspace JSON downloaded."};
+    }catch(e){ msg.backup={text:e.message,bad:true} }
+    render();
+  });
+
+  on("#deleteAccount",async n=>{
+    if(!n.dataset.armed){
+      n.dataset.armed="1"; n.textContent="Click again to permanently delete";
+      setTimeout(()=>{ if(n.isConnected){ delete n.dataset.armed; n.textContent="Delete my account" } }, 4500);
+      return;
+    }
+    const password=el("#fDelPw")?.value||"";
+    const confirmText=el("#fDelConf")?.value||"";
+    n.disabled=true; n.textContent="Deleting…"; delete msg.deleteAcc;
+    try{
+      await api("/api/account/delete",{password,confirmText});
+      authToken=null; currentUser=null; workspaceInfo=null; workspacesList=[]; teamState={members:[],invites:[]};
+      props=[]; shares=[]; cleaners=[]; completions={}; backupsList=null;
+      form.delPw=""; form.delConfirm="";
+      needLogin=true; authView="landing"; msg={};
+      try{ history.replaceState(null,"","/") }catch{}
+      render();
+    }catch(e){
+      msg.deleteAcc={text:e.message,bad:true};
+      render();
+    }
+  });
+}
+
+async function refresh(){
+  if(srv){ try{ await loadServer() }catch{} }
+  render();
+}
+
+/* ===== boot ===== */
+render();
+(async()=>{
+  try{
+    if(/^https?:$/.test(location.protocol)){
+      try{
+        const dbRes=await fetch("/api/domain-brand",{cache:"no-store"});
+        const dbJson=await dbRes.json().catch(()=>({}));
+        if(dbJson.matched && dbJson.branding) domainBrand=dbJson.branding;
+      }catch{}
+      try{
+        const fcRes=await fetch("/api/firebase-config",{cache:"no-store"});
+        const fcJson=await fcRes.json().catch(()=>({}));
+        if(fcJson.enabled && fcJson.config) firebaseCfg=fcJson.config;
+      }catch{}
+      if(CLEAN_PATH==="/verify" && resetToken){
+        try{
+          const vr=await api("/api/account/verify/confirm",{token:resetToken});
+          verifyResult={text:`${vr.user?.email||"Your email"} is now verified.`,bad:false};
+        }catch(e){
+          verifyResult={text:e.message||"This verification link is invalid or has expired.",bad:true};
+        }
+      }
+      if(inviteToken){
+        try{
+          const ir=await fetch("/api/invite/"+encodeURIComponent(inviteToken),{cache:"no-store"});
+          const ij=await ir.json().catch(()=>({}));
+          if(ir.ok && ij.invite){
+            pendingInvite=ij.invite;
+            if(!authForm.email) authForm.email=ij.invite.email||"";
+          }else if(!ir.ok){
+            msg.login={text:ij.error||"This invite link is invalid or has expired.",bad:true};
+          }
+        }catch{}
+      }
+      const s=await loadServer();
+      if(hostedMode && !needLogin && !DEMO){
+        if(CLEAN_PATH==="/verify" && verifyResult){
+          S.page="account";
+          try{ history.replaceState(null,"","/") }catch{}
+          if(isOwner()) loadBackups();
+        }
+        if(inviteToken){
+          try{
+            await api("/api/team/accept",{token:inviteToken});
+            inviteToken=""; pendingInvite=null;
+            await loadServer();
+            S.page="team";
+            msg.invite={text:`Joined ${activeWorkspaceName()}.`};
+          }catch(e){
+            msg.invite={text:e.message,bad:true};
+          }
+          try{ history.replaceState(null,"","/") }catch{}
+        }
+        const qp=new URLSearchParams(location.search);
+        const bStatus=qp.get("billing");
+        const sid=qp.get("session_id");
+        if(bStatus==="success" && sid){
+          S.page="billing";
+          try{
+            const r=await api("/api/billing/sync",{sessionId:sid});
+            currentUser=r.user||currentUser;
+            msg.billingBanner={title:"Upgrade complete",text:"Welcome to Turn Board Pro — unlimited properties are now unlocked."};
+            await loadServer();
+          }catch(e){
+            msg.billingBanner={title:"Confirming payment",text:e.message,bad:true};
+          }
+          try{ history.replaceState(null,"","/") }catch{}
+        }else if(bStatus==="cancel"){
+          S.page="billing";
+          msg.billingBanner={title:"Checkout cancelled",text:"No charge was made. You remain on the Free plan."};
+          try{ history.replaceState(null,"","/") }catch{}
+        }else if(bStatus==="portal"){
+          S.page="billing";
+          try{ history.replaceState(null,"","/") }catch{}
+        }
+      }
+      if(s.needLogin || Array.isArray(s.doors)){ render(); return }
+    }
+  }catch{ srv=false }
+  const db=await (window.claude?.use?.("db") ?? Promise.resolve(null));
+  if(!db){ render(); return }
+  DB=db;
+  DB.collection("doors").onSnapshot(
+    s=>{ props=s.docs.map(d=>({id:d.id,...d.data()}))
+            .sort((a,b)=>String(a.addedAt).localeCompare(String(b.addedAt)));
+         render() },
+    ()=>render());
+})();
+</script>

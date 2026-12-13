@@ -1,0 +1,540 @@
+<title>My Turns</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Phone-first cleaner view: Notion clarity with thumb-sized targets (>=44px). */
+:root{
+  --bg:#ffffff;
+  --rail:#f7f7f5;
+  --sunk:#f1f1ef;
+  --hover:#efeeeb;
+  --rule:#e9e9e7;
+  --rule-strong:#dcdcd9;
+  --fg:#37352f;
+  --fg-2:#6b6a66;
+  --fg-3:#9b9a97;
+  --ac:#2383e2;
+  --ac-hover:#1a6ec4;
+  --ac-ink:#ffffff;
+  --ac-soft:#ebf4fd;
+  --ok:#0f7b6c;
+  --hot:#c43e39;
+  --hot-soft:#fdebeb;
+  --hot-line:#f4c7c5;
+  --lin:#c26a11;
+  --lin-soft:#fbf3ea;
+  --lin-line:#ebd1b3;
+  --fb:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
+  --fm:"IBM Plex Mono",ui-monospace,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#191919; --rail:#202020; --sunk:#252525; --hover:#2c2c2c;
+  --rule:#2f2f2f; --rule-strong:#3c3c3c;
+  --fg:#e8e8e6; --fg-2:#a1a09c; --fg-3:#73726e;
+  --ac:#4598ee; --ac-hover:#5ba6f3; --ac-ink:#0b1724; --ac-soft:#192838;
+  --ok:#4cc3b1;
+  --hot:#ff8580; --hot-soft:#351e1f; --hot-line:#5a2f30;
+  --lin:#e79c4c; --lin-soft:#2f2317; --lin-line:#533b22;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#191919; --rail:#202020; --sunk:#252525; --hover:#2c2c2c;
+  --rule:#2f2f2f; --rule-strong:#3c3c3c;
+  --fg:#e8e8e6; --fg-2:#a1a09c; --fg-3:#73726e;
+  --ac:#4598ee; --ac-hover:#5ba6f3; --ac-ink:#0b1724; --ac-soft:#192838;
+  --ok:#4cc3b1;
+  --hot:#ff8580; --hot-soft:#351e1f; --hot-line:#5a2f30;
+  --lin:#e79c4c; --lin-soft:#2f2317; --lin-line:#533b22;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--fg);font-family:var(--fb);
+  font-size:16px;line-height:1.5;
+  -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;
+  font-variant-numeric:tabular-nums lining-nums;
+}
+.topbar{
+  height:48px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;border-bottom:1px solid var(--rule);
+  font-size:13px;color:var(--fg-2);
+}
+.topbar-brand{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--fg)}
+.topbar-mark{
+  width:20px;height:20px;border-radius:4px;background:var(--fg);color:var(--bg);
+  display:grid;place-items:center;
+}
+#themeBtn{
+  background:transparent;border:1px solid var(--rule);border-radius:6px;
+  padding:5px 11px;cursor:pointer;font-size:13px;font-weight:500;color:var(--fg-2);
+  font-family:inherit;min-height:34px;
+}
+#themeBtn:hover{background:var(--hover);color:var(--fg)}
+#themeBtn:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+
+.wrap{
+  max-width:560px;margin:0 auto;
+  padding:24px max(16px,env(safe-area-inset-right,0px)) 64px max(16px,env(safe-area-inset-left,0px));
+}
+button{font:inherit;color:inherit}
+
+header.page-hd{margin-bottom:20px}
+h1{font-size:26px;font-weight:700;margin:0 0 4px;letter-spacing:-.022em}
+header.page-hd p{margin:0;color:var(--fg-2);font-size:14.5px}
+
+h2.sec{
+  font-size:13px;font-weight:600;color:var(--fg-2);
+  margin:28px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--rule);
+}
+
+.job{
+  border:1px solid var(--rule);border-radius:8px;
+  padding:15px 16px;margin-bottom:10px;background:var(--bg);
+}
+.job .top{display:flex;align-items:baseline;gap:10px}
+.job .nm{font-size:18px;font-weight:600;letter-spacing:-.01em;min-width:0}
+.job .when{margin-left:auto;font-family:var(--fm);font-size:14.5px;color:var(--fg-2);white-space:nowrap}
+.job .sub{color:var(--fg-2);font-size:14px;margin-top:3px}
+.job .urg-hot{font-size:14px;font-weight:600;color:var(--hot);margin-top:8px}
+.pick{
+  background:var(--lin-soft);border:1px solid var(--lin-line);color:var(--lin);
+  border-radius:6px;padding:11px 13px;margin-top:10px;font-size:14.5px;line-height:1.45;
+}
+.pick b{display:block;font-weight:700;margin-bottom:2px}
+.stuck{
+  background:var(--hot-soft);border:1px solid var(--hot-line);color:var(--hot);
+  border-radius:6px;padding:11px 13px;margin-top:10px;font-size:14.5px;line-height:1.45;
+}
+.stuck b{display:block;font-weight:700;margin-bottom:2px}
+.done-box{
+  margin-top:12px;padding-top:12px;border-top:1px solid var(--rule);
+}
+.done-hd{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+}
+.done-stat{font-size:14px;font-weight:600;color:var(--ok)}
+.done-meta{font-size:13.5px;color:var(--fg-2);margin-top:4px;line-height:1.45}
+.done-thumb{
+  margin-top:8px;max-height:140px;border-radius:6px;border:1px solid var(--rule);display:block;
+}
+.act-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.btn-ghost{
+  background:transparent;border:1px solid var(--rule);border-radius:6px;
+  padding:8px 12px;min-height:40px;font-size:14px;font-weight:500;color:var(--fg-2);cursor:pointer;
+}
+.btn-ghost:hover{background:var(--hover);color:var(--fg)}
+.btn-ghost:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.chk-panel{
+  margin-top:12px;padding-top:12px;border-top:1px solid var(--rule);
+}
+.chk-list{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
+.chk-item{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:44px;
+  background:var(--rail);border:1px solid var(--rule);border-radius:6px;cursor:pointer;
+  font-size:14.5px;user-select:none;
+}
+.chk-item input[type=checkbox]{width:18px;height:18px;accent-color:var(--ac);flex:0 0 auto;margin:0}
+.chk-item.checked span{text-decoration:line-through;color:var(--fg-3)}
+.photo-row{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.photo-lbl{
+  display:inline-flex;align-items:center;gap:6px;padding:9px 12px;min-height:42px;
+  border:1px solid var(--rule);border-radius:6px;background:var(--rail);color:var(--fg);
+  font-size:14px;font-weight:500;cursor:pointer;
+}
+.photo-lbl:hover{background:var(--hover)}
+.photo-lbl input{display:none}
+
+/* Linen reporter */
+.lin{
+  border:1px solid var(--rule);border-radius:8px;
+  padding:16px;margin-bottom:12px;background:var(--bg);
+}
+.lin .nm{font-size:17px;font-weight:600;margin-bottom:2px}
+.lin .now{font-size:13.5px;color:var(--fg-2);margin-bottom:12px}
+.lin .now em{font-style:normal;color:var(--lin);font-weight:600}
+.opts{display:grid;grid-template-columns:1fr;gap:8px}
+.opt{
+  display:flex;align-items:center;gap:11px;width:100%;text-align:left;cursor:pointer;
+  background:var(--rail);border:1.5px solid var(--rule);border-radius:8px;padding:13px 14px;
+  font-size:15px;font-weight:500;min-height:48px;
+  transition:border-color .12s,background-color .12s;
+}
+.opt:hover{background:var(--hover)}
+.opt[aria-pressed="true"]{border-color:var(--ac);background:var(--ac-soft);color:var(--fg);font-weight:600}
+.opt:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.opt .ic{width:10px;height:10px;border-radius:3px;flex:0 0 auto;background:var(--fg-3)}
+.opt[data-s="onsite"] .ic{background:var(--ok)}
+.opt[data-s="offsite"] .ic{background:var(--lin)}
+.opt[data-s="dirtyout"] .ic{background:var(--hot)}
+input[type=text]{
+  width:100%;font:inherit;font-size:15.5px;background:var(--rail);color:var(--fg);
+  border:1px solid var(--rule);border-radius:6px;padding:12px 14px;margin-top:9px;
+}
+input[type=text]:focus-visible{outline:none;border-color:var(--ac);background:var(--bg)}
+.save{
+  width:100%;margin-top:11px;background:var(--ac);color:var(--ac-ink);
+  border:0;border-radius:6px;padding:13px;min-height:46px;
+  font-size:15.5px;font-weight:600;cursor:pointer;
+}
+.save:hover{background:var(--ac-hover)}
+.save:disabled{opacity:.45;cursor:default}
+.save:active{transform:translateY(1px)}
+.save:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.said{text-align:center;font-size:14px;font-weight:600;color:var(--ok);margin-top:10px}
+.said.bad{color:var(--hot)}
+
+.none{
+  border:1px dashed var(--rule-strong);border-radius:8px;padding:28px 18px;
+  text-align:center;color:var(--fg-2);font-size:15px;
+}
+footer{margin-top:32px;padding-top:16px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--fg-3);text-align:center;line-height:1.6}
+</style>
+
+<div class="topbar">
+  <div class="topbar-brand">
+    <span class="topbar-mark" aria-hidden="true">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 7h12"/>
+      </svg>
+    </span>
+    <span id="brandName">Turn Board</span>
+  </div>
+  <button id="themeBtn" title="Change appearance">System</button>
+</div>
+
+<div class="wrap">
+  <header class="page-hd"><h1 id="who">…</h1><p id="when"></p></header>
+  <div id="app"><div class="none">Loading your turns…</div></div>
+  <footer id="foot"></footer>
+</div>
+
+<script>
+/* ===== light / dark / follow-the-device ===== */
+const THEMES=["auto","light","dark"];
+const LABEL={auto:"System",light:"Light",dark:"Dark"};
+const WORD={auto:"following your device",light:"light",dark:"dark"};
+let theme="auto";
+try{ const v=localStorage.getItem("turnboard-theme"); if(THEMES.includes(v)) theme=v }catch{}
+function applyTheme(){
+  const r=document.documentElement;
+  if(theme==="auto") r.removeAttribute("data-theme"); else r.setAttribute("data-theme",theme);
+  const b=document.getElementById("themeBtn");
+  if(b){ b.textContent=LABEL[theme];
+    b.title="Appearance: "+WORD[theme]+" \u2014 click to change";
+    b.setAttribute("aria-label","Appearance: "+WORD[theme]+". Click to change."); }
+}
+function cycleTheme(){
+  theme=THEMES[(THEMES.indexOf(theme)+1)%THEMES.length];
+  try{ localStorage.setItem("turnboard-theme",theme) }catch{}
+  applyTheme();
+}
+applyTheme();
+
+const TOKEN = location.pathname.replace(/^\/c\//, "").replace(/\/$/, "");
+const API = "/api/c/" + TOKEN;
+const DOW = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const noon = s => Date.UTC(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10), 12);
+const dowS = s => DOW[new Date(noon(s)).getUTCDay()];
+const md = s => MON[+s.slice(5,7)-1] + " " + (+s.slice(8,10));
+const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dur = m => { const h=Math.floor(m/60), r=m%60; return h&&r?h+"h "+r+"m":h?h+"h":r+"m" };
+
+const OPTS = [
+  { s:"onsite",   t:"Clean linen is here",   h:"Left it at the property" },
+  { s:"offsite",  t:"Clean linen elsewhere", h:"Next person must collect it first" },
+  { s:"dirtyout", t:"Dirty dropped off",     h:"Clean not back yet" },
+];
+
+let data = null, draft = {}, msg = {}, compDraft = {}, compOpen = {}, compMsg = {};
+const el = s => document.querySelector(s);
+
+function initCompDraft(j){
+  if(compDraft[j.id]) return compDraft[j.id];
+  const base = Array.isArray(j.checklist) && j.checklist.length ? j.checklist : ["Clean property and reset for next guest"];
+  const existing = j.completion;
+  const doneMap = new Map((existing?.checklist || []).map(x => [x.label, !!x.done]));
+  compDraft[j.id] = {
+    checklist: base.map(label => ({ label, done: doneMap.has(label) ? doneMap.get(label) : false })),
+    note: existing?.note || "",
+    photoDataUrl: existing?.photoDataUrl || "",
+  };
+  return compDraft[j.id];
+}
+
+function fmtClock(iso){
+  if(!iso) return "";
+  try{ return new Date(iso).toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" }); }
+  catch{ return String(iso).slice(11,16); }
+}
+
+function compressPhotoFile(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Unsupported image format."));
+      img.onload = () => {
+        const maxDim = 900;
+        let w = img.width, h = img.height;
+        if(w > maxDim || h > maxDim){
+          if(w >= h){ h = Math.round(h * (maxDim / w)); w = maxDim; }
+          else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+        }
+        const cv = document.createElement("canvas");
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        let url = cv.toDataURL("image/jpeg", 0.72);
+        if(url.length > 340000) url = cv.toDataURL("image/jpeg", 0.5);
+        if(url.length > 345000) return reject(new Error("Photo is too large even after compression."));
+        resolve(url);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function load(){
+  const r = await fetch(API, { cache:"no-store" });
+  if(!r.ok) throw new Error(r.status===404 ? "This link isn't recognised." : "HTTP "+r.status);
+  data = await r.json();
+  for(const d of data.doors){
+    const L = d.linen || {};
+    if(!(d.id in draft)) draft[d.id] = { status: L.status || "", where: L.where || "", note: L.note || "" };
+  }
+  for(const j of (data.jobs || [])){
+    initCompDraft(j);
+  }
+}
+
+function dayLabel(date){
+  if(date === data.today) return "Today";
+  const t = new Date(noon(data.today) + 864e5).toISOString().slice(0,10);
+  if(date === t) return "Tomorrow";
+  return dowS(date) + ", " + md(date);
+}
+
+function render(){
+  if(data.branding){
+    if(data.branding.workspaceName){
+      const bn=el("#brandName"); if(bn) bn.textContent=data.branding.workspaceName;
+      document.title=data.cleaner.name+" — "+data.branding.workspaceName;
+    }
+    if(/^#[0-9a-fA-F]{6}$/.test(data.branding.accentColor||"")){
+      document.documentElement.style.setProperty("--ac",data.branding.accentColor);
+      document.documentElement.style.setProperty("--ac-hover",data.branding.accentColor);
+    }
+  }
+  el("#who").textContent = data.cleaner.name;
+  el("#when").textContent = dowS(data.today) + ", " + md(data.today) + " · Your upcoming turns";
+
+  const by = {};
+  for(const j of data.jobs) (by[j.date] = by[j.date] || []).push(j);
+  const dates = Object.keys(by).sort();
+
+  let h = "";
+  if(!dates.length){
+    h += `<div class="none">Nothing booked in the next few days.</div>`;
+  } else for(const date of dates){
+    h += `<h2 class="sec">${esc(dayLabel(date))}</h2>`;
+    for(const j of by[date]){
+      const comp = j.completion;
+      const cd = initCompDraft(j);
+      const isOpen = !!compOpen[j.id];
+      const doneCnt = (comp?.checklist || []).filter(x => x.done).length;
+      const totCnt = (comp?.checklist || []).length;
+      let compHtml = "";
+      if(comp && !isOpen){
+        compHtml = `<div class="done-box">
+          <div class="done-hd">
+            <span class="done-stat">Done · ${esc(fmtClock(comp.completedAt))}</span>
+            <div style="display:flex;gap:6px">
+              <button class="btn-ghost" data-comp-toggle="${esc(j.id)}">Edit</button>
+              <button class="btn-ghost" data-comp-undo="${esc(j.id)}" data-door="${esc(j.doorId)}">Undo</button>
+            </div>
+          </div>
+          ${totCnt?`<div class="done-meta">Checklist: ${doneCnt}/${totCnt} completed</div>`:""}
+          ${comp.note?`<div class="done-meta">Note: ${esc(comp.note)}</div>`:""}
+          ${comp.photoDataUrl?`<img class="done-thumb" src="${esc(comp.photoDataUrl)}" alt="Proof photo">`:""}
+          ${compMsg[j.id]?`<div class="said ${compMsg[j.id].bad?"bad":""}">${esc(compMsg[j.id].text)}</div>`:""}
+        </div>`;
+      } else if(!isOpen){
+        compHtml = `<div class="done-box">
+          <div class="act-row">
+            <button class="btn-ghost" data-comp-toggle="${esc(j.id)}" style="width:100%;font-weight:600;color:var(--fg)">Open checklist &amp; mark clean complete</button>
+          </div>
+          ${compMsg[j.id]?`<div class="said ${compMsg[j.id].bad?"bad":""}">${esc(compMsg[j.id].text)}</div>`:""}
+        </div>`;
+      } else {
+        compHtml = `<div class="chk-panel">
+          <div class="chk-list">
+            ${cd.checklist.map((item, idx) => `<label class="chk-item ${item.done?"checked":""}">
+              <input type="checkbox" data-chk-job="${esc(j.id)}" data-chk-idx="${idx}" ${item.done?"checked":""}>
+              <span>${esc(item.label)}</span>
+            </label>`).join("")}
+          </div>
+          <input type="text" data-comp-note="${esc(j.id)}" value="${esc(cd.note)}"
+            placeholder="Optional note for host (e.g. broken glass, low detergent)" autocomplete="off">
+          <div class="photo-row">
+            <label class="photo-lbl">
+              ${cd.photoDataUrl ? "Change proof photo" : "Attach proof photo (optional)"}
+              <input type="file" accept="image/*" capture="environment" data-comp-photo="${esc(j.id)}">
+            </label>
+            ${cd.photoDataUrl ? `<button class="btn-ghost" type="button" data-comp-rmphoto="${esc(j.id)}">Remove photo</button>` : ""}
+          </div>
+          ${cd.photoDataUrl ? `<img class="done-thumb" src="${esc(cd.photoDataUrl)}" alt="Proof photo preview">` : ""}
+          <div class="act-row">
+            <button class="save" style="flex:1;margin-top:0" data-comp-submit="${esc(j.id)}" data-door="${esc(j.doorId)}" data-date="${esc(j.date)}">Mark clean complete</button>
+            <button class="btn-ghost" type="button" data-comp-toggle="${esc(j.id)}">Cancel</button>
+          </div>
+          ${compMsg[j.id]?`<div class="said ${compMsg[j.id].bad?"bad":""}">${esc(compMsg[j.id].text)}</div>`:""}
+        </div>`;
+      }
+      h += `<div class="job"><div class="top"><span class="nm">${esc(j.door)}</span>
+        <span class="when">${esc(j.from)}</span></div>
+        <div class="sub">${esc(dur(j.minutes))}${j.kind==="sameday"?"":" · Flexible window"}</div>
+        ${j.kind==="sameday"?`<div class="urg-hot">Same-day turn · Guest arrives ${esc(j.to)}</div>`:""}
+        ${j.linenPick?`<div class="pick"><b>Collect clean linen first</b>${esc(j.linenPick)}</div>`:""}
+        ${j.linenStuck?`<div class="stuck"><b>No clean linen staged</b>Dirty went out and clean isn't back. Check before you go.</div>`:""}
+        ${compHtml}
+      </div>`;
+    }
+  }
+
+  h += `<h2 class="sec">Linen handoff</h2>`;
+  for(const d of data.doors){
+    const L = d.linen || {}, dr = draft[d.id];
+    const cur = OPTS.find(o => o.s === L.status);
+    h += `<div class="lin"><div class="nm">${esc(d.name)}</div>
+      <div class="now">${cur ? `Current status: <em>${esc(cur.t)}</em>${L.where?` — ${esc(L.where)}`:""}${L.at?` · ${esc(L.at.slice(0,10))}`:""}`
+        : "No linen update recorded yet."}</div>
+      <div class="opts">
+        ${OPTS.map(o=>`<button class="opt" data-door="${esc(d.id)}" data-s="${o.s}"
+          aria-pressed="${dr.status===o.s}"><span class="ic"></span>
+          <span>${esc(o.t)}<br><span style="font-size:13px;font-weight:400;color:var(--fg-2)">${esc(o.h)}</span></span>
+        </button>`).join("")}
+      </div>
+      ${dr.status==="offsite"||dr.status==="dirtyout"
+        ? `<input type="text" data-where="${esc(d.id)}" value="${esc(dr.where)}"
+             placeholder="Which laundromat or location?" autocomplete="off">
+           <input type="text" data-note="${esc(d.id)}" value="${esc(dr.note)}"
+             placeholder="Ticket number, number of sets (optional)" autocomplete="off">` : ""}
+      <button class="save" data-save="${esc(d.id)}" ${dr.status?"":"disabled"}>Save update</button>
+      ${msg[d.id]?`<div class="said ${msg[d.id].bad?"bad":""}">${esc(msg[d.id].text)}</div>`:""}
+    </div>`;
+  }
+  el("#app").innerHTML = h;
+  applyTheme();
+  el("#foot").textContent = "Saved straight to the schedule so whoever cleans next sees it immediately.";
+  wire();
+}
+
+function wire(){
+  const tb=document.getElementById("themeBtn"); if(tb) tb.onclick=cycleTheme;
+  document.querySelectorAll("[data-comp-toggle]").forEach(b => b.onclick = () => {
+    const id = b.dataset.compToggle;
+    compOpen[id] = !compOpen[id];
+    delete compMsg[id];
+    render();
+  });
+  document.querySelectorAll("[data-chk-job]").forEach(cb => cb.onchange = () => {
+    const id = cb.dataset.chkJob, idx = +cb.dataset.chkIdx;
+    if(compDraft[id] && compDraft[id].checklist[idx]) compDraft[id].checklist[idx].done = cb.checked;
+    cb.closest(".chk-item")?.classList.toggle("checked", cb.checked);
+  });
+  document.querySelectorAll("[data-comp-note]").forEach(i => i.oninput = () => {
+    const id = i.dataset.compNote;
+    if(compDraft[id]) compDraft[id].note = i.value;
+  });
+  document.querySelectorAll("[data-comp-photo]").forEach(inp => inp.onchange = async () => {
+    const id = inp.dataset.compPhoto;
+    const f = inp.files && inp.files[0];
+    if(!f || !compDraft[id]) return;
+    try{
+      compMsg[id] = { text:"Preparing photo…" }; render();
+      compDraft[id].photoDataUrl = await compressPhotoFile(f);
+      delete compMsg[id];
+    }catch(e){
+      compMsg[id] = { text:e.message, bad:true };
+    }
+    render();
+  });
+  document.querySelectorAll("[data-comp-rmphoto]").forEach(b => b.onclick = () => {
+    const id = b.dataset.compRmphoto;
+    if(compDraft[id]) compDraft[id].photoDataUrl = "";
+    render();
+  });
+  document.querySelectorAll("[data-comp-submit]").forEach(b => b.onclick = async () => {
+    const id = b.dataset.compSubmit, doorId = b.dataset.door, date = b.dataset.date;
+    const cd = compDraft[id];
+    if(!cd) return;
+    b.disabled = true; b.textContent = "Saving…";
+    try{
+      const r = await fetch(API + "/complete", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ jobId:id, doorId, date, completed:true, checklist:cd.checklist, note:cd.note, photoDataUrl:cd.photoDataUrl })
+      });
+      if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error || ("HTTP "+r.status));
+      compOpen[id] = false;
+      delete compDraft[id];
+      await load();
+      compMsg[id] = { text:"Marked complete — host notified on schedule" };
+    }catch(e){
+      compMsg[id] = { text:"Couldn't save: "+e.message, bad:true };
+    }
+    render();
+    setTimeout(()=>{ delete compMsg[id]; if(data) render() }, 4500);
+  });
+  document.querySelectorAll("[data-comp-undo]").forEach(b => b.onclick = async () => {
+    const id = b.dataset.compUndo, doorId = b.dataset.door;
+    b.disabled = true;
+    try{
+      const r = await fetch(API + "/complete", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ jobId:id, doorId, completed:false })
+      });
+      if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error || ("HTTP "+r.status));
+      delete compDraft[id];
+      await load();
+      compMsg[id] = { text:"Marked incomplete" };
+    }catch(e){
+      compMsg[id] = { text:"Couldn't undo: "+e.message, bad:true };
+    }
+    render();
+    setTimeout(()=>{ delete compMsg[id]; if(data) render() }, 3500);
+  });
+  document.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+    const id = b.dataset.door;
+    draft[id].status = b.dataset.s;
+    delete msg[id]; render();
+  });
+  document.querySelectorAll("[data-where]").forEach(i => i.oninput = () => { draft[i.dataset.where].where = i.value });
+  document.querySelectorAll("[data-note]").forEach(i => i.oninput = () => { draft[i.dataset.note].note = i.value });
+  document.querySelectorAll("[data-save]").forEach(b => b.onclick = async () => {
+    const id = b.dataset.save, dr = draft[id];
+    if(!dr.status) return;
+    b.disabled = true; b.textContent = "Saving…";
+    try{
+      const r = await fetch(API + "/linen", { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ doorId:id, status:dr.status, where:dr.where, note:dr.note }) });
+      if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error || ("HTTP "+r.status));
+      await load();
+      msg[id] = { text:"Saved — thank you" };
+    }catch(e){ msg[id] = { text:"Didn't save: "+e.message, bad:true } }
+    render();
+    setTimeout(()=>{ delete msg[id]; if(data) render() }, 4000);
+  });
+}
+
+const tb0=document.getElementById("themeBtn"); if(tb0) tb0.onclick=cycleTheme;
+load().then(render).catch(e => {
+  el("#who").textContent = "Turn Board";
+  el("#app").innerHTML = `<div class="none">${esc(e.message)}<br><br>Ask whoever sent you this link for a new one.</div>`;
+});
+</script>
