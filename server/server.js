@@ -409,6 +409,11 @@ function cleanerSmsOptedIn(c) {
   const p = normalizePhone(c.phone || '');
   return Boolean(p) && normalizePhone(c.smsSelfOptInPhone || '') === p;
 }
+/* The host's side of the switch: SMS is one of this cleaner's channels and
+   their alerts are not turned off. Both sides must be on for a text to go. */
+function hostSmsEnabledFor(c) {
+  return Boolean(c) && c.notifyEnabled !== false && normalizeChannels(c.channels).includes('sms');
+}
 async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, trigger = 'auto', channels = null, isTest = false, origin = '', force = false, fetchImpl = fetch } = {}) {
   const settings = notificationSettings(ctx);
   const cleaner = cleanerIn || findCleanerByName(ctx, job.who);
@@ -1962,6 +1967,7 @@ const server = createServer(async (req, res) => {
         const phone = normalizePhone(c.phone || '');
         const sms = {
           required: HOSTED_MODE,
+          hostEnabled: hostSmsEnabledFor(c),
           hasPhone: Boolean(phone),
           phoneLast4: phone ? phone.slice(-4) : '',
           optedIn: Boolean(phone) && cleanerSmsOptedIn(c) && Boolean(c.smsSelfOptIn || !HOSTED_MODE),
@@ -1986,6 +1992,10 @@ const server = createServer(async (req, res) => {
         const phone = normalizePhone(c.phone || '');
         if (b.optIn === true) {
           if (!phone) return json(res, 400, { error: 'Your host has not added a mobile number for you yet.' });
+          /* Alerts are only sent on channels the host turned on for this
+             cleaner, so an opt-in (and its confirmation text) would promise
+             texts that never come. */
+          if (!hostSmsEnabledFor(c)) return json(res, 409, { error: "Your host hasn't turned on text alerts for you yet.", hostEnabled: false });
           if (b.agree !== true) return json(res, 400, { error: 'Tick the box to agree to receive text alerts first.' });
           const alreadyOptedIn = Boolean(c.smsSelfOptIn) && normalizePhone(c.smsSelfOptInPhone || '') === phone;
           c.smsSelfOptIn = true;

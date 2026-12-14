@@ -330,6 +330,19 @@ function smsCard(){
   const s = data.sms;
   if(!s || !s.required || !s.hasPhone) return "";
   const said = smsMsg ? `<div class="said ${smsMsg.bad?"bad":""}">${esc(smsMsg.text)}</div>` : "";
+  const hostOff = s.hostEnabled === false;
+  if(hostOff && !s.optedIn){
+    return `<div class="sms-card"><h3>Text alerts</h3>
+      <p>Your host hasn't turned on text alerts for you yet. Once they do, you can switch them on here.
+      Until then, your turns are always on this page.</p>
+      <p style="margin:10px 0 0;font-size:12.5px"><a href="${esc(s.programUrl)}" target="_blank" rel="noopener">How text alerts work</a></p>${said}</div>`;
+  }
+  if(hostOff && s.optedIn){
+    return `<div class="sms-card"><h3>Text alerts</h3>
+      <p>You've said yes to texts, but your host has text alerts turned off for you right now, so none will be sent.
+      They'll start again if your host turns them back on.</p>
+      <button class="btn-ghost" type="button" id="smsOff" ${smsBusy?"disabled":""}>Turn off text alerts</button>${said}</div>`;
+  }
   if(s.optedIn && !s.stoppedByReply){
     return `<div class="sms-card"><h3>Text alerts</h3>
       <p class="sms-on">On \u00b7 texts go to the number ending ${esc(s.phoneLast4)}.</p>
@@ -355,10 +368,12 @@ async function setSms(optIn){
     const r = await fetch(API + "/sms", { method:"POST", headers:{"Content-Type":"application/json"},
       body: JSON.stringify({ optIn, agree: optIn ? smsAgree : undefined }) });
     const d = await r.json().catch(()=>({}));
+    if(d.hostEnabled === false) data.sms.hostEnabled = false;
     if(!r.ok) throw new Error(d.error || ("HTTP "+r.status));
     data.sms.optedIn = d.optedIn;
     if(typeof d.stoppedByReply === "boolean") data.sms.stoppedByReply = d.stoppedByReply;
-    smsMsg = { text: optIn ? "Text alerts are on. You'll get a confirmation text." : "Text alerts are off." };
+    const confirmed = d.confirmation && d.confirmation.ok;
+    smsMsg = { text: !optIn ? "Text alerts are off." : confirmed ? "Text alerts are on. You'll get a confirmation text." : "Text alerts are on." };
     if(!optIn) smsAgree = false;
   }catch(e){ smsMsg = { text: e.message || "Could not save. Try again.", bad: true }; }
   smsBusy = false; render();
