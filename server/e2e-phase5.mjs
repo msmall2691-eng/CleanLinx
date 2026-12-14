@@ -426,6 +426,12 @@ try {
   ok(optIn.status === 200 && optIn.json?.optedIn === true && optIn.json?.confirmation?.ok === true
     && twilioCalls.length === 1 && /signed up for turnover alerts/.test(twilioCalls[0].params.get('Body') || ''),
     'cleaner opt-in saved and a confirmation text is sent', JSON.stringify(optIn.json));
+  const again = await reqJson(`/api/c/${rosaTok}/sms`, { method: 'POST', body: { optIn: true, agree: true } });
+  await reqJson(`/api/c/${rosaTok}/sms`, { method: 'POST', body: { optIn: false } });
+  const reOptIn = await reqJson(`/api/c/${rosaTok}/sms`, { method: 'POST', body: { optIn: true, agree: true } });
+  ok(again.status === 200 && again.json?.confirmation === null && reOptIn.status === 200 && reOptIn.json?.confirmation === null
+    && twilioCalls.length === 1,
+    'repeat or toggled opt-ins do not send more confirmation texts (24h, saved)');
   const stAfterOptIn = await reqJson('/api/state', { cookie });
   ok((stAfterOptIn.json?.cleaners || []).find(c => c.name === 'Rosa M.')?.smsCleanerOptedIn === true,
     'host board sees the cleaner opted in');

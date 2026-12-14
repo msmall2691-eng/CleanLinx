@@ -1987,6 +1987,7 @@ const server = createServer(async (req, res) => {
         if (b.optIn === true) {
           if (!phone) return json(res, 400, { error: 'Your host has not added a mobile number for you yet.' });
           if (b.agree !== true) return json(res, 400, { error: 'Tick the box to agree to receive text alerts first.' });
+          const alreadyOptedIn = Boolean(c.smsSelfOptIn) && normalizePhone(c.smsSelfOptInPhone || '') === phone;
           c.smsSelfOptIn = true;
           c.smsSelfOptInPhone = phone;
           c.smsSelfOptInAt = new Date().toISOString();
@@ -1995,13 +1996,24 @@ const server = createServer(async (req, res) => {
           ctx.saveConfig();
           log(`sms: ${c.name} opted in to text alerts (…${phone.slice(-4)})`);
           const stopped = c.smsOptOut || smsOptOutStore.isOptedOut(phone);
+          /* One confirmation per number per day, never on a repeat opt-in, and
+             only within the workspace's SMS quota (counted like any alert).
+             The timestamp is saved, so toggling off/on cannot re-send it. */
+          const usage = notificationUsageInfo(ctx);
+          const withinQuota = usage.smsLimit === null || (usage.smsLimit > 0 && usage.smsUsed < usage.smsLimit);
+          const lastAt = c.smsConfirmPhone === phone ? Date.parse(c.smsConfirmSentAt || '') : NaN;
+          const cooledDown = !Number.isFinite(lastAt) || Date.now() - lastAt > 24 * 60 * 60 * 1000;
           let confirmation = null;
-          if (!stopped && providerStatus().smsConfigured) {
+          if (!alreadyOptedIn && !stopped && withinQuota && cooledDown && providerStatus().smsConfigured) {
+            c.smsConfirmSentAt = new Date().toISOString();
+            c.smsConfirmPhone = phone;
+            ctx.saveConfig();
             const brandName = brandingFor(ctx).workspaceName || 'Turn Board';
             const text = `Turn Board: You're signed up for turnover alerts from ${String(brandName).slice(0, 40)}. `
               + 'Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out.';
-            confirmation = await sendSms({ to: phone, body: text }, { isPhoneOptedOut: (p) => smsOptOutStore.isOptedOut(p) })
+            confirmation = await sendSms({ to: phone, body: text }, { dryRun: DRY, isPhoneOptedOut: (p) => smsOptOutStore.isOptedOut(p) })
               .catch(e => ({ ok: false, error: e.message }));
+            if (confirmation?.ok && confirmation.status !== 'preview') { incrementUsage(ctx, 'sms'); ctx.saveStore(); }
           }
           return json(res, 200, { ok: true, optedIn: true, stoppedByReply: Boolean(stopped), confirmation });
         }
