@@ -337,7 +337,7 @@ function smsCard(){
       Until then, your turns are always on this page.</p>
       <p style="margin:10px 0 0;font-size:12.5px"><a href="${esc(s.programUrl)}" target="_blank" rel="noopener">How text alerts work</a></p>${said}</div>`;
   }
-  if(hostOff && s.optedIn){
+  if(hostOff && s.optedIn && !s.stoppedByReply){
     return `<div class="sms-card"><h3>Text alerts</h3>
       <p>You've said yes to texts, but your host has text alerts turned off for you right now, so none will be sent.
       They'll start again if your host turns them back on.</p>
