@@ -620,7 +620,17 @@ function isLocal(req) {
 function hostOf(req) {
   return String(req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`).split(',')[0].trim();
 }
+/* In production PUBLIC_APP_URL is the canonical origin. Prefer it over
+   Host / X-Forwarded-Host so a spoofed or proxy-rewritten header can't change
+   Stripe return URLs, cleaner links in alerts, or the Twilio signature URL. */
+const PUBLIC_ORIGIN = (() => {
+  try {
+    const u = new URL(String(process.env.PUBLIC_APP_URL || '').trim());
+    return /^https?:$/.test(u.protocol) ? u.origin : '';
+  } catch { return ''; }
+})();
 function originOf(req) {
+  if (PUBLIC_ORIGIN) return PUBLIC_ORIGIN;
   const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim()
     || (req.socket.encrypted ? 'https' : 'http');
   return `${proto}://${hostOf(req)}`;
@@ -1121,6 +1131,10 @@ const server = createServer(async (req, res) => {
       }
 
       const authToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+      // Hosted, an unsigned webhook would let anyone opt any number in or out.
+      if (!authToken && HOSTED_MODE) {
+        return json(res, 503, { error: 'SMS webhook is not configured (TWILIO_AUTH_TOKEN missing).' });
+      }
       if (authToken) {
         const requestUrl = `${originOf(req)}${req.url}`;
         const sigCheck = verifyTwilioWebhookSignature({
