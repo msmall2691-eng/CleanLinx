@@ -62,6 +62,22 @@ const added = await (await post('/api/setup/property',
   { name:'Seaside Flat A', ical:'http://localhost:8897/a.ics', cleaner:'Rosa M.', minutes:120 }, H)).json();
 t('property added', added.ok === true);
 t('polled it at once', added.calendar && added.calendar.upcoming > 0, String(added.calendar && added.calendar.upcoming));
+
+console.log('\n=== a property can belong to a client (cleaners with several hosts) ===');
+const id = added.property.id;
+t('client starts empty', added.property.client === '');
+const setC = await (await post('/api/setup/property/client', { id, client: '  Smith   family ' }, H)).json();
+t('client saved, trimmed', setC.ok === true && setC.property.client === 'Smith family', JSON.stringify(setC));
+let st = await (await get('/api/state', H)).json();
+t('state carries the client', st.doors.find(d => d.id === id)?.client === 'Smith family');
+t('every clean carries the client', st.jobs.filter(j => j.doorId === id).every(j => j.client === 'Smith family'));
+t('unknown property is a 404', (await post('/api/setup/property/client', { id: 'nope', client: 'X' }, H)).status === 404);
+t('no cookie, no change', (await post('/api/setup/property/client', { id, client: 'X' })).status === 401);
+t('client capped at 80 chars', (await (await post('/api/setup/property/client', { id, client: 'x'.repeat(200) }, H)).json()).property.client.length === 80);
+await post('/api/setup/property/client', { id, client: 'Smith family' }, H);
+const resaved = await (await post('/api/setup/property',
+  { id, name:'Seaside Flat A', ical:'http://localhost:8897/a.ics', cleaner:'Rosa M.', minutes:120 }, H)).json();
+t('re-saving without a client keeps it', resaved.property.client === 'Smith family');
 const sh = await (await post('/api/shares/new', { name:'Rosa' }, H)).json();
 const tok = sh.share.token;
 t('share link made', !!tok && tok.length >= 20);
