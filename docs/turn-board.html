@@ -6,16 +6,16 @@
 @media(max-width:520px){section{margin:0 0 8px;padding:25px 18px}figure{padding:16px}.row{font-size:15px}header,footer{font-size:11px}.bar{font-size:13px}.hero{font-size:19px}}
 @page{size:letter;margin:0}
 @media print{body{background:white;font-size:16.5px;print-color-adjust:exact;-webkit-print-color-adjust:exact}section{margin:0;padding:55px 62px;height:1056px;break-after:page}section:last-child{break-after:auto;font-size:16px;line-height:1.38}footer{position:absolute;bottom:43px;left:62px;right:62px}h2{font-size:42px}}
-</style></head>
+table{width:100%;border-collapse:collapse;margin-top:12px;text-align:left}td,th{padding:5px;border-bottom:1px solid #ccd9e4}caption{text-align:left;font-size:14px}.practice summary{cursor:pointer;color:#125ead;font-weight:bold;padding:8px 0}.cover p{margin-bottom:12px}.paperAnswer{display:none}@media print{.practice{display:none}.paperAnswer{display:block}}</style></head>
 <body><main>
 <section class="cover" id="top">
 <header><span>TurnCal.app</span><span>Host &amp; cleaner manual</span></header>
 <h1>Turn Board</h1>
-<p class="hero">Plan a cleaning between guests, connect a rental calendar and share the right schedule with your cleaner.</p>
-<figure><small>Sample day &nbsp; / &nbsp; Two rentals · One cleaner</small>
-<div class="row"><b>Harbour Studio</b><span class="rush">Same-day</span><span>11:00 – 15:00</span></div>
-<div class="row"><b>Cedar House</b><span class="ok">1 day clear</span><span>10:00 – 20:00</span></div>
-<figcaption>Which home should Rosa clean first? The answer depends on when the next guest arrives. See page 2.</figcaption></figure>
+<p class="hero">Turn Board reads your booking calendar and shows when each rental needs cleaning. Guests still book through Airbnb or Vrbo.</p>
+<figure><small>Choose your plan</small>
+<table><caption>Monthly workspace limits</caption><thead><tr><th>Included</th><th>Free</th><th>Pro</th></tr></thead>
+<tbody><tr><th>Active rentals</th><td>1</td><td>Unlimited</td></tr><tr><th>Cleaner emails</th><td>25</td><td>500</td></tr><tr><th>Text alerts</th><td>0</td><td>250</td></tr></tbody></table>
+<figcaption>Both plans check booking calendars and include unlimited schedule links and calendar feeds. Pro also offers branded links and team roles for co-hosts and viewers. The workspace owner can see the current price and upgrade in Billing.</figcaption></figure>
 <nav aria-label="Contents"><a href="#schedule">Read the sample schedule <span>02</span></a>
 <a href="#connect">Connect Airbnb or Vrbo <span>03</span></a>
 <a href="#share">Share a schedule with a cleaner <span>04</span></a>
@@ -33,8 +33,7 @@
 <div class="bar"><span style="width:50%">2 h cleaning</span><span style="width:50%">2 h to spare</span></div>
 <div class="ticks"><span>Checkout</span><span>Guest arrival</span></div>
 <figcaption>Rosa can start at 11:00 and finish at 13:00. A late checkout would cut into the two hours left before check-in.</figcaption></figure>
-<h3>Start at Harbour Studio.</h3>
-<p>Cedar House opens an hour earlier, but it has one clear day before the next guest. Allow time for travel and the three-hour clean. For example, a 13:30 start puts Rosa there until 16:30.</p>
+<div class="practice"><h3>Try it. Which home should Rosa clean first?</h3><details><summary>Cedar House · checkout at 10:00</summary><p>This home opens first, but the next guest arrives later. Compare Harbour Studio’s deadline.</p></details><details><summary>Harbour Studio · checkout at 11:00</summary><p>Yes. The next guest arrives at 15:00. Rosa can finish here first and still have time for Cedar House.</p></details></div><p class="paperAnswer"><b>Start at Harbour Studio.</b> Rosa has four hours before the next guest arrives. Cedar House has one clear day.</p>
 <aside><b>Reading the calendar</b> &nbsp; A <b>Rush</b> label means a guest arrives on checkout day. An owner block alone does not count as a new guest arrival.</aside>
 <footer><a href="#top">Turn Board / Contents</a><span>02 / 05</span></footer></section>
 <section id="connect"><header>Turn Board <span>Host setup</span></header>
@@ -79,7 +78,7 @@
 <p>On the shared schedule, select <b>Copy feed URL</b>. Open Google Calendar on a computer. Beside <b>Other calendars</b>, select <b>+</b>, then <b>From URL</b>. Paste the feed address and select <b>Add calendar</b>. Check the first event against the shared page.</p>
 <h3>What if something looks wrong?</h3>
 <p><b>A checkout is missing.</b> Switch to <b>All</b> and check the month. Hosts can check <b>Properties</b> for a feed error. If the link fails, copy a fresh calendar export URL and test it. A public listing address won’t work.</p>
-<p><b>The dates disagree.</b> Calendar apps can take time to refresh. Check the original reservation with the host. For a last-minute change, contact the cleaner directly and confirm the new deadline.</p>
+<p><b>The dates disagree.</b> Calendar apps can take time to refresh. Turn Board checks periodically. Check the original reservation with the host. For a last-minute change, contact the cleaner directly and confirm the new deadline.</p>
 <p><b>A link went to the wrong person.</b> In <b>Share Links</b>, select <b>Rotate</b> to disable the old link. Send the new link privately.</p>
 <div class="refs"><b>References</b>
 <a href="https://www.airbnb.com/help/article/99">[1] Airbnb Help Center · Sync your home host calendar to other websites</a>
