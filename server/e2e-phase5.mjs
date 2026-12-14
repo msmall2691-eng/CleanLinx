@@ -420,6 +420,25 @@ try {
   ok(cView.json?.sms?.required === true && cView.json?.sms?.optedIn === false && cView.json?.sms?.phoneLast4 === '4567'
     && /Reply STOP to opt out, HELP for help/.test(cView.json?.sms?.consentText || ''),
     'cleaner page offers SMS opt-in with consent wording');
+  ok(cView.json?.sms?.hostEnabled === true, 'cleaner page reports the host has SMS on for this cleaner');
+
+  // Host has SMS off for this cleaner: the card cannot opt in and no confirmation text goes out.
+  const smsOff = await reqJson('/api/setup/cleaner/update', { method: 'POST', cookie, body: { originalName: 'Rosa M.', channels: ['email'] } });
+  ok(smsOff.status === 200, 'host turns SMS off for the cleaner', JSON.stringify(smsOff.json));
+  const viewOff = await reqJson(`/api/c/${rosaTok}`);
+  ok(viewOff.json?.sms?.hostEnabled === false && viewOff.json?.sms?.optedIn === false,
+    'cleaner page reports host SMS off', JSON.stringify(viewOff.json?.sms));
+  const optInWhileOff = await reqJson(`/api/c/${rosaTok}/sms`, { method: 'POST', body: { optIn: true, agree: true } });
+  ok(optInWhileOff.status === 409 && optInWhileOff.json?.hostEnabled === false && twilioCalls.length === 0,
+    'opt-in is refused, and nothing is texted, while the host has SMS off', JSON.stringify(optInWhileOff.json));
+  const pausedAlerts = await reqJson('/api/setup/cleaner/update', { method: 'POST', cookie, body: { originalName: 'Rosa M.', channels: ['sms'], notifyEnabled: false } });
+  const viewPaused = await reqJson(`/api/c/${rosaTok}`);
+  ok(pausedAlerts.status === 200 && viewPaused.json?.sms?.hostEnabled === false,
+    'host pausing all alerts for the cleaner also counts as SMS off', JSON.stringify(pausedAlerts.json));
+  const smsBackOn = await reqJson('/api/setup/cleaner/update', { method: 'POST', cookie, body: { originalName: 'Rosa M.', channels: ['sms'], notifyEnabled: true } });
+  const viewOn = await reqJson(`/api/c/${rosaTok}`);
+  ok(smsBackOn.status === 200 && viewOn.json?.sms?.hostEnabled === true, 'host turns SMS back on', JSON.stringify(smsBackOn.json));
+
   const noAgree = await reqJson(`/api/c/${rosaTok}/sms`, { method: 'POST', body: { optIn: true } });
   ok(noAgree.status === 400, 'cleaner opt-in requires ticking the consent box');
   const optIn = await reqJson(`/api/c/${rosaTok}/sms`, { method: 'POST', body: { optIn: true, agree: true } });
