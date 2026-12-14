@@ -210,6 +210,12 @@ try {
   });
   ok(red.status === 200 && red.json.user.plan === 'pro', 'Alice upgraded to Pro');
 
+  // Hosted: texts start only once the cleaner opts in on their own link.
+  const stRosa = await req('/api/state', { cookie: aliceCookie });
+  const rosaTok = String((stRosa.json.cleaners || []).find(c => c.name === 'Rosa M.')?.link || '').replace(/^\/c\//, '');
+  const rosaOptIn = await req(`/api/c/${rosaTok}/sms`, { method: 'POST', body: { optIn: true, agree: true } });
+  ok(rosaOptIn.status === 200 && rosaOptIn.json.optedIn === true, 'Cleaner opts in to text alerts from her own link');
+
   const tPro = await req('/api/notifications/test', {
     method: 'POST',
     cookie: aliceCookie,

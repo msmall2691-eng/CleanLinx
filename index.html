@@ -1949,7 +1949,7 @@ function pageNotify(){
         <label class="scope-opt"><input type="checkbox" id="fCSmsOn" ${form.cSmsOn?"checked":""}><span>Send SMS alerts</span></label>
       </div>
       ${form.cSmsOn?`<div class="sms-consent-box">
-        <label class="scope-opt"><input type="checkbox" id="fCSmsConsent" ${form.cSmsConsent?"checked":""}><span>I confirm this cleaner agreed to receive automated SMS turnover alerts (messages append <code>Reply STOP to unsubscribe</code>).</span></label>
+        <label class="scope-opt"><input type="checkbox" id="fCSmsConsent" ${form.cSmsConsent?"checked":""}><span>This cleaner wants automated SMS turnover alerts at this number. They'll get no texts until they also tap <b>Turn on text alerts</b> on their own schedule link (<a href="/sms" target="_blank" rel="noopener">how it works</a>).</span></label>
       </div>`:""}
       <div class="row" style="margin-top:16px">
         <button class="btn" id="saveCleaner">${editingCleaner?"Save changes":"Add cleaner"}</button>
@@ -1973,7 +1973,7 @@ function pageNotify(){
         ${writable?`<th style="text-align:right">Actions</th>`:""}
       </tr></thead>
       <tbody>${list.map(c=>{
-        const chs=(c.channels||[]).map(x=>x==="sms"?(c.smsOptedOut?"SMS (STOP)":(c.smsConsent?"SMS":"SMS (unconfirmed)")):"Email").join(" · ")||"Off";
+        const chs=(c.channels||[]).map(x=>x==="sms"?(c.smsOptedOut?"SMS (STOP)":(c.smsCleanerOptedIn===false?"SMS (waiting for cleaner to turn on)":(c.smsConsent?"SMS":"SMS (unconfirmed)"))):"Email").join(" · ")||"Off";
         const contact=[c.email, c.phone].filter(Boolean).join(" · ")||"No contact saved";
         const matched=activeProps().filter(p=>p.who.toLowerCase()===c.name.toLowerCase()).map(p=>p.name);
         const canTest=(c.channels||[]).some(ch=>(ch==="email"&&c.email)||(ch==="sms"&&c.phone));

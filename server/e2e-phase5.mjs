@@ -408,10 +408,44 @@ try {
   const red = await reqJson('/api/billing/redeem', { method: 'POST', cookie, body: { licenseKey: proKey } });
   ok(red.status === 200 && red.json?.user?.plan === 'pro', 'host upgraded to Pro via license');
 
+  // Hosted: the host's checkbox alone does not start texts; the cleaner must opt in on their own link.
+  const t0 = await reqJson('/api/notifications/test', { method: 'POST', cookie, body: { cleanerName: 'Rosa M.' } });
+  ok(t0.json?.results?.[0]?.status === 'blocked' && /turn on text alerts/i.test(t0.json?.results?.[0]?.error || '') && twilioCalls.length === 0,
+    'SMS blocked until the cleaner opts in on their own link', JSON.stringify(t0.json));
+  const stRosa = await reqJson('/api/state', { cookie });
+  const rosaLink = (stRosa.json?.cleaners || []).find(c => c.name === 'Rosa M.')?.link || '';
+  const rosaTok = rosaLink.replace(/^\/c\//, '');
+  ok(Boolean(rosaTok), 'host state exposes the cleaner link');
+  const cView = await reqJson(`/api/c/${rosaTok}`);
+  ok(cView.json?.sms?.required === true && cView.json?.sms?.optedIn === false && cView.json?.sms?.phoneLast4 === '4567'
+    && /Reply STOP to opt out, HELP for help/.test(cView.json?.sms?.consentText || ''),
+    'cleaner page offers SMS opt-in with consent wording');
+  const noAgree = await reqJson(`/api/c/${rosaTok}/sms`, { method: 'POST', body: { optIn: true } });
+  ok(noAgree.status === 400, 'cleaner opt-in requires ticking the consent box');
+  const optIn = await reqJson(`/api/c/${rosaTok}/sms`, { method: 'POST', body: { optIn: true, agree: true } });
+  ok(optIn.status === 200 && optIn.json?.optedIn === true && optIn.json?.confirmation?.ok === true
+    && twilioCalls.length === 1 && /signed up for turnover alerts/.test(twilioCalls[0].params.get('Body') || ''),
+    'cleaner opt-in saved and a confirmation text is sent', JSON.stringify(optIn.json));
+  const again = await reqJson(`/api/c/${rosaTok}/sms`, { method: 'POST', body: { optIn: true, agree: true } });
+  await reqJson(`/api/c/${rosaTok}/sms`, { method: 'POST', body: { optIn: false } });
+  const reOptIn = await reqJson(`/api/c/${rosaTok}/sms`, { method: 'POST', body: { optIn: true, agree: true } });
+  ok(again.status === 200 && again.json?.confirmation === null && reOptIn.status === 200 && reOptIn.json?.confirmation === null
+    && twilioCalls.length === 1,
+    'repeat or toggled opt-ins do not send more confirmation texts (24h, saved)');
+  const stAfterOptIn = await reqJson('/api/state', { cookie });
+  ok((stAfterOptIn.json?.cleaners || []).find(c => c.name === 'Rosa M.')?.smsCleanerOptedIn === true,
+    'host board sees the cleaner opted in');
+
   const t1 = await reqJson('/api/notifications/test', { method: 'POST', cookie, body: { cleanerName: 'Rosa M.' } });
   ok(t1.status === 200 && t1.json?.results?.[0]?.status === 'sent', 'sends test SMS before STOP', JSON.stringify(t1.json));
-  ok(twilioCalls.length === 1 && twilioCalls[0].params.get('Body')?.endsWith('Reply STOP to unsubscribe'),
-    'mock Twilio received outbound SMS ending with Reply STOP to unsubscribe', twilioCalls[0]?.params?.get('Body'));
+  ok(twilioCalls.length === 2 && twilioCalls[1].params.get('Body')?.endsWith('Reply STOP to unsubscribe'),
+    'mock Twilio received outbound SMS ending with Reply STOP to unsubscribe', twilioCalls[1]?.params?.get('Body'));
+
+  const smsPage = await fetch(`${BASE}/sms`);
+  const smsHtml = await smsPage.text();
+  ok(smsPage.status === 200 && smsHtml.includes('SMS Turnover Alerts') && smsHtml.includes('Reply STOP to opt out, HELP for help')
+    && smsHtml.includes('/privacy') && smsHtml.includes('/terms'),
+    'GET /sms public program page shows the opt-in wording, STOP/HELP and policy links');
 
   // Twilio webhook signature verification + STOP blocking
   const hookUrl = `${BASE}/webhooks/twilio/sms`;
@@ -442,7 +476,7 @@ try {
   const tBlocked = await reqJson('/api/notifications/test', { method: 'POST', cookie, body: { cleanerName: 'Rosa M.' } });
   ok(tBlocked.status === 200 && tBlocked.json?.results?.[0]?.status === 'blocked',
     'SMS delivery is blocked after STOP', JSON.stringify(tBlocked.json));
-  ok(twilioCalls.length === 1, 'mock Twilio received zero outbound requests after STOP');
+  ok(twilioCalls.length === 2, 'mock Twilio received zero outbound requests after STOP');
 
   // Verify START clears opt-out
   const startParams = new URLSearchParams({ From: '+15551234567', To: '+15550001111', Body: 'START' });
@@ -457,7 +491,7 @@ try {
   ok(stAfterStart.json?.cleaners?.find(c => c.name === 'Rosa M.')?.smsOptedOut === false, 'START clears cleaner smsOptedOut');
 
   const tResumed = await reqJson('/api/notifications/test', { method: 'POST', cookie, body: { cleanerName: 'Rosa M.' } });
-  ok(tResumed.status === 200 && tResumed.json?.results?.[0]?.status === 'sent' && twilioCalls.length === 2,
+  ok(tResumed.status === 200 && tResumed.json?.results?.[0]?.status === 'sent' && twilioCalls.length === 3,
     'SMS resumes cleanly after START');
 
   ok(verifyTwilioWebhookSignature({ requestUrl: hookUrl, params: stopParams, signature: validStopSig, authToken: TWILIO_TOKEN }).ok,
