@@ -200,9 +200,9 @@ function recordCompletionBestEffort(ctx, comp) {
 }
 function syncWorkspaceBestEffort(ctx) {
   if (!HOSTED_MODE || !isSqlConfigured() || !ctx?.workspaceId) return;
-  // Backfill photos whose completion row never reached Postgres.
+  // Backfill completions whose row never reached Postgres, or is stale.
   for (const comp of Object.values(ctx.store.completions || {})) {
-    if (comp?.photoDataUrl && !comp.sqlSynced) recordCompletionBestEffort(ctx, comp);
+    if (comp && !comp.sqlSynced) recordCompletionBestEffort(ctx, comp);
   }
   const owner = tenantMgr?.getRawUserById(ctx.workspaceId);
   if (!owner) return;

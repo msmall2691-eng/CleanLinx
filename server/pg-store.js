@@ -631,10 +631,20 @@ export async function hydrateFromSql({
       for (const comp of (completionsByWs.get(wsId) || [])) {
         const existing = store.completions[comp.jobId];
         if (existing) {
-          // store_json is synced without photos; the photo lives in turnover_completions.
-          if (!existing.photoDataUrl && comp.photoDataUrl) existing.photoDataUrl = comp.photoDataUrl;
+          const rowPhoto = comp.photoDataUrl || '';
+          if (existing.photoDataUrl) {
+            // store_json kept this photo because it was not confirmed in SQL.
+            // It is synced only if the row really holds the same photo.
+            existing.sqlSynced = existing.photoDataUrl === rowPhoto;
+          } else if (existing.hasPhoto === false) {
+            // The photo was removed; never bring back the row's stale copy.
+            existing.sqlSynced = rowPhoto === '';
+          } else {
+            // hasPhoto: true (or a legacy snapshot): the photo lives in the row.
+            if (rowPhoto) existing.photoDataUrl = rowPhoto;
+            existing.sqlSynced = Boolean(rowPhoto);
+          }
           delete existing.hasPhoto;
-          existing.sqlSynced = true;
           continue;
         }
         {

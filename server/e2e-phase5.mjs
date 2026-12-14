@@ -185,6 +185,12 @@ const mockDb = {
               'job-hyd-1': { jobId: 'job-hyd-1', doorId: 'villa1', doorName: 'Hydrated Villa', date: '2026-07-10',
                 cleanerName: 'Rosa M.', checklist: [], note: 'Ready early', hasPhoto: true,
                 completedAt: '2026-07-10T13:00:00.000Z' },
+              'job-hyd-new': { jobId: 'job-hyd-new', doorId: 'villa1', doorName: 'Hydrated Villa', date: '2026-07-11',
+                cleanerName: 'Rosa M.', checklist: [], note: '', photoDataUrl: 'data:image/png;base64,TkVX',
+                completedAt: '2026-07-11T13:00:00.000Z' },
+              'job-hyd-rm': { jobId: 'job-hyd-rm', doorId: 'villa1', doorName: 'Hydrated Villa', date: '2026-07-12',
+                cleanerName: 'Rosa M.', checklist: [], note: '', hasPhoto: false,
+                completedAt: '2026-07-12T13:00:00.000Z' },
             } },
           }]);
         }
@@ -200,7 +206,11 @@ const mockDb = {
             note: 'Ready early',
             photoDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
             completedAt: new Date('2026-07-10T13:00:00Z'),
-          }]);
+          }, ...['job-hyd-new', 'job-hyd-rm'].map(jobId => ({
+            workspaceId: hydUserId, jobId, doorId: 'villa1', doorName: 'Hydrated Villa', date: '2026-07-11',
+            cleanerName: 'Rosa M.', checklistJson: [], note: '', photoDataUrl: 'data:image/png;base64,T0xE',
+            completedAt: new Date('2026-07-11T13:00:00Z'),
+          }))]);
         }
         if (name === 'sms_opt_outs') {
           return Promise.resolve([{
@@ -235,6 +245,12 @@ ok(restoredTenant.store.completions['job-hyd-1']?.photoDataUrl === 'data:image/p
   'restore fills proof photos from turnover_completions into photo-less store_json');
 ok(restoredTenant.store.completions['job-hyd-1']?.sqlSynced === true,
   'completions restored from turnover_completions are marked sqlSynced');
+ok(restoredTenant.store.completions['job-hyd-new']?.photoDataUrl === 'data:image/png;base64,TkVX'
+  && !restoredTenant.store.completions['job-hyd-new']?.sqlSynced,
+  'restore keeps an unsynced replacement photo over the stale row and leaves it for backfill');
+ok(!restoredTenant.store.completions['job-hyd-rm']?.photoDataUrl
+  && !restoredTenant.store.completions['job-hyd-rm']?.sqlSynced,
+  'restore does not bring back a removed photo from a stale row');
 {
   const sj = storeJsonForSql({ completions: {
     a: { jobId: 'a', photoDataUrl: 'data:image/png;base64,AA', sqlSynced: true },
