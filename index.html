@@ -981,6 +981,8 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 </div>
 
 <script>
+// Text alerts wait on Twilio toll-free approval. Flip to true once approved.
+const SMS_LIVE=false;
 /* ===== theme ===== */
 const THEMES=["auto","light","dark"],LABEL={auto:"System",light:"Light",dark:"Dark"};
 let theme="auto";
@@ -1848,7 +1850,7 @@ function pageNotify(){
     : (prov.emailConfigured?"Live provider connected":"Set env vars to send live");
   const smsUsageVal=u && u.smsLimit!=null ? (u.smsLimit===0?"Pro only":`${u.smsUsed} / ${u.smsLimit}`) : smsLabel;
   const smsUsageSub=u && u.smsLimit!=null
-    ? (u.smsLimit===0?"Upgrade to Pro for SMS alerts":`${smsLabel} · Monthly SMS (${u.month})`)
+    ? (u.smsLimit===0?(SMS_LIVE?"Upgrade to Pro for SMS alerts":"Text alerts coming soon"):`${smsLabel} · Monthly SMS (${u.month})`)
     : (prov.smsConfigured?"Live Twilio connected":"Set env vars to send live");
 
   h+=`<div class="metrics">
@@ -2224,7 +2226,7 @@ function pageBilling(){
       <span class="page-ic" aria-hidden="true">${IC.card}</span>
       <h1>Plan & Billing</h1>
     </div>
-    <p class="page-desc">Upgrade to Turn Board Pro for unlimited properties, SMS cleaner alerts, and custom domain branding via Stripe subscription or a Pro license key.</p>
+    <p class="page-desc">Upgrade to Turn Board Pro for unlimited properties, ${SMS_LIVE?"SMS and email cleaner alerts":"email cleaner alerts (text alerts coming soon)"}, and custom domain branding via Stripe subscription or a Pro license key.</p>
   </div>`;
 
   if(!owner){
@@ -2288,7 +2290,7 @@ function pageBilling(){
       <p class="plan-sub">For hosts and property managers running multiple listings with a team.</p>
       <ul class="plan-list">
         <li>Unlimited Airbnb & Vrbo properties</li>
-        <li>500 automated emails + 250 SMS alerts / month</li>
+        <li>${SMS_LIVE?"500 automated emails + 250 SMS alerts / month":"500 automated emails / month · text alerts coming soon"}</li>
         <li>Custom domain & branded cleaner links</li>
         <li>Team workspaces with Co-host & Viewer roles</li>
       </ul>
@@ -2314,7 +2316,7 @@ function pageBilling(){
       <h2>${isPro?"Pro license key":"Have a Pro license key?"}</h2>
       <p class="lead">${isPro
         ? "Your account already has unlimited properties unlocked. You can still attach a license key below if you are switching off a monthly Stripe subscription."
-        : "Enter a Turn Board Pro license key to unlock unlimited properties, SMS alerts, and custom domain branding immediately."}</p>
+        : "Enter a Turn Board Pro license key to unlock unlimited properties, "+(SMS_LIVE?"SMS alerts":"email alerts")+", and custom domain branding immediately."}</p>
       <div class="row">
         <input type="text" id="fLicenseKey" data-f="licenseKey" value="${esc(form.licenseKey)}"
           placeholder="TBPRO-XXXX-XXXXXXXXXXXXXXXX" style="flex:1;min-width:240px;font-family:var(--fm)">
@@ -3387,7 +3389,7 @@ function wire(){
       const r=await api("/api/billing/redeem",{licenseKey:key});
       form.licenseKey="";
       currentUser=r.user||currentUser;
-      msg.license={text:r.alreadyOwned?"This license key is already active on your account.":"Turn Board Pro unlocked — unlimited properties, SMS alerts, and custom domain branding are now active."};
+      msg.license={text:r.alreadyOwned?"This license key is already active on your account.":"Turn Board Pro unlocked — unlimited properties, "+(SMS_LIVE?"SMS alerts":"email alerts")+", and custom domain branding are now active."};
     }catch(e){ msg.license={text:e.message,bad:true} }
     await refresh();
   });
