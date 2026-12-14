@@ -827,6 +827,7 @@ function logHook(ctx, entry) {
 /* ---------- HTTP server ---------- */
 const PUBLIC_STATIC_FILES = new Set([
   'index.html',
+  'docs/turn-board.html',
   'shared.html',
   'cleaner.html',
   'turnover-core.js',
@@ -2151,7 +2152,8 @@ const server = createServer(async (req, res) => {
       const isSpaRoute = url.pathname === '/' || url.pathname === '/demo' || url.pathname === '/demo/'
         || url.pathname === '/login' || url.pathname === '/signup' || url.pathname === '/reset'
         || url.pathname === '/verify' || url.pathname.startsWith('/invite/');
-      const rel = isSpaRoute ? 'index.html' : url.pathname.replace(/^\/+/, '');
+      const isGuide = url.pathname === '/docs' || url.pathname === '/docs/';
+      const rel = isGuide ? 'docs/turn-board.html' : isSpaRoute ? 'index.html' : url.pathname.replace(/^\/+/, '');
       if (PUBLIC_STATIC_FILES.has(rel)) {
         const file = join(HERE, '..', rel);
         if (existsSync(file) && statSync(file).isFile()) {
