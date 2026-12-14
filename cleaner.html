@@ -183,6 +183,12 @@ input[type=text]:focus-visible{outline:none;border-color:var(--ac);background:va
 .save:disabled{opacity:.45;cursor:default}
 .save:active{transform:translateY(1px)}
 .save:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.sms-card{border:1px solid var(--rule,#e9e9e7);border-radius:10px;padding:14px 16px;margin:0 0 18px;background:var(--rail,#f7f7f5)}
+.sms-card h3{margin:0 0 6px;font-size:15px}
+.sms-card p{margin:0 0 10px;font-size:13.5px;color:var(--fg2,#6b6a66);line-height:1.5}
+.sms-card label{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;margin:0 0 12px;cursor:pointer}
+.sms-card label input{margin-top:3px;flex:none;width:18px;height:18px}
+.sms-on{font-weight:600;color:var(--ok,#0f7b3f)}
 .said{text-align:center;font-size:14px;font-weight:600;color:var(--ok);margin-top:10px}
 .said.bad{color:var(--hot)}
 
@@ -249,7 +255,7 @@ const OPTS = [
   { s:"dirtyout", t:"Dirty dropped off",     h:"Clean not back yet" },
 ];
 
-let data = null, draft = {}, msg = {}, compDraft = {}, compOpen = {}, compMsg = {};
+let data = null, draft = {}, msg = {}, compDraft = {}, compOpen = {}, compMsg = {}, smsAgree = false, smsMsg = null, smsBusy = false;
 const el = s => document.querySelector(s);
 
 function initCompDraft(j){
@@ -320,6 +326,44 @@ function dayLabel(date){
   return dowS(date) + ", " + md(date);
 }
 
+function smsCard(){
+  const s = data.sms;
+  if(!s || !s.required || !s.hasPhone) return "";
+  const said = smsMsg ? `<div class="said ${smsMsg.bad?"bad":""}">${esc(smsMsg.text)}</div>` : "";
+  if(s.optedIn && !s.stoppedByReply){
+    return `<div class="sms-card"><h3>Text alerts</h3>
+      <p class="sms-on">On \u00b7 texts go to the number ending ${esc(s.phoneLast4)}.</p>
+      <p>Reply STOP to any alert to stop, or turn them off here. <a href="${esc(s.programUrl)}" target="_blank" rel="noopener">How text alerts work</a></p>
+      <button class="btn-ghost" type="button" id="smsOff" ${smsBusy?"disabled":""}>Turn off text alerts</button>${said}</div>`;
+  }
+  if(s.optedIn && s.stoppedByReply){
+    return `<div class="sms-card"><h3>Text alerts</h3>
+      <p>You replied STOP, so texts to the number ending ${esc(s.phoneLast4)} are paused by your carrier.
+      To get them again, text <b>START</b>${s.fromNumber?` to ${esc(s.fromNumber)}`:""}.</p>${said}</div>`;
+  }
+  return `<div class="sms-card"><h3>Get your turns by text?</h3>
+    <p>Get a text when a cleaning is booked or changes, at the number ending ${esc(s.phoneLast4)}. Optional, and you can stop any time.</p>
+    <label><input type="checkbox" id="smsAgree" ${smsAgree?"checked":""}><span>${esc(s.consentText)}</span></label>
+    <button class="save" type="button" id="smsOn" style="margin-top:0" ${(!smsAgree||smsBusy)?"disabled":""}>Turn on text alerts</button>
+    <p style="margin:10px 0 0;font-size:12.5px"><a href="${esc(s.programUrl)}" target="_blank" rel="noopener">How text alerts work</a> \u00b7 <a href="/privacy" target="_blank" rel="noopener">Privacy</a> \u00b7 <a href="/terms" target="_blank" rel="noopener">Terms</a></p>
+    ${said}</div>`;
+}
+
+async function setSms(optIn){
+  smsBusy = true; smsMsg = null; render();
+  try{
+    const r = await fetch(API + "/sms", { method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ optIn, agree: optIn ? smsAgree : undefined }) });
+    const d = await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.error || ("HTTP "+r.status));
+    data.sms.optedIn = d.optedIn;
+    if(typeof d.stoppedByReply === "boolean") data.sms.stoppedByReply = d.stoppedByReply;
+    smsMsg = { text: optIn ? "Text alerts are on. You'll get a confirmation text." : "Text alerts are off." };
+    if(!optIn) smsAgree = false;
+  }catch(e){ smsMsg = { text: e.message || "Could not save. Try again.", bad: true }; }
+  smsBusy = false; render();
+}
+
 function render(){
   if(data.branding){
     if(data.branding.workspaceName){
@@ -338,7 +382,7 @@ function render(){
   for(const j of data.jobs) (by[j.date] = by[j.date] || []).push(j);
   const dates = Object.keys(by).sort();
 
-  let h = "";
+  let h = smsCard();
   if(!dates.length){
     h += `<div class="none">Nothing booked in the next few days.</div>`;
   } else for(const date of dates){
@@ -437,6 +481,9 @@ function render(){
 
 function wire(){
   const tb=document.getElementById("themeBtn"); if(tb) tb.onclick=cycleTheme;
+  const sa=document.getElementById("smsAgree"); if(sa) sa.onchange=()=>{ smsAgree=sa.checked; render(); };
+  const so=document.getElementById("smsOn"); if(so) so.onclick=()=>setSms(true);
+  const sf=document.getElementById("smsOff"); if(sf) sf.onclick=()=>setSms(false);
   document.querySelectorAll("[data-comp-toggle]").forEach(b => b.onclick = () => {
     const id = b.dataset.compToggle;
     compOpen[id] = !compOpen[id];

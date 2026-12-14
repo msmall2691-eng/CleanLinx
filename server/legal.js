@@ -64,6 +64,7 @@ li b{color:var(--fg)}
     <nav class="top-links" aria-label="Legal navigation">
       <a href="/privacy" ${activePage === 'privacy' ? 'aria-current="page"' : ''}>Privacy Policy</a>
       <a href="/terms" ${activePage === 'terms' ? 'aria-current="page"' : ''}>Terms of Service</a>
+      <a href="/sms" ${activePage === 'sms' ? 'aria-current="page"' : ''}>SMS alerts</a>
       <a href="/signup">Get started</a>
       <a href="/login">Sign in</a>
     </nav>
@@ -77,11 +78,77 @@ li b{color:var(--fg)}
         <a href="/demo">Live sample</a>
         <a href="/privacy">Privacy Policy</a>
         <a href="/terms">Terms of Service</a>
+        <a href="/sms">SMS alerts</a>
       </div>
     </footer>
   </main>
 </body>
 </html>`;
+
+/* The exact words a cleaner agrees to. cleaner.html shows this text next to
+   the opt-in checkbox, and /sms shows the same text, so the public program page
+   always matches what people actually saw when they opted in. */
+export const SMS_CONSENT_TEXT =
+  'Yes, text me turnover alerts at this number. Turn Board sends automated messages about cleanings '
+  + 'assigned to me (dates, times, same-day turns and linen notes). Message frequency varies with bookings. '
+  + 'Msg & data rates may apply. Reply STOP to opt out, HELP for help. Consent is not a condition of any purchase.';
+
+const escHtml = (s) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+export function renderSmsProgramHtml({ fromNumber = '', supportEmail = '' } = {}) {
+  const num = String(fromNumber || '').trim();
+  const pretty = /^\+1\d{10}$/.test(num) ? `+1 (${num.slice(2, 5)}) ${num.slice(5, 8)}-${num.slice(8)}` : num;
+  const email = String(supportEmail || '').trim();
+  const contact = email
+    ? `email <a href="mailto:${escHtml(email)}">${escHtml(email)}</a> or visit this page`
+    : 'visit this page';
+  return LEGAL_SHELL({
+    title: 'SMS Turnover Alerts',
+    description: 'How Turn Board turnover text alerts work for cleaners: opt-in, message frequency, STOP and HELP.',
+    canonicalPath: '/sms',
+    activePage: 'sms',
+    bodyHtml: `
+    <div class="kicker">Turn Board · SMS program</div>
+    <h1>SMS Turnover Alerts</h1>
+    <p class="lead">Turn Board texts cleaners about the short-term-rental cleanings assigned to them. Texts are only sent to people who turn them on themselves.</p>
+
+    <section>
+      <h2>What you'll receive</h2>
+      <p>Automated account notifications about your own assigned cleanings: the property, date and cleaning window, same-day turnover warnings, linen pickup notes and a link to your schedule. No marketing or promotional messages are sent.</p>
+      <p>Example: <code>Turn Board: SAME-DAY Seaside Cottage on Dec 16, 11:00-15:00 (2h). Next guest arrives 15:00. https://…/c/… Reply STOP to unsubscribe</code></p>
+    </section>
+
+    <section>
+      <h2>How you opt in</h2>
+      <ul>
+        <li><b>A host adds you</b> as a cleaner in their Turn Board workspace and shares your private schedule link with you.</li>
+        <li><b>You open your link</b> and, under <b>Text alerts</b>, tick the box next to the statement below and tap <b>Turn on text alerts</b>. Nothing is texted to you before you do this.</li>
+        <li><b>You get one confirmation text</b> saying you're signed up, with STOP and HELP instructions.</li>
+      </ul>
+      <p style="margin-top:12px">The statement you agree to, exactly as it appears on your schedule page:</p>
+      <p style="padding:12px 14px;border:1px solid var(--rule);border-radius:6px;background:var(--rail);color:var(--fg)">☐ ${escHtml(SMS_CONSENT_TEXT)}</p>
+    </section>
+
+    <section>
+      <h2>Frequency and cost</h2>
+      <p>Message frequency varies with the bookings on the properties you clean, typically a few messages per week. Message and data rates may apply. Carriers are not liable for delayed or undelivered messages.</p>
+    </section>
+
+    <section>
+      <h2>Stopping and help</h2>
+      <ul>
+        <li><b>Reply STOP</b>${pretty ? ` to ${escHtml(pretty)}` : ''} at any time to stop all texts. You can also untick text alerts on your schedule page.</li>
+        <li><b>Reply START</b> to turn texts back on after replying STOP.</li>
+        <li><b>Reply HELP</b> for help, or ${contact}.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Privacy</h2>
+      <p>Your phone number is used only to send you these alerts. It is never sold or shared with third parties for their marketing. Mobile opt-in data and consent are not shared with any third parties. See the <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p>
+    </section>`,
+  });
+}
 
 export function renderPrivacyHtml() {
   return LEGAL_SHELL({

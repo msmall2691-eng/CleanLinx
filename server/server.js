@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { sampleFeed, SAMPLE_UNITS } from './sample-feed.js';
 import { parseFeed, deriveJobs } from '../turnover-core.js';
 import { pushShifts } from './connecteam.js';
-import { renderPrivacyHtml, renderTermsHtml } from './legal.js';
+import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
 import { safeFetchIcal } from './ssrf.js';
 import {
   PLAN_QUOTAS,
@@ -28,6 +28,7 @@ import {
   normalizeChannels,
   providerStatus,
   sendEmail,
+  sendSms,
   formatPasswordResetEmail,
   formatTeamInviteEmail,
   formatEmailVerificationEmail,
@@ -398,6 +399,16 @@ function logNotification(ctx, entry) {
     ...entry,
   }, ...(ctx.store.notificationLog || [])].slice(0, 100);
 }
+/* Hosted, texts go only to cleaners who opted in themselves on their own
+   schedule link, for the exact number they opted in with. A host ticking
+   "has consented" is not enough on its own (carrier rules for toll-free and
+   10DLC need the recipient's own opt-in). Self-hosted keeps the host's word. */
+function cleanerSmsOptedIn(c) {
+  if (!HOSTED_MODE) return true;
+  if (!c || !c.smsSelfOptIn) return false;
+  const p = normalizePhone(c.phone || '');
+  return Boolean(p) && normalizePhone(c.smsSelfOptInPhone || '') === p;
+}
 async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, trigger = 'auto', channels = null, isTest = false, origin = '', force = false, fetchImpl = fetch } = {}) {
   const settings = notificationSettings(ctx);
   const cleaner = cleanerIn || findCleanerByName(ctx, job.who);
@@ -424,6 +435,14 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
         channel: 'sms', ok: false, status: 'blocked', to: cleaner.phone || '',
         provider: 'twilio',
         error: 'Recipient opted out of SMS notifications (replied STOP).',
+      });
+      continue;
+    }
+    if (ch === 'sms' && !cleanerSmsOptedIn(cleaner)) {
+      blockedResults.push({
+        channel: 'sms', ok: false, status: 'blocked', to: cleaner.phone || '',
+        provider: 'twilio',
+        error: `Waiting for ${cleaner.name || 'the cleaner'} to turn on text alerts from their schedule link.`,
       });
       continue;
     }
@@ -1392,6 +1411,7 @@ const server = createServer(async (req, res) => {
           notifyEnabled: c.notifyEnabled !== false,
           smsConsent: Boolean(c.smsConsent),
           smsOptedOut: Boolean(c.smsOptOut || smsOptOutStore.isOptedOut(c.phone)),
+          smsCleanerOptedIn: cleanerSmsOptedIn(c),
         })),
         shares: (ctx.config.shares || []).map(s => ({ id: s.id, name: s.name, link: `/s/${s.token}`,
           properties: s.properties || [], note: s.note || '' })),
@@ -1633,6 +1653,7 @@ const server = createServer(async (req, res) => {
           cleaners: (ctx.config.cleaners || []).map(c => ({ name: c.name, token: c.token, link: `/c/${c.token}`,
             email: c.email || '', phone: c.phone || '', channels: normalizeChannels(c.channels),
             smsConsent: Boolean(c.smsConsent),
+            smsCleanerOptedIn: cleanerSmsOptedIn(c),
             smsOptedOut: Boolean(c.smsOptOut || smsOptOutStore.isOptedOut(c.phone)) })),
           webhook: { on: !!(ctx.config.webhook && ctx.config.webhook.secret),
             path: ctx.config.webhook?.secret ? `/hooks/linen/${ctx.config.webhook.secret}` : null,
@@ -1938,7 +1959,18 @@ const server = createServer(async (req, res) => {
           // resubmit the existing photo. This list is only the next few jobs.
           completion: completions[j.id] || null,
         }));
-        return json(res, 200, { cleaner: { name: c.name }, today: today(),
+        const phone = normalizePhone(c.phone || '');
+        const sms = {
+          required: HOSTED_MODE,
+          hasPhone: Boolean(phone),
+          phoneLast4: phone ? phone.slice(-4) : '',
+          optedIn: Boolean(phone) && cleanerSmsOptedIn(c) && Boolean(c.smsSelfOptIn || !HOSTED_MODE),
+          stoppedByReply: Boolean(phone && (c.smsOptOut || smsOptOutStore.isOptedOut(phone))),
+          fromNumber: process.env.TWILIO_FROM_NUMBER || '',
+          consentText: SMS_CONSENT_TEXT,
+          programUrl: '/sms',
+        };
+        return json(res, 200, { cleaner: { name: c.name }, today: today(), sms,
           branding: { workspaceName: b.workspaceName, accentColor: b.accentColor },
           jobs,
           doors: (ctx.config.doors || []).filter(d => d.cleaner === c.name)
@@ -1948,6 +1980,39 @@ const server = createServer(async (req, res) => {
               checklist: normalizeChecklist(d.checklist),
               linen: (ctx.store.doors[d.id] || {}).linen || null,
             })) });
+      }
+      if (action === 'sms' && req.method === 'POST') {
+        const b = await readBody(req);
+        const phone = normalizePhone(c.phone || '');
+        if (b.optIn === true) {
+          if (!phone) return json(res, 400, { error: 'Your host has not added a mobile number for you yet.' });
+          if (b.agree !== true) return json(res, 400, { error: 'Tick the box to agree to receive text alerts first.' });
+          c.smsSelfOptIn = true;
+          c.smsSelfOptInPhone = phone;
+          c.smsSelfOptInAt = new Date().toISOString();
+          c.smsSelfOptInText = SMS_CONSENT_TEXT;
+          c.smsSelfOptInIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim().slice(0, 64);
+          ctx.saveConfig();
+          log(`sms: ${c.name} opted in to text alerts (…${phone.slice(-4)})`);
+          const stopped = c.smsOptOut || smsOptOutStore.isOptedOut(phone);
+          let confirmation = null;
+          if (!stopped && providerStatus().smsConfigured) {
+            const brandName = brandingFor(ctx).workspaceName || 'Turn Board';
+            const text = `Turn Board: You're signed up for turnover alerts from ${String(brandName).slice(0, 40)}. `
+              + 'Msg frequency varies. Msg & data rates may apply. Reply HELP for help, STOP to opt out.';
+            confirmation = await sendSms({ to: phone, body: text }, { isPhoneOptedOut: (p) => smsOptOutStore.isOptedOut(p) })
+              .catch(e => ({ ok: false, error: e.message }));
+          }
+          return json(res, 200, { ok: true, optedIn: true, stoppedByReply: Boolean(stopped), confirmation });
+        }
+        if (b.optIn === false) {
+          c.smsSelfOptIn = false;
+          c.smsSelfOptOutAt = new Date().toISOString();
+          ctx.saveConfig();
+          log(`sms: ${c.name} turned off text alerts from their link`);
+          return json(res, 200, { ok: true, optedIn: false });
+        }
+        return json(res, 400, { error: 'Send optIn: true or false.' });
       }
       if (action === 'linen' && req.method === 'POST') {
         const b = await readBody(req);
@@ -2048,6 +2113,15 @@ const server = createServer(async (req, res) => {
       logHook(ctx, { ok: true, door: door.name, status, by: linen.by, bytes: raw.length });
       log(`webhook: ${door.name} linen -> ${status} (by ${linen.by})`);
       return json(res, 200, { ok: true, door: { id: door.id, name: door.name }, linen });
+    }
+
+    /* ---- Public SMS program page (/sms) — proof of opt-in flow for carriers ---- */
+    if ((url.pathname === '/sms' || url.pathname === '/sms/') && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
+      return res.end(renderSmsProgramHtml({
+        fromNumber: process.env.TWILIO_FROM_NUMBER || '',
+        supportEmail: process.env.SUPPORT_EMAIL || '',
+      }));
     }
 
     /* ---- Public Legal Pages (/privacy, /terms) ---- */
