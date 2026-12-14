@@ -2558,8 +2558,11 @@ const LP_TABS=[
 function loadLandDemo(){
   if(landDemoState!=="idle") return;
   landDemoState="loading";
-  fetch("/api/demo",{cache:"no-store"}).then(r=>r.json()).then(d=>{
-    landDemo={doors:d.doors||[], jobs:(d.jobs||[]).filter(j=>j.date>=TODAY).sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==="sameday"?-1:1))};
+  fetch("/api/demo",{cache:"no-store"}).then(r=>{ if(!r.ok) throw new Error("demo "+r.status); return r.json() }).then(d=>{
+    const jobs=(d.jobs||[]).filter(j=>j.date>=TODAY).sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==="sameday"?-1:1));
+    // Nothing upcoming to show is treated like a failure: leave the section out.
+    if(!jobs.length) throw new Error("demo has no upcoming jobs");
+    landDemo={doors:d.doors||[], jobs};
     landDemoState="ready";
   }).catch(()=>{ landDemoState="failed" }).finally(()=>{ if(needLogin&&authView==="landing") render() });
 }
