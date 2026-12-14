@@ -9,7 +9,7 @@
 */
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -198,6 +198,32 @@ try {
   const hostState = await reqJson('/api/state', { token: aliceToken });
   ok(hostState.status === 200 && hostState.data.completions?.[firstJob.id]?.note === 'All spotless, left spare key on counter.',
     'Host /api/state reflects cleaner completion confirmation');
+
+  // Photos stay out of list payloads and backups; they load one at a time.
+  const stateComp = hostState.data.completions?.[firstJob.id];
+  ok(stateComp && stateComp.hasPhoto === true && stateComp.photoDataUrl === undefined,
+    '/api/state sends hasPhoto flag instead of the base64 photo');
+  const photoRes = await reqJson(`/api/completion-photo?job=${encodeURIComponent(firstJob.id)}`, { token: aliceToken });
+  ok(photoRes.status === 200 && photoRes.data.photoDataUrl === TINY_PNG,
+    'GET /api/completion-photo returns the proof photo to the signed-in host');
+  const photoAnon = await reqJson(`/api/completion-photo?job=${encodeURIComponent(firstJob.id)}`);
+  ok(photoAnon.status === 401, 'GET /api/completion-photo requires sign-in');
+  const photoMissing = await reqJson('/api/completion-photo?job=nope', { token: aliceToken });
+  ok(photoMissing.status === 404, 'GET /api/completion-photo returns 404 for unknown job');
+  const cleanerView = await reqJson(`/api/c/${rosaTok}`);
+  const cleanerJob = (cleanerView.data.jobs || []).find(j => j.id === firstJob.id);
+  ok(cleanerJob?.completion?.hasPhoto === true && cleanerJob.completion.photoDataUrl === undefined,
+    'Cleaner API sends hasPhoto flag instead of the base64 photo');
+  const exportRes = await reqJson('/api/account/export', { token: aliceToken });
+  ok(exportRes.status === 200 && exportRes.data.store?.completions?.[firstJob.id]?.photoDataUrl === TINY_PNG,
+    'Account export still includes full proof photos');
+  const backupRes = await reqJson('/api/account/backup', { method: 'POST', token: aliceToken, body: {} });
+  const bDir = join(tmp, 'tenants', aliceId, 'backups');
+  const bFile = backupRes.data?.backup?.id ? join(bDir, backupRes.data.backup.id + '.json') : '';
+  const bJson = bFile && existsSync(bFile) ? JSON.parse(readFileSync(bFile, 'utf8')) : null;
+  const bComp = bJson?.store?.completions?.[firstJob.id];
+  ok(backupRes.status === 200 && bComp?.hasPhoto === true && bComp.photoDataUrl === undefined,
+    'Workspace backups record hasPhoto without storing the photo');
 
   // 8. Undo completion
   const undoOk = await reqJson(`/api/c/${rosaTok}/complete`, {

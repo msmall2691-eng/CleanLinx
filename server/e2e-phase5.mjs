@@ -181,7 +181,11 @@ const mockDb = {
               members: [],
               branding: { workspaceName: 'Hydrated Villa Group', accentColor: '#1f6feb', customDomain: '' },
             },
-            storeJson: { doors: {}, changes: [], lastPoll: null, completions: {} },
+            storeJson: { doors: {}, changes: [], lastPoll: null, completions: {
+              'job-hyd-1': { jobId: 'job-hyd-1', doorId: 'villa1', doorName: 'Hydrated Villa', date: '2026-07-10',
+                cleanerName: 'Rosa M.', checklist: [], note: 'Ready early', hasPhoto: true,
+                completedAt: '2026-07-10T13:00:00.000Z' },
+            } },
           }]);
         }
         if (name === 'turnover_completions') {
@@ -194,7 +198,7 @@ const mockDb = {
             cleanerName: 'Rosa M.',
             checklistJson: [{ text: 'Beds made', done: true }],
             note: 'Ready early',
-            photoDataUrl: '',
+            photoDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
             completedAt: new Date('2026-07-10T13:00:00Z'),
           }]);
         }
@@ -226,6 +230,9 @@ ok(restoredTenant.config.doors.length === 1 && restoredTenant.config.doors[0].na
   'restored tenant properties loaded');
 ok(restoredTenant.store.completions['job-hyd-1']?.note === 'Ready early',
   'restored turnover completions merged from PostgreSQL');
+ok(restoredTenant.store.completions['job-hyd-1']?.photoDataUrl === 'data:image/png;base64,iVBORw0KGgo='
+  && restoredTenant.store.completions['job-hyd-1']?.hasPhoto === undefined,
+  'restore fills proof photos from turnover_completions into photo-less store_json');
 const restoredOptOutStore = createSmsOptOutStore(hydDataDir);
 ok(restoredOptOutStore.isOptedOut('+15559990000') === true,
   'restored SMS opt-out list blocks opted-out phone');

@@ -14,6 +14,7 @@ import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' 
 
 const { Pool } = pg;
 const USER_ID_RE = /^u_[a-f0-9]{16}$/;
+export const SQL_BACKUP_KEEP = 30;
 
 export const usersTable = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -97,6 +98,7 @@ export function getDb() {
         user: process.env['SQL_USER'],
         password: process.env['SQL_PASSWORD'],
         database: process.env['SQL_DB_NAME'],
+        port: process.env['SQL_PORT'] ? Number(process.env['SQL_PORT']) : undefined,
         max: 10,
         connectionTimeoutMillis: 15000,
       });
@@ -107,6 +109,68 @@ export function getDb() {
     cachedDb = drizzle(globalThis._tbPostgresPool, { schema });
   }
   return cachedDb;
+}
+
+/* Creates the tables this module writes to if they are missing, so a fresh
+   Postgres (e.g. Railway) works without a separate migration step. Safe to run
+   on every boot: every statement is IF NOT EXISTS. Mirrors src/db/schema.ts. */
+export async function ensureSqlSchema() {
+  if (!getDb()) return { ok: false, reason: 'sql_not_configured' };
+  const pool = globalThis._tbPostgresPool;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id serial PRIMARY KEY,
+      uid text NOT NULL UNIQUE,
+      user_id text,
+      email text NOT NULL,
+      name text NOT NULL DEFAULT '',
+      plan text NOT NULL DEFAULT 'free',
+      email_verified boolean NOT NULL DEFAULT false,
+      auth_json jsonb,
+      created_at timestamp NOT NULL DEFAULT now(),
+      updated_at timestamp NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS workspaces (
+      id text PRIMARY KEY,
+      owner_uid text NOT NULL,
+      name text NOT NULL DEFAULT 'Turn Board',
+      accent_color text NOT NULL DEFAULT '',
+      custom_domain text NOT NULL DEFAULT '',
+      plan text NOT NULL DEFAULT 'free',
+      config_json jsonb NOT NULL,
+      store_json jsonb NOT NULL,
+      updated_at timestamp NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS turnover_completions (
+      id serial PRIMARY KEY,
+      workspace_id text NOT NULL,
+      job_id text NOT NULL UNIQUE,
+      door_id text NOT NULL,
+      door_name text NOT NULL,
+      date text NOT NULL,
+      cleaner_name text NOT NULL,
+      checklist_json jsonb NOT NULL,
+      note text NOT NULL DEFAULT '',
+      photo_data_url text NOT NULL DEFAULT '',
+      completed_at timestamp NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS turnover_completions_workspace_idx ON turnover_completions (workspace_id);
+    CREATE TABLE IF NOT EXISTS workspace_backups (
+      id serial PRIMARY KEY,
+      workspace_id text NOT NULL,
+      trigger text NOT NULL DEFAULT 'auto',
+      snapshot_json jsonb NOT NULL,
+      created_at timestamp NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS workspace_backups_workspace_idx ON workspace_backups (workspace_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS sms_opt_outs (
+      phone text PRIMARY KEY,
+      keyword text NOT NULL DEFAULT 'STOP',
+      opted_out_at timestamp NOT NULL DEFAULT now(),
+      updated_at timestamp NOT NULL DEFAULT now()
+    );
+  `);
+  return { ok: true };
 }
 
 export function getPublicFirebaseConfig() {
@@ -294,6 +358,22 @@ export async function createBackupInSql({ workspaceId, trigger = 'manual', snaps
         trigger: workspaceBackupsTable.trigger,
         createdAt: workspaceBackupsTable.createdAt,
       });
+    // Keep only the newest SQL_BACKUP_KEEP snapshots per workspace so
+    // 6-hourly auto backups don't grow the database forever.
+    try {
+      await globalThis._tbPostgresPool.query(
+        `DELETE FROM workspace_backups
+          WHERE workspace_id = $1
+            AND id NOT IN (
+              SELECT id FROM workspace_backups
+               WHERE workspace_id = $1
+               ORDER BY created_at DESC, id DESC
+               LIMIT $2)`,
+        [workspaceId, SQL_BACKUP_KEEP],
+      );
+    } catch (pruneErr) {
+      console.error('Database backup prune failed:', pruneErr?.message || pruneErr);
+    }
     return rows[0] || null;
   } catch (error) {
     console.error('Database backup write failed:', error);
@@ -526,7 +606,14 @@ export async function hydrateFromSql({
       };
       if (!store.completions || typeof store.completions !== 'object') store.completions = {};
       for (const comp of (completionsByWs.get(wsId) || [])) {
-        if (!store.completions[comp.jobId]) {
+        const existing = store.completions[comp.jobId];
+        if (existing) {
+          // store_json is synced without photos; the photo lives in turnover_completions.
+          if (!existing.photoDataUrl && comp.photoDataUrl) existing.photoDataUrl = comp.photoDataUrl;
+          delete existing.hasPhoto;
+          continue;
+        }
+        {
           store.completions[comp.jobId] = {
             jobId: comp.jobId,
             doorId: comp.doorId,
