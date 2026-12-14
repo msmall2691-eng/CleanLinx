@@ -1910,7 +1910,9 @@ const server = createServer(async (req, res) => {
         const jobs = jobsForCleaner(ctx, c.name, 4).map(j => ({
           ...j,
           checklist: normalizeChecklist(doorMap.get(j.doorId)?.checklist),
-          completion: completions[j.id] ? withoutPhoto(completions[j.id]) : null,
+          // Kept whole: the cleaner page edits completions in place and must
+          // resubmit the existing photo. This list is only the next few jobs.
+          completion: completions[j.id] || null,
         }));
         return json(res, 200, { cleaner: { name: c.name }, today: today(),
           branding: { workspaceName: b.workspaceName, accentColor: b.accentColor },

@@ -212,8 +212,17 @@ try {
   ok(photoMissing.status === 404, 'GET /api/completion-photo returns 404 for unknown job');
   const cleanerView = await reqJson(`/api/c/${rosaTok}`);
   const cleanerJob = (cleanerView.data.jobs || []).find(j => j.id === firstJob.id);
-  ok(cleanerJob?.completion?.hasPhoto === true && cleanerJob.completion.photoDataUrl === undefined,
-    'Cleaner API sends hasPhoto flag instead of the base64 photo');
+  ok(cleanerJob?.completion?.photoDataUrl === TINY_PNG,
+    'Cleaner API keeps the photo so editing a completion does not erase it');
+  const editOnly = await reqJson(`/api/c/${rosaTok}/complete`, {
+    method: 'POST',
+    body: { jobId: firstJob.id, doorId: firstJob.doorId, date: firstJob.date,
+      checklist: customTasks.map(label => ({ label, done: true })),
+      note: 'Edited note', photoDataUrl: cleanerJob?.completion?.photoDataUrl || '' },
+  });
+  const afterEdit = await reqJson(`/api/completion-photo?job=${encodeURIComponent(firstJob.id)}`, { token: aliceToken });
+  ok(editOnly.status === 200 && afterEdit.data?.photoDataUrl === TINY_PNG,
+    'Cleaner editing a note (as cleaner.html does) keeps the proof photo');
   const exportRes = await reqJson('/api/account/export', { token: aliceToken });
   ok(exportRes.status === 200 && exportRes.data.store?.completions?.[firstJob.id]?.photoDataUrl === TINY_PNG,
     'Account export still includes full proof photos');
