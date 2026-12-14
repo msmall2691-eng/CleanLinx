@@ -839,6 +839,83 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .job-prop .job-client{margin-left:auto;padding-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
 .client-in{width:100%;min-width:140px;max-width:200px;padding:5px 8px;font-size:13px}
 .client-filter{height:32px;padding:0 8px;font-size:13px;max-width:150px}
+
+/* Landing preview: a short look at the three things Turn Board does, built
+   from the same sample calendars as /demo. Nothing here is a screenshot. */
+.lp{margin:4px 0 40px}
+.lp-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.lp-tab{font:inherit;font-size:13.5px;font-weight:600;color:var(--fg2);background:transparent;border:1px solid var(--rule);border-radius:999px;padding:7px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:background .2s,color .2s,border-color .2s}
+.lp-tab:hover{color:var(--fg);border-color:var(--rule-strong)}
+.lp-tab[aria-selected="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.lp-tab .n{font-size:11px;opacity:.6;font-variant-numeric:tabular-nums}
+.lp-stage{position:relative;border:1px solid var(--rule);border-radius:16px;padding:28px;overflow:hidden;
+  background:radial-gradient(120% 90% at 100% 0%,var(--ac-soft),transparent 60%),var(--rail);
+  min-height:420px;display:grid;align-items:center}
+.lp-sample{position:absolute;top:12px;right:14px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--fg3)}
+.lp-cap{font-size:14px;color:var(--fg2);margin:12px 2px 0;min-height:1.6em}
+.lp-pane{display:none}
+.lp[data-tab="0"] .lp-pane[data-p="0"],.lp[data-tab="1"] .lp-pane[data-p="1"],.lp[data-tab="2"] .lp-pane[data-p="2"]{display:block;animation:lpIn .45s cubic-bezier(.2,.7,.2,1)}
+@keyframes lpIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.lp-win{background:var(--surface);border:1px solid var(--rule);border-radius:12px;box-shadow:0 1px 2px rgba(15,15,15,.04),0 18px 40px -18px rgba(15,15,15,.25);overflow:hidden;max-width:760px;margin:0 auto}
+.lp-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--rule);background:var(--rail)}
+.lp-bar i{width:9px;height:9px;border-radius:50%;background:var(--rule-strong)}
+.lp-bar span{margin-left:10px;font-size:12px;color:var(--fg3)}
+.lp-row{display:grid;grid-template-columns:64px minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,.8fr) auto;gap:14px;align-items:center;padding:13px 18px;border-top:1px solid var(--rule);font-size:13.5px}
+.lp-row:first-of-type{border-top:0}
+.lp-date b{display:block;font-size:13px;color:var(--fg)}
+.lp-date span{font-size:12px;color:var(--fg3)}
+.lp-prop{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--fg);min-width:0}
+.lp-prop i{width:8px;height:8px;border-radius:2px;flex:none}
+.lp-prop span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp-hot{color:var(--hot);font-weight:600}
+.lp-ok{color:var(--ok)}
+.lp-who{color:var(--fg2)}
+.lp-time{font-variant-numeric:tabular-nums;color:var(--fg2);font-size:12.5px;white-space:nowrap}
+.lp-new{background:var(--ac-soft)}
+.lp-new .lp-prop::after{content:"New";margin-left:6px;font-size:10.5px;font-weight:700;color:var(--ac);border:1px solid var(--ac);border-radius:999px;padding:1px 6px}
+.lp-toast{display:flex;gap:10px;align-items:center;margin:14px auto 0;max-width:760px;font-size:13px;color:var(--fg2)}
+.lp-toast .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 4px var(--ok-soft)}
+.lp-phone{width:290px;margin:0 auto;border-radius:34px;padding:10px;background:#1d1d1f;box-shadow:0 24px 50px -20px rgba(15,15,15,.45)}
+.lp-screen{background:var(--bg);border-radius:26px;overflow:hidden;min-height:420px}
+.lp-notch{width:90px;height:22px;background:#1d1d1f;border-radius:0 0 14px 14px;margin:0 auto}
+.lp-ph-hd{padding:14px 18px 10px}
+.lp-ph-hd small{font-size:11.5px;color:var(--fg3);font-weight:600}
+.lp-ph-hd b{display:block;font-size:19px;color:var(--fg);letter-spacing:-.01em}
+.lp-card{margin:0 12px 10px;padding:12px 13px;border:1px solid var(--rule);border-radius:12px;font-size:13px;background:var(--surface)}
+.lp-card .t{display:flex;justify-content:space-between;gap:8px;font-weight:600;color:var(--fg)}
+.lp-card .m{margin-top:4px;color:var(--fg2);font-size:12.5px}
+.lp-card .l{margin-top:6px;color:var(--warn);font-size:12px}
+.lp-card .b{margin-top:10px;display:block;text-align:center;font-weight:600;font-size:12.5px;padding:7px;border-radius:8px;background:var(--ac);color:var(--ac-ink)}
+.lp-mail{max-width:560px;margin:0 auto;background:var(--surface);border:1px solid var(--rule);border-radius:12px;box-shadow:0 18px 40px -18px rgba(15,15,15,.25);overflow:hidden}
+.lp-mail-hd{padding:14px 18px;border-bottom:1px solid var(--rule);font-size:12.5px;color:var(--fg3);line-height:1.6}
+.lp-mail-hd b{color:var(--fg);font-weight:600}
+.lp-mail-bd{padding:20px 22px}
+.lp-mail-bd small{font-size:12px;font-weight:600;color:var(--fg3)}
+.lp-mail-bd h4{font-size:19px;color:var(--fg);margin:6px 0 4px}
+.lp-mail-bd p{font-size:13.5px;color:var(--fg2);margin-bottom:12px}
+.lp-mail-bd table{width:100%;border-collapse:collapse;font-size:13.5px}
+.lp-mail-bd td{padding:8px 0;border-top:1px solid var(--rule);vertical-align:top}
+.lp-mail-bd td:first-child{color:var(--fg3);width:90px}
+.lp-mail-bd .btnx{display:inline-block;margin-top:14px;background:var(--ac);color:var(--ac-ink);font-weight:600;font-size:13.5px;padding:9px 15px;border-radius:7px}
+.lp-skel{height:300px;border-radius:12px;background:linear-gradient(90deg,var(--sunk),var(--rail),var(--sunk));background-size:200% 100%;animation:lpShim 1.4s linear infinite;max-width:760px;margin:0 auto;width:100%}
+@keyframes lpShim{to{background-position:-200% 0}}
+.lp-foot{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-top:14px}
+@media (max-width:760px){
+  .lp-stage{padding:16px 12px;min-height:0}
+  .lp-row{grid-template-columns:52px minmax(0,1fr);gap:3px 10px;padding:12px 12px}
+  .lp-row .lp-date{grid-row:span 3}
+  .lp-row .lp-who{display:none}
+  .lp-row > :nth-child(3),.lp-row .lp-time{grid-column:2;font-size:12.5px}
+  .lp-bar span{font-size:11px}
+  .lp-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}
+  .lp-tabs::-webkit-scrollbar{display:none}
+  .lp-tab{flex:none;padding:7px 12px}
+  .lp-new .lp-prop::after{display:none}
+  .lp-sample{position:static;display:block;margin:0 0 10px 2px}
+}
+@media (prefers-reduced-motion:reduce){
+  .lp-pane{animation:none!important}.lp-skel{animation:none}.lp-tab{transition:none}
+}
 /* Public Landing Page (Notion-calm, zero pill clutter) */
 .land{max-width:960px;margin:0 auto;padding:20px 0 48px}
 .land-hero{max-width:680px;padding:28px 0 36px}
@@ -2466,6 +2543,128 @@ function pageAccount(){
   return h;
 }
 
+
+/* ===== Landing preview (signed-out homepage) =====
+   Three panes built from /api/demo, the same sample calendars as the live
+   sample: the host's schedule, the cleaner's phone, and the alert email
+   (worded like formatTurnoverEmail in server/notify.js). It rotates on its
+   own until someone picks a tab, and never under reduced motion. */
+let landDemo=null, landDemoState="idle", landTab=0, landTouched=false, landTimer=null;
+const LP_TABS=[
+  {t:"Your schedule", c:"Every checkout from every calendar on one board. Same-day turns are flagged in red and sorted first."},
+  {t:"Your cleaner's phone", c:"Each cleaner gets a private link. No app, no password, and it updates itself when bookings change."},
+  {t:"The alert email", c:"When a new booking lands, the assigned cleaner gets the details right away, linen pickup included."},
+];
+function loadLandDemo(){
+  if(landDemoState!=="idle") return;
+  landDemoState="loading";
+  fetch("/api/demo",{cache:"no-store"}).then(r=>{ if(!r.ok) throw new Error("demo "+r.status); return r.json() }).then(d=>{
+    const jobs=(d.jobs||[]).filter(j=>j.date>=TODAY).sort((a,b)=>a.date.localeCompare(b.date)||(a.kind==="sameday"?-1:1));
+    // Nothing upcoming to show is treated like a failure: leave the section out.
+    if(!jobs.length) throw new Error("demo has no upcoming jobs");
+    landDemo={doors:d.doors||[], jobs};
+    landDemoState="ready";
+  }).catch(()=>{ landDemoState="failed" }).finally(()=>{ if(needLogin&&authView==="landing") render() });
+}
+function landPreview(){
+  if(landDemoState==="failed") return "";
+  loadLandDemo();
+  const tabs=`<div class="lp-tabs" role="tablist" aria-label="Turn Board preview">
+    ${LP_TABS.map((x,i)=>`<button type="button" class="lp-tab" role="tab" id="lpt${i}" aria-controls="lpp${i}" aria-selected="${landTab===i}" data-lp="${i}"><span class="n">0${i+1}</span>${esc(x.t)}</button>`).join("")}
+  </div>`;
+  if(landDemoState!=="ready"||!landDemo.jobs.length){
+    return `<section class="lp" data-tab="${landTab}" aria-label="Preview">${tabs}<div class="lp-stage"><div class="lp-skel" aria-hidden="true"></div></div><p class="lp-cap">${esc(LP_TABS[landTab].c)}</p></section>`;
+  }
+  const {doors,jobs}=landDemo;
+  const sw=id=>SWATCHES[Math.max(0,doors.findIndex(d=>d.id===id))%SWATCHES.length];
+  const prio=j=>j.kind==="sameday"?`<span class="lp-hot">Same-day · in at ${esc(j.to)}</span>`
+    :`<span class="lp-ok">${j.slack==null?"Flexible":j.slack+" day"+(j.slack===1?"":"s")+" clear"}</span>`;
+  const list=jobs.slice(0,5);
+  const fresh=list.find(j=>j.kind==="sameday")||list[0];
+
+  const pane0=`<div class="lp-win">
+      <div class="lp-bar"><i></i><i></i><i></i><span>Schedule · ${doors.length} rentals</span></div>
+      ${list.map(j=>`<div class="lp-row${j===fresh?" lp-new":""}">
+        <div class="lp-date"><b>${esc(dowS(j.date))}</b><span>${esc(md(j.date))}</span></div>
+        <div class="lp-prop"><i style="background:${sw(j.doorId)}"></i><span>${esc(j.door)}</span></div>
+        <div>${prio(j)}</div>
+        <div class="lp-who">${esc(j.who||"Unassigned")}</div>
+        <div class="lp-time">${esc(j.from)} – ${esc(j.to)}</div>
+      </div>`).join("")}
+    </div>
+    <div class="lp-toast"><span class="dot"></span><span>New booking found on ${esc(fresh.door)} for ${esc(dowS(fresh.date))} ${esc(md(fresh.date))}. ${esc(fresh.who||"The cleaner")} was emailed.</span></div>`;
+
+  const cleaner=fresh.who||list[0].who||"";
+  const mine=jobs.filter(j=>j.who===cleaner).slice(0,3);
+  const pane1=`<div class="lp-phone"><div class="lp-screen">
+      <div class="lp-notch"></div>
+      <div class="lp-ph-hd"><small>Your cleans</small><b>${esc(cleaner||"Cleaner")}</b></div>
+      ${mine.map((j,i)=>`<div class="lp-card">
+        <div class="t"><span>${esc(j.door)}</span><span>${esc(dowS(j.date))} ${esc(md(j.date))}</span></div>
+        <div class="m">${esc(j.from)} – ${esc(j.to)} · ${esc(dur(j.minutes||120))} · ${j.kind==="sameday"?`<span class="lp-hot">Same-day</span>`:`<span class="lp-ok">Flexible</span>`}</div>
+        ${j.linenPick?`<div class="l">Pick up linen: ${esc(j.linenPick)}</div>`:""}
+        ${i===0?`<span class="b">Mark done</span>`:""}
+      </div>`).join("")}
+    </div></div>`;
+
+  const urgent=fresh.kind==="sameday";
+  const dateLabel=`${dowS(fresh.date)}, ${md(fresh.date)}`;
+  const urgency=urgent?`Same-day turn. Next guest arrives at ${fresh.to}. Must be finished by check-in.`
+    :(fresh.slack==null?"Flexible window. No next guest arrival scheduled yet.":`Flexible window. ${fresh.slack} clear day${fresh.slack===1?"":"s"} before next guest.`);
+  const pane2=`<div class="lp-mail">
+      <div class="lp-mail-hd"><div><b>Turn Board</b> &lt;alerts@turn-board.app&gt;</div>
+        <div>To ${esc(cleaner||"your cleaner")}</div>
+        <div><b>${urgent?"[Same-Day Turn] ":"New Turnover: "}${esc(fresh.door)} · ${esc(dateLabel)} (${esc(fresh.from)}–${esc(fresh.to)})</b></div></div>
+      <div class="lp-mail-bd"><small>Turn Board</small><h4>${esc(fresh.door)}</h4>
+        <p>A new turnover has been scheduled for you.</p>
+        <table>
+          <tr><td>Date</td><td><b>${esc(dateLabel)}</b></td></tr>
+          <tr><td>Window</td><td>${esc(fresh.from)} – ${esc(fresh.to)} (${esc(dur(fresh.minutes||120))})</td></tr>
+          <tr><td>Priority</td><td class="${urgent?"lp-hot":"lp-ok"}">${esc(urgency)}</td></tr>
+          ${fresh.linenPick?`<tr><td>Linen</td><td style="color:var(--warn)">Collect clean linen first: ${esc(fresh.linenPick)}</td></tr>`:""}
+        </table>
+        <span class="btnx">Open my turns</span>
+      </div>
+    </div>`;
+
+  return `<section class="lp" data-tab="${landTab}" aria-label="Preview">
+    ${tabs}
+    <div class="lp-stage">
+      <span class="lp-sample">Sample data</span>
+      <div class="lp-pane" data-p="0" id="lpp0" role="tabpanel" aria-labelledby="lpt0">${pane0}</div>
+      <div class="lp-pane" data-p="1" id="lpp1" role="tabpanel" aria-labelledby="lpt1">${pane1}</div>
+      <div class="lp-pane" data-p="2" id="lpp2" role="tabpanel" aria-labelledby="lpt2">${pane2}</div>
+    </div>
+    <div class="lp-foot"><p class="lp-cap" id="lpCap">${esc(LP_TABS[landTab].c)}</p>
+      <a class="btn subtle sm" href="/demo">Try the full live sample</a></div>
+  </section>`;
+}
+function setLandTab(i){
+  landTab=i;
+  const root=document.querySelector(".lp"); if(!root) return;
+  root.dataset.tab=String(i);
+  root.querySelectorAll(".lp-tab").forEach(b=>b.setAttribute("aria-selected",String(+b.dataset.lp===i)));
+  const cap=root.querySelector("#lpCap")||root.querySelector(".lp-cap"); if(cap) cap.textContent=LP_TABS[i].c;
+}
+function wireLandPreview(){
+  const root=document.querySelector(".lp");
+  if(!root){ if(landTimer){clearInterval(landTimer);landTimer=null} return }
+  root.querySelectorAll(".lp-tab").forEach(b=>b.addEventListener("click",()=>{landTouched=true;setLandTab(+b.dataset.lp)}));
+  root.querySelector(".lp-tabs")?.addEventListener("keydown",e=>{
+    if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft") return;
+    landTouched=true; const n=(landTab+(e.key==="ArrowRight"?1:2))%3; setLandTab(n); root.querySelector(`#lpt${n}`)?.focus();
+  });
+  let paused=false;
+  root.addEventListener("mouseenter",()=>{paused=true}); root.addEventListener("mouseleave",()=>{paused=false});
+  root.addEventListener("focusin",()=>{paused=true}); root.addEventListener("focusout",()=>{paused=false});
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(!landTimer && !still && !landTouched && landDemoState==="ready"){
+    landTimer=setInterval(()=>{
+      if(!document.querySelector(".lp")||landTouched){clearInterval(landTimer);landTimer=null;return}
+      if(!paused&&!document.hidden) setLandTab((landTab+1)%3);
+    },6500);
+  }
+}
 /* ===== Public Landing, Login, Signup, Forgot, Reset & Verify ===== */
 function pageLogin(){
   const brandTitle=domainBrand?.workspaceName || "Turn Board";
@@ -2488,6 +2687,8 @@ function pageLogin(){
         </div>
         <p class="land-meta">Free forever for 1 property · No credit card required · Upgrade anytime for unlimited properties</p>
       </div>
+
+      ${landPreview()}
 
       <div class="land-grid">
         <div class="land-feat">
@@ -2755,6 +2956,7 @@ function render(){
       </div>`
     : "";
   el("#canvas").innerHTML=sampleBanner+page()+modalHtml;
+  wireLandPreview();
   el("#rail").hidden=needLogin;
   renderRail();
   applyTheme();
