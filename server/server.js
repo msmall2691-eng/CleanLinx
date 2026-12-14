@@ -318,6 +318,12 @@ async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx) {
   }
 }
 
+/* Which client a property belongs to. Optional; mostly used by cleaners who
+   run several hosts' rentals from one account. Plain text, trimmed and capped. */
+function cleanClient(v) {
+  return String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+
 function jobsFor(door, stIn, ctx = singleCtx) {
   const st = stIn || (ctx ? ctx.store.doors[door.id] : null);
   if (!st || !st.ics) return [];
@@ -331,7 +337,7 @@ function jobsFor(door, stIn, ctx = singleCtx) {
   const linenStuck = !!(L && L.status === 'dirtyout');
   const tz = door.timezone || ctx?.config?.timezone || 'America/New_York';
   return jobs.map(j => ({
-    id: j.id, doorId: door.id, door: door.name, who: door.cleaner || door.who || '',
+    id: j.id, doorId: door.id, door: door.name, client: door.client || '', who: door.cleaner || door.who || '',
     date: j.date, kind: j.kind, slack: j.slackDays, next: j.nextArrival, blocked: j.blockedAfter,
     minutes: j.minutes, from: j.windowStart, to: j.windowEnd, uid: j.uid,
     linen: L, linenPick, linenStuck, timezone: tz,
@@ -1716,7 +1722,7 @@ const server = createServer(async (req, res) => {
 
         const check = await inspectCalendar(b.ical || '');
         if (!check.ok) return json(res, 400, { error: check.error });
-        const fields = { name, ical: b.ical, who: b.who || '', cleaner: b.cleaner || '',
+        const fields = { name, ical: b.ical, client: cleanClient(b.client !== undefined ? b.client : door?.client), who: b.who || '', cleaner: b.cleaner || '',
           minutes: Math.max(15, +b.minutes || 120), checkout: b.checkout || '11:00',
           checkin: b.checkin || '15:00', externalId: b.externalId || undefined,
           checklist: b.checklist !== undefined ? normalizeChecklist(b.checklist) : (door?.checklist ? normalizeChecklist(door.checklist) : [...DEFAULT_CHECKLIST]) };
@@ -1726,6 +1732,14 @@ const server = createServer(async (req, res) => {
         await pollDoor(door, fetch, ctx);
         ctx.saveStore();
         return json(res, 200, { ok: true, property: door, calendar: check });
+      }
+      if (part === 'property/client' && req.method === 'POST') {
+        const b = await readBody(req);
+        const door = (ctx.config.doors || []).find(d => d.id === b.id);
+        if (!door) return json(res, 404, { error: 'No such property.' });
+        door.client = cleanClient(b.client);
+        ctx.saveConfig();
+        return json(res, 200, { ok: true, property: { id: door.id, client: door.client } });
       }
       if (part === 'property/delete' && req.method === 'POST') {
         const b = await readBody(req);

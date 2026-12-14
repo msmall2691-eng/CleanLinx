@@ -336,7 +336,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .db-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .search-wrap{position:relative;display:flex;align-items:center}
 .search-wrap .ic-svg{position:absolute;left:9px;color:var(--fg3);pointer-events:none;width:14px;height:14px}
-.search-in{
+.search-wrap .search-in{
   width:190px;padding:5px 10px 5px 28px;
   font-family:inherit;font-size:13px;color:var(--fg);
   background:var(--rail);border:1px solid var(--rule);border-radius:var(--r2);
@@ -835,6 +835,10 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 }
 .link-btn:hover{text-decoration:underline}
 
+.cell-client,.job-client{display:block;font-size:12px;color:var(--fg3);font-weight:400;line-height:1.3}
+.job-prop .job-client{margin-left:auto;padding-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.client-in{width:100%;min-width:140px;max-width:200px;padding:5px 8px;font-size:13px}
+.client-filter{height:32px;padding:0 8px;font-size:13px;max-width:150px}
 /* Public Landing Page (Notion-calm, zero pill clutter) */
 .land{max-width:960px;margin:0 auto;padding:20px 0 48px}
 .land-hero{max-width:680px;padding:28px 0 36px}
@@ -1095,10 +1099,11 @@ const S={
   sel:TODAY,
   off:new Set(),
   q:"",
-  urgency:"all"
+  urgency:"all",
+  client:""
 };
 const form={
-  name:"",who:"",ical:"",minutes:"120",co:"11:00",ci:"15:00",ics:"",checklist:DEFAULT_CHECKLIST_TEXT,
+  name:"",client:"",who:"",ical:"",minutes:"120",co:"11:00",ci:"15:00",ics:"",checklist:DEFAULT_CHECKLIST_TEXT,
   shareName:"",shareProps:new Set(),
   cName:"",cEmail:"",cPhone:"",cEmailOn:true,cSmsOn:false,cSmsConsent:false,
   licenseKey:"",
@@ -1131,15 +1136,17 @@ function applyBranding(){
     root.style.removeProperty("--ac-hover");
   }
 }
+const clientList=()=>[...new Set(activeProps().map(p=>(p.client||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
 const cleanerByName=(nm)=>!nm?null:activeCleaners().find(c=>c.name.toLowerCase()===nm.trim().toLowerCase())||null;
-const jobsAll=()=>activeProps().filter(p=>!p.paused).flatMap(p=>deriveJobs(p,parseFeed(p.ics)))
+const jobsAll=()=>activeProps().filter(p=>!p.paused).flatMap(p=>deriveJobs(p,parseFeed(p.ics)).map(j=>({...j,client:p.client||""})))
   .sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));
 const jobsShown=()=>{
   const q=S.q.trim().toLowerCase();
   return jobsAll().filter(j=>{
     if(S.off.has(j.doorId)) return false;
     if(S.urgency==="sameday"&&j.kind!=="sameday") return false;
-    if(q && !j.door.toLowerCase().includes(q) && !j.who.toLowerCase().includes(q)) return false;
+    if(S.client && j.client!==S.client) return false;
+    if(q && !j.door.toLowerCase().includes(q) && !j.who.toLowerCase().includes(q) && !(j.client||"").toLowerCase().includes(q)) return false;
     return true;
   });
 };
@@ -1409,8 +1416,12 @@ function pageSchedule(){
     <div class="db-tools">
       <div class="search-wrap">
         ${IC.search}
-        <input class="search-in" type="text" id="qSearch" value="${esc(S.q)}" placeholder="Filter property or cleaner…">
+        <input class="search-in" type="text" id="qSearch" value="${esc(S.q)}" placeholder="Property, client or cleaner">
       </div>
+      ${clientList().length?`<select id="clientFilter" class="client-filter" aria-label="Filter by client">
+        <option value="">All clients</option>
+        ${clientList().map(c=>`<option value="${esc(c)}"${S.client===c?" selected":""}>${esc(c)}</option>`).join("")}
+      </select>`:""}
       <div class="seg" aria-label="Filter by urgency">
         <button data-urg="all" aria-pressed="${S.urgency==="all"}">All</button>
         <button data-urg="sameday" aria-pressed="${S.urgency==="sameday"}">Same-day</button>
@@ -1426,7 +1437,7 @@ function pageSchedule(){
 
   if(S.view==="list"){
     if(!shownUp.length){
-      return h+`<div class="empty-inline"><b>No matching cleans</b>${S.q||S.urgency!=="all"||S.off.size?"Try clearing your filters to see all upcoming turnovers.":"No upcoming checkouts found in your connected calendars."}</div>`;
+      return h+`<div class="empty-inline"><b>No matching cleans</b>${S.q||S.client||S.urgency!=="all"||S.off.size?"Try clearing your filters to see all upcoming turnovers.":"No upcoming checkouts found in your connected calendars."}</div>`;
     }
     const by={};
     for(const j of shownUp)(by[j.date]=by[j.date]||[]).push(j);
@@ -1442,7 +1453,7 @@ function pageSchedule(){
 
   if(S.view==="table"){
     if(!shownUp.length){
-      return h+`<div class="empty-inline"><b>No matching cleans</b>${S.q||S.urgency!=="all"||S.off.size?"Try clearing your filters to see all upcoming turnovers.":"No upcoming checkouts found in your connected calendars."}</div>`;
+      return h+`<div class="empty-inline"><b>No matching cleans</b>${S.q||S.client||S.urgency!=="all"||S.off.size?"Try clearing your filters to see all upcoming turnovers.":"No upcoming checkouts found in your connected calendars."}</div>`;
     }
     const sorted=[...shownUp].sort((a,b)=>a.date.localeCompare(b.date)||byUrgency(a,b));
     h+=`<div class="tbl-wrap"><table class="ntbl">
@@ -1471,7 +1482,7 @@ function pageSchedule(){
             : `<span class="muted">On site</span>`;
         return `<tr>
           <td class="num">${esc(L.w===dowFull(j.date)?dowS(j.date)+", "+md(j.date):L.w+" · "+md(j.date))}</td>
-          <td><div class="cell-prop" style="--sw:${swatchFor(j.doorId)}"><i class="sw"></i><span>${esc(j.door)}</span></div></td>
+          <td><div class="cell-prop" style="--sw:${swatchFor(j.doorId)}"><i class="sw"></i><span>${esc(j.door)}${j.client?`<span class="cell-client">${esc(j.client)}</span>`:""}</span></div></td>
           <td>${urg}</td>
           <td class="num">${esc(j.from)} – ${esc(j.to)}</td>
           <td>${j.who?esc(j.who):`<span class="muted">Unassigned</span>`}</td>
@@ -1568,7 +1579,7 @@ function jobRow(j){
     : "";
   const act=notifyActionCell(j);
   return `<div class="job-row" style="--sw:${swatchFor(j.doorId)}">
-    <div class="job-prop"><i class="sw"></i><span class="nm">${esc(j.door)}</span></div>
+    <div class="job-prop"><i class="sw"></i><span class="nm">${esc(j.door)}</span>${j.client?`<span class="job-client">${esc(j.client)}</span>`:""}</div>
     ${urg}
     <span class="job-meta">${esc(meta)}</span>
     <span class="job-time">${esc(j.from)} – ${esc(j.to)}</span>
@@ -1643,6 +1654,8 @@ function pageProps(){
 
     <div class="form-grid">
       <div><label class="f" for="fName">Property name</label><input type="text" id="fName" data-f="name" value="${esc(form.name)}" placeholder="Harbour Studio" ${atLimit?"disabled":""}></div>
+      <div><label class="f" for="fClient">Client <span class="muted">(optional)</span></label><input type="text" id="fClient" data-f="client" value="${esc(form.client)}" placeholder="e.g. Smith family" list="clientNameList" autocomplete="off" maxlength="80" ${atLimit?"disabled":""}>
+        <datalist id="clientNameList">${clientList().map(c=>`<option value="${esc(c)}"></option>`).join("")}</datalist></div>
       <div><label class="f" for="fWho">Assigned cleaner</label><input type="text" id="fWho" data-f="who" value="${esc(form.who)}" placeholder="${esc((cleaners[0]&&cleaners[0].name)||"Rosa M.")}" list="cleanerNameList" autocomplete="off" ${atLimit?"disabled":""}>
         <datalist id="cleanerNameList">${(cleaners||[]).map(c=>`<option value="${esc(c.name)}"></option>`).join("")}</datalist>
         ${form.who && cleaners.length && !cleaners.some(c=>c.name===form.who.trim())?`<span class="muted" style="font-size:12px">No cleaner contact named "${esc(form.who.trim())}" yet, so no alerts will go out. Pick one from the list or add them under Notifications.</span>`:""}</div>
@@ -1703,6 +1716,7 @@ function propTable(){
   return `<div class="tbl-wrap"><table class="ntbl">
     <thead><tr>
       <th>Property</th>
+      <th>Client</th>
       <th>Cleaner</th>
       <th>Window</th>
       <th>Est. Time</th>
@@ -1719,6 +1733,9 @@ function propTable(){
         : `<span class="urg-ok">Synced</span>`;
       return `<tr>
         <td><div class="cell-prop" style="--sw:${SWATCHES[i%SWATCHES.length]}"><i class="sw"></i><span>${esc(p.name)}</span></div></td>
+        <td>${writable&&srv&&!isSample()
+          ?`<input type="text" class="client-in" data-client-for="${esc(p.id)}" value="${esc(p.client||"")}" placeholder="Add client" list="clientNameList" maxlength="80" aria-label="Client for ${esc(p.name)}">`
+          :(p.client?esc(p.client):`<span class="muted">—</span>`)}</td>
         <td>${p.who?esc(p.who):`<span class="muted">Unassigned</span>`}</td>
         <td class="num">${esc(p.checkoutTime||"11:00")} – ${esc(p.checkinTime||"15:00")}</td>
         <td class="num">${esc(dur(+p.minutes||120))}</td>
@@ -2463,7 +2480,7 @@ function pageLogin(){
       <div class="land-hero">
         <div class="land-kicker">${esc(brandTitle)} · Cleaning turnover workspace</div>
         <h1>Every Airbnb &amp; Vrbo turnover in one calm schedule.</h1>
-        <p>Connect your calendar export links once. Turn Board reads checkout mornings automatically, pushes tight same-day arrivals to the top, texts or emails your assigned cleaners, and gives every cleaner a live phone schedule with zero logins.</p>
+        <p>Connect your calendar export links once. Turn Board reads checkout mornings automatically, pushes tight same-day arrivals to the top, ${SMS_LIVE?"texts or emails":"emails"} your assigned cleaners, and gives every cleaner a live phone schedule with zero logins.</p>
         <div class="land-cta">
           <button class="btn" data-auth-view="signup">Get started free</button>
           <button class="btn subtle" data-auth-view="login">Sign in</button>
@@ -2483,7 +2500,26 @@ function pageLogin(){
         </div>
         <div class="land-feat">
           <h3>Automated alerts &amp; team roles</h3>
-          <p>Send email or SMS alerts when new stays book, route replies to your inbox, and invite co-hosts or read-only owners into your workspace.</p>
+          <p>${SMS_LIVE?"Send email or SMS alerts":"Send email alerts (text alerts coming soon)"} when new stays book, route replies to your inbox, and invite co-hosts or read-only owners into your workspace.</p>
+        </div>
+      </div>
+
+      <div class="land-sec-hd" id="cleaners">
+        <h2>Run a cleaning business? It works for you too.</h2>
+        <p>Turn Board doesn't need to be the host's account. Cleaners use it to see every client's turnovers in one place.</p>
+      </div>
+      <div class="land-grid">
+        <div class="land-feat">
+          <h3>1. Ask each client for their calendar link</h3>
+          <p>Hosts can export a read-only calendar link from Airbnb or Vrbo in a minute. It shows bookings, never guest payments or messages.</p>
+        </div>
+        <div class="land-feat">
+          <h3>2. Add their rentals under their name</h3>
+          <p>Paste each link as a property and tag it with the client it belongs to, then filter your schedule by client whenever you need to.</p>
+        </div>
+        <div class="land-feat">
+          <h3>3. Get every new booking in your inbox</h3>
+          <p>Assign yourself or your crew, and Turn Board emails you as soon as a client's calendar changes. Same-day turnovers go to the top.</p>
         </div>
       </div>
 
@@ -2507,10 +2543,10 @@ function pageLogin(){
         </div>
         <div class="plan-card active">
           <div class="plan-card-hd"><h2>Pro</h2><span class="plan-price">${esc(priceLabel)}</span></div>
-          <p class="plan-sub">For multi-property hosts, co-hosts, and cleaning teams.</p>
+          <p class="plan-sub">For multi-property hosts, co-hosts, and cleaners with several clients.</p>
           <ul class="plan-list">
             <li>Unlimited Airbnb &amp; Vrbo properties</li>
-            <li>500 emails + 250 SMS cleaner alerts / month</li>
+            <li>${SMS_LIVE?"500 emails + 250 SMS cleaner alerts / month":"500 cleaner emails / month · text alerts coming soon"}</li>
             <li>Custom domain &amp; workspace branding</li>
             <li>Team access with Co-host &amp; Viewer roles</li>
           </ul>
@@ -2739,7 +2775,7 @@ async function api(path,body){
 }
 function mapDoors(doors){
   return (doors||[]).map(d=>({
-    id:d.id,name:d.name,who:d.cleaner||d.who||"",minutes:d.minutes||120,
+    id:d.id,name:d.name,client:d.client||"",who:d.cleaner||d.who||"",minutes:d.minutes||120,
     checkoutTime:d.checkout||"11:00",checkinTime:d.checkin||"15:00",
     ics:d.ics||"",failures:d.failures||0,linen:d.linen||null,paused:!!d.paused
   }));
@@ -3021,6 +3057,7 @@ function wire(){
   on("#resetProps",()=>{S.off.clear();render()});
   on(".view-tab",n=>{S.view=n.dataset.v;render()});
   on("[data-urg]",n=>{S.urgency=n.dataset.urg;render()});
+  on("#clientFilter",n=>{S.client=n.value;render()},"change");
   on(".mc[data-day]",n=>{S.sel=S.sel===n.dataset.day?null:n.dataset.day;render()});
   on("#prev",()=>{const[y,m]=S.month.split("-").map(Number);S.month=m===1?`${y-1}-12`:`${y}-${pad(m-1)}`;render()});
   on("#next",()=>{const[y,m]=S.month.split("-").map(Number);S.month=m===12?`${y+1}-01`:`${y}-${pad(m+1)}`;render()});
@@ -3044,7 +3081,7 @@ function wire(){
   });
 
   on("#enterSample",async()=>{ await loadSamplePreview(); S.page="schedule"; render() });
-  on("#exitSample",()=>{ previewSample=false; S.off.clear(); S.q=""; S.urgency="all"; render() });
+  on("#exitSample",()=>{ previewSample=false; S.off.clear(); S.q=""; S.client=""; S.urgency="all"; render() });
   on("#toggleSample",async()=>{
     if(previewSample){ previewSample=false; S.off.clear(); render(); }
     else { await loadSamplePreview(); }
@@ -3104,22 +3141,36 @@ function wire(){
     try{
       if(srv){
         if(!form.ical.trim()) throw new Error("Paste the iCal calendar link.");
-        const j=await api("/api/setup/property",{name:form.name.trim(),who:form.who.trim(),cleaner:form.who.trim(),
+        const j=await api("/api/setup/property",{name:form.name.trim(),client:form.client.trim(),who:form.who.trim(),cleaner:form.who.trim(),
           minutes:+form.minutes||120,checkout:form.co.trim()||"11:00",checkin:form.ci.trim()||"15:00",
           ical:form.ical.trim(),checklist:form.checklist});
         msg.add={text:`${form.name.trim()} added — ${j.calendar.upcoming} upcoming clean${j.calendar.upcoming===1?"":"s"} found.`};
       }else{
         if(!parseFeed(form.ics).length) throw new Error("No calendar events found in that text.");
-        await saveDb("p"+Date.now().toString(36),{name:form.name.trim(),who:form.who.trim(),
+        await saveDb("p"+Date.now().toString(36),{name:form.name.trim(),client:form.client.trim(),who:form.who.trim(),
           minutes:+form.minutes||120,checkoutTime:form.co.trim()||"11:00",checkinTime:form.ci.trim()||"15:00",
           ics:form.ics.trim(),seenUids:null,addedAt:new Date().toISOString()});
         msg.add={text:form.name.trim()+" added."};
       }
       ok=true;
     }catch(e){ msg.add={text:e.message,bad:true} }
-    if(ok){ Object.assign(form,{name:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",checklist:DEFAULT_CHECKLIST_TEXT}); preflight=null; }
+    if(ok){ Object.assign(form,{name:"",client:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",checklist:DEFAULT_CHECKLIST_TEXT}); preflight=null; }
     await refresh();
   });
+
+  on("[data-client-for]",async n=>{
+    const id=n.dataset.clientFor, client=n.value.replace(/\s+/g," ").trim();
+    const p=props.find(x=>x.id===id);
+    if(!p || (p.client||"")===client) return;
+    n.disabled=true;
+    try{
+      await api("/api/setup/property/client",{id,client});
+      p.client=client;
+      if(S.client && !clientList().includes(S.client)) S.client="";
+      msg.add={text:client?`${p.name} is now filed under ${client}.`:`Client removed from ${p.name}.`};
+    }catch(e){ msg.add={text:e.message,bad:true} }
+    await refresh();
+  },"change");
 
   on("[data-del]",async n=>{
     if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm remove";
