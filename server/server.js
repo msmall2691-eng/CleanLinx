@@ -339,7 +339,9 @@ function jobsFor(door, stIn, ctx = singleCtx) {
 }
 
 function allJobs(ctx = singleCtx) {
-  return (ctx.config.doors || []).flatMap(d => jobsFor(d, null, ctx)).sort((a, b) => a.date.localeCompare(b.date));
+  const paused = pausedDoorIds(ctx);
+  return (ctx.config.doors || []).filter(d => !paused.has(d.id))
+    .flatMap(d => jobsFor(d, null, ctx)).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 function notificationSettings(ctx) {
@@ -354,10 +356,21 @@ function notificationSettings(ctx) {
 function currentMonthKey() {
   return new Date().toISOString().slice(0, 7);
 }
+function workspaceOwnerOf(ctx) {
+  return ctx?.workspaceOwner || (ctx?.workspaceId && tenantMgr ? tenantMgr.getUserById(ctx.workspaceId) : ctx?.user);
+}
 function workspacePlan(ctx) {
   if (!HOSTED_MODE) return 'pro';
-  const owner = ctx?.workspaceOwner || (ctx?.workspaceId && tenantMgr ? tenantMgr.getUserById(ctx.workspaceId) : ctx?.user);
-  return owner?.plan === 'pro' ? 'pro' : 'free';
+  return workspaceOwnerOf(ctx)?.plan === 'pro' ? 'pro' : 'free';
+}
+/* Properties beyond the plan's limit, e.g. after a Pro subscription ends.
+   They are kept (nothing is deleted) but not polled, scheduled or alerted
+   until the workspace is Pro again; the earliest-added ones stay active. */
+function pausedDoorIds(ctx) {
+  if (!HOSTED_MODE || workspacePlan(ctx) === 'pro') return new Set();
+  const lim = workspaceOwnerOf(ctx)?.propertyLimit;
+  const limit = Number.isInteger(lim) && lim >= 0 ? lim : FREE_PROPERTY_LIMIT;
+  return new Set((ctx.config.doors || []).slice(limit).map(d => d.id));
 }
 function notificationUsageInfo(ctx) {
   const month = currentMonthKey();
@@ -418,6 +431,9 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
   const settings = notificationSettings(ctx);
   const cleaner = cleanerIn || findCleanerByName(ctx, job.who);
   if (!cleaner) return { ok: false, skipped: true, reason: 'No cleaner profile matched for ' + (job.who || 'this property'), results: [] };
+  if (!isTest && job.doorId && pausedDoorIds(ctx).has(job.doorId)) {
+    return { ok: false, skipped: true, reason: 'Property is paused on the Free plan. Upgrade to Pro to turn it back on.', results: [] };
+  }
   if (trigger === 'auto') {
     if (!settings.enabled) return { ok: false, skipped: true, reason: 'Notifications paused', results: [] };
     if (cleaner.notifyEnabled === false) return { ok: false, skipped: true, reason: 'Notifications disabled for cleaner', results: [] };
@@ -521,7 +537,9 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
 
 async function pollTenant(ctx, fetchImpl = fetch) {
   const out = [];
+  const paused = pausedDoorIds(ctx);
   for (const door of (ctx.config.doors || [])) {
+    if (paused.has(door.id)) continue;
     const r = await pollDoor(door, fetchImpl, ctx);
     out.push({ door: door.name, ...r });
     if (r.changes.length) {
@@ -1170,13 +1188,9 @@ const server = createServer(async (req, res) => {
         });
         if (updated) { syncUserBestEffort(updated); log(`billing: ${updated.id} subscription ${status} -> plan=${updated.plan}`); }
       } else if (type === 'invoice.payment_failed') {
-        const updated = tenantMgr.syncStripeSubscription({
-          stripeCustomerId: obj.customer || null,
-          stripeSubscriptionId: obj.subscription || null,
-          subscriptionStatus: 'past_due',
-          active: false,
-        });
-        if (updated) { syncUserBestEffort(updated); log(`billing: ${updated.id} invoice failed -> plan=${updated.plan}`); }
+        /* Not a downgrade: Stripe keeps retrying, and the subscription
+           events above end access only once it is canceled or unpaid. */
+        log(`billing: invoice payment failed for customer ${obj.customer || '?'}; Stripe will retry`);
       }
       return json(res, 200, { received: true });
     }
@@ -1395,11 +1409,12 @@ const server = createServer(async (req, res) => {
           : { needLogin: true, canSetUp: false });
       }
       const { ctx } = auth;
+      const pausedDoors = pausedDoorIds(ctx);
       const payload = {
         lastPoll: ctx.store.lastPoll,
         doors: (ctx.config.doors || []).map(d => {
           const st = ctx.store.doors[d.id] || {};
-          return { ...d, ical: undefined, ics: st.ics || '',
+          return { ...d, ical: undefined, ics: st.ics || '', paused: pausedDoors.has(d.id),
             checklist: normalizeChecklist(d.checklist),
             events: st.ics ? parseFeed(st.ics).length : 0,
             failures: st.failures || 0, lastOk: st.lastOk || null, linen: st.linen || null };
@@ -1979,7 +1994,7 @@ const server = createServer(async (req, res) => {
         return json(res, 200, { cleaner: { name: c.name }, today: today(), sms,
           branding: { workspaceName: b.workspaceName, accentColor: b.accentColor },
           jobs,
-          doors: (ctx.config.doors || []).filter(d => d.cleaner === c.name)
+          doors: (ctx.config.doors || []).filter(d => d.cleaner === c.name && !pausedDoorIds(ctx).has(d.id))
             .map(d => ({
               id: d.id,
               name: d.name,

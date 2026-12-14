@@ -188,6 +188,7 @@ export async function createCheckoutSession({ user, origin, fetchImpl = fetch })
     'metadata[userId]': user.id,
     'subscription_data[metadata][userId]': user.id,
     allow_promotion_codes: 'true',
+    ...(trialDays() && !user.stripeCustomerId ? { 'subscription_data[trial_period_days]': String(trialDays()) } : {}),
     success_url: `${base}/?billing=success&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${base}/?billing=cancel`,
   };
@@ -252,6 +253,16 @@ export function verifyStripeWebhookSignature(rawBody, sigHeader, secret, nowSec 
   return { ok: true, timestamp };
 }
 
+/* past_due counts as active: Stripe is still retrying the card (Smart
+   Retries run for weeks), so a single declined renewal must not cut a paying
+   host off. Access ends when Stripe gives up and the subscription becomes
+   canceled or unpaid. */
 export function isActiveSubscriptionStatus(status) {
-  return status === 'active' || status === 'trialing';
+  return status === 'active' || status === 'trialing' || status === 'past_due';
+}
+
+/* Optional free trial, off unless STRIPE_TRIAL_DAYS is a positive whole number. */
+export function trialDays() {
+  const n = Number(process.env.STRIPE_TRIAL_DAYS || 0);
+  return Number.isInteger(n) && n > 0 && n <= 90 ? n : 0;
 }

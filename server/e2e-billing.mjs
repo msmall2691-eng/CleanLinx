@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sampleFeed } from './sample-feed.js';
-import { mintLicenseKey } from './billing.js';
+import { mintLicenseKey, createCheckoutSession, isActiveSubscriptionStatus } from './billing.js';
 
 const PORT = 8796;
 const ICAL_PORT = 8896;
@@ -228,6 +228,39 @@ try {
   assert.equal(portal.status, 200, portal.text);
   assert.equal(portal.json.url, 'https://billing.stripe.com/p/session/cus_alice_123');
 
+  // Unit: optional trial is only offered to first-time customers, and status mapping
+  {
+    const saved = { ...process.env };
+    Object.assign(process.env, { STRIPE_PRICE_ID: 'price_x', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_TRIAL_DAYS: '14', PUBLIC_APP_URL: 'https://turn-board.app' });
+    const bodies = [];
+    const fake = async (_u, init) => { bodies.push(String(init.body)); return new Response(JSON.stringify({ id: 'cs_1', url: 'https://checkout.stripe.com/x' }), { status: 200 }); };
+    await createCheckoutSession({ user: { id: 'u_new', email: 'n@example.com' }, fetchImpl: fake });
+    await createCheckoutSession({ user: { id: 'u_old', email: 'o@example.com', stripeCustomerId: 'cus_old' }, fetchImpl: fake });
+    assert.ok(bodies[0].includes('trial_period_days%5D=14') || bodies[0].includes('trial_period_days]=14'), 'trial offered to a new customer');
+    assert.ok(!bodies[1].includes('trial_period_days'), 'no second trial for a returning customer');
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+    Object.assign(process.env, saved);
+    assert.deepEqual(['active', 'trialing', 'past_due', 'unpaid', 'canceled', 'incomplete_expired'].map(isActiveSubscriptionStatus),
+      [true, true, true, false, false, false]);
+  }
+
+  // No free trial unless STRIPE_TRIAL_DAYS is set
+  const coCall = stripeCalls.find(c => c.url.startsWith('/v1/checkout/sessions') && c.method === 'POST');
+  assert.ok(coCall && !coCall.body.includes('trial_period_days'), 'checkout has no trial by default');
+
+  // A failed renewal keeps Pro while Stripe retries (past_due), and a failed invoice alone never downgrades
+  for (const [id, type, object] of [
+    ['evt_pd1', 'invoice.payment_failed', { customer: 'cus_alice_123', subscription: 'sub_alice_123' }],
+    ['evt_pd2', 'customer.subscription.updated', { id: 'sub_alice_123', customer: 'cus_alice_123', status: 'past_due' }],
+  ]) {
+    const ev = JSON.stringify({ id, type, data: { object } });
+    assert.equal((await req('/webhooks/stripe', { method: 'POST', rawBody: ev, headers: { 'Stripe-Signature': signStripe(ev) } })).status, 200);
+    const st = await req('/api/state', { cookie: aliceCookie });
+    assert.equal(st.json.user.plan, 'pro', `${type} must keep Pro while Stripe retries`);
+  }
+  const stRetry = await req('/api/state', { cookie: aliceCookie });
+  assert.ok(stRetry.json.doors.every(d => d.paused === false), 'no property is paused while Pro');
+
   // Subscription cancelled webhook downgrades Alice to Free without deleting existing properties
   const cancelEvent = JSON.stringify({
     id: 'evt_2',
@@ -242,6 +275,11 @@ try {
   const stDown = await req('/api/state', { cookie: aliceCookie });
   assert.equal(stDown.json.user.plan, 'free');
   assert.equal(stDown.json.doors.length, 3, 'Existing properties must never be deleted on downgrade');
+  // Beyond the Free limit, the later properties are paused: kept, but not scheduled or alerted
+  assert.deepEqual(stDown.json.doors.map(d => [d.name, d.paused]), [['Unit 1', false], ['Unit 2', true], ['Unit 3', true]]);
+  const pausedIds = new Set(stDown.json.doors.filter(d => d.paused).map(d => d.id));
+  assert.ok(stDown.json.jobs.every(j => !pausedIds.has(j.doorId)), 'paused properties have no jobs on the schedule');
+  assert.ok(stDown.json.jobs.some(j => j.doorId === stDown.json.doors[0].id), 'the first property keeps its schedule');
   assert.equal((await req('/api/setup/property', {
     method: 'POST', cookie: aliceCookie,
     body: { name: 'Unit 4', ical: `http://127.0.0.1:${ICAL_PORT}/?unit=harbour` },

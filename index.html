@@ -1130,7 +1130,7 @@ function applyBranding(){
   }
 }
 const cleanerByName=(nm)=>!nm?null:activeCleaners().find(c=>c.name.toLowerCase()===nm.trim().toLowerCase())||null;
-const jobsAll=()=>activeProps().flatMap(p=>deriveJobs(p,parseFeed(p.ics)))
+const jobsAll=()=>activeProps().filter(p=>!p.paused).flatMap(p=>deriveJobs(p,parseFeed(p.ics)))
   .sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));
 const jobsShown=()=>{
   const q=S.q.trim().toLowerCase();
@@ -1277,6 +1277,34 @@ function setTopbar(crumb, rightHtml){
 }
 
 /* ===== Schedule Page ===== */
+/* Setup checklist for a new workspace, worked out from what exists, so it
+   ticks itself off and disappears once every step is done. Shown on the
+   empty schedule too, where a new host lands first. */
+function setupChecklist(){
+  if(isSample() || !hostedMode || !currentUser || DEMO || !canWrite() || dismissedSetup) return "";
+  const names=new Set((cleaners||[]).map(c=>c.name));
+  const steps=[
+    {done:props.length>0, go:"props", btn:"Add property", t:"Connect your first Airbnb or Vrbo iCal link"},
+    {done:(cleaners||[]).length>0, go:"notify", btn:"Add cleaner", t:"Add your cleaner's email (and mobile for texts) under Notifications"},
+    {done:props.some(p=>p.who && names.has(p.who)), go:"props", btn:"Assign", t:"Assign that cleaner to the property so alerts reach them"},
+    {done:((notifyState&&notifyState.log)||[]).length>0, go:"notify", btn:"Send test", t:"Send a test alert, then share the cleaner's schedule link"},
+  ];
+  const doneCt=steps.filter(x=>x.done).length;
+  if(doneCt===steps.length) return "";
+  return `<div class="setup-box">
+    <div class="setup-hd">
+      <b>Workspace setup · ${doneCt} of ${steps.length} complete</b>
+      <button type="button" class="btn ghost sm" id="dismissSetup">Dismiss</button>
+    </div>
+    <div class="setup-steps">${steps.map(x=>`
+      <div class="setup-row ${x.done?"done":""}">
+        <span style="display:flex;align-items:center"><span class="st-ic">${x.done?"✓":""}</span>${esc(x.t)}</span>
+        ${x.done?"":`<button type="button" class="btn subtle sm" data-go="${x.go}">${esc(x.btn)}</button>`}
+      </div>`).join("")}
+    </div>
+  </div>`;
+}
+
 function pageSchedule(){
   const list=activeProps();
   const writable=canWrite();
@@ -1295,7 +1323,7 @@ function pageSchedule(){
   </div>`;
 
   if(!list.length){
-    return header + `
+    return header + setupChecklist() + `
       <div class="onboard">
         <div class="onboard-hero">
           <h2>See every turnover in one calm workspace</h2>
@@ -1332,37 +1360,8 @@ function pageSchedule(){
   const sameDayCount=shownUp.filter(j=>j.kind==="sameday").length;
   const nextJob=shownUp[0]||null;
 
-  let h=header;
+  let h=header + setupChecklist();
 
-  // Calm dismissible setup checklist for new hosted workspaces
-  if(!isSample() && hostedMode && currentUser && !dismissedSetup){
-    const s1=props.length>0;
-    const s2=shares.length>0 || cleaners.length>0;
-    const s3=Boolean(currentUser.emailVerified) || (notifyState.log||[]).length>0;
-    const doneCt=[s1,s2,s3].filter(Boolean).length;
-    if(doneCt<3){
-      h+=`<div class="setup-box">
-        <div class="setup-hd">
-          <b>Workspace setup · ${doneCt} of 3 complete</b>
-          <button type="button" class="btn ghost sm" id="dismissSetup">Dismiss</button>
-        </div>
-        <div class="setup-steps">
-          <div class="setup-row ${s1?"done":""}">
-            <span style="display:flex;align-items:center"><span class="st-ic">${s1?"✓":""}</span>Connect your first Airbnb or Vrbo iCal link</span>
-            ${s1?"":`<button type="button" class="btn subtle sm" data-go="props">Add property</button>`}
-          </div>
-          <div class="setup-row ${s2?"done":""}">
-            <span style="display:flex;align-items:center"><span class="st-ic">${s2?"✓":""}</span>Add a cleaner contact or create a live share link</span>
-            ${s2?"":`<button type="button" class="btn subtle sm" data-go="share">Create link</button>`}
-          </div>
-          <div class="setup-row ${s3?"done":""}">
-            <span style="display:flex;align-items:center"><span class="st-ic">${s3?"✓":""}</span>Verify your account email or send a test cleaner alert</span>
-            ${s3?"":`<button type="button" class="btn subtle sm" data-go="account">Verify email</button>`}
-          </div>
-        </div>
-      </div>`;
-    }
-  }
 
   // Metrics strip — clean flat Notion horizontal dividers
   h+=`<div class="metrics">
@@ -1615,7 +1614,13 @@ function pageProps(){
     return h;
   }
 
-  if(atLimit){
+  const pausedCount=props.filter(p=>p.paused).length;
+  if(pausedCount){
+    h+=`<div class="callout">
+      <span><b>${pausedCount} propert${pausedCount===1?"y is":"ies are"} paused</b> — the Free plan includes ${propLimit} active property, so the others aren't being synced, scheduled or alerted. Nothing has been deleted. ${isOwner()?"Upgrade to Pro to turn them back on, or remove properties you no longer need.":"Ask the workspace owner to upgrade to Pro to turn them back on."}</span>
+      ${isOwner()?`<span class="callout-act"><button class="btn sm" data-go="billing">Upgrade to Pro</button></span>`:""}
+    </div>`;
+  } else if(atLimit){
     h+=`<div class="callout">
       <span><b>Free plan limit reached (${propLimit} property)</b> — this workspace's Free plan includes 1 active property. ${isOwner()?"Upgrade to Pro for unlimited properties, or remove your current property below to swap listings.":"Ask the workspace owner to upgrade to Pro for unlimited properties."}</span>
       ${isOwner()?`<span class="callout-act"><button class="btn sm" data-go="billing">Upgrade to Pro</button></span>`:""}
@@ -1636,7 +1641,9 @@ function pageProps(){
 
     <div class="form-grid">
       <div><label class="f" for="fName">Property name</label><input type="text" id="fName" data-f="name" value="${esc(form.name)}" placeholder="Harbour Studio" ${atLimit?"disabled":""}></div>
-      <div><label class="f" for="fWho">Assigned cleaner</label><input type="text" id="fWho" data-f="who" value="${esc(form.who)}" placeholder="Rosa M." ${atLimit?"disabled":""}></div>
+      <div><label class="f" for="fWho">Assigned cleaner</label><input type="text" id="fWho" data-f="who" value="${esc(form.who)}" placeholder="${esc((cleaners[0]&&cleaners[0].name)||"Rosa M.")}" list="cleanerNameList" autocomplete="off" ${atLimit?"disabled":""}>
+        <datalist id="cleanerNameList">${(cleaners||[]).map(c=>`<option value="${esc(c.name)}"></option>`).join("")}</datalist>
+        ${form.who && cleaners.length && !cleaners.some(c=>c.name===form.who.trim())?`<span class="muted" style="font-size:12px">No cleaner contact named "${esc(form.who.trim())}" yet, so no alerts will go out. Pick one from the list or add them under Notifications.</span>`:""}</div>
       <div><label class="f" for="fMin">Clean time (min)</label><input type="number" id="fMin" data-f="minutes" value="${esc(form.minutes)}" min="15" step="15" ${atLimit?"disabled":""}></div>
       <div><label class="f" for="fCo">Checkout time</label><input type="text" id="fCo" data-f="co" value="${esc(form.co)}" placeholder="11:00" ${atLimit?"disabled":""}></div>
       <div><label class="f" for="fCi">Next check-in</label><input type="text" id="fCi" data-f="ci" value="${esc(form.ci)}" placeholder="15:00" ${atLimit?"disabled":""}></div>
@@ -1703,7 +1710,9 @@ function propTable(){
     </tr></thead>
     <tbody>${list.map((p,i)=>{
       const ev=parseFeed(p.ics), up=deriveJobs(p,ev).filter(j=>j.date>=TODAY);
-      const status=p.failures
+      const status=p.paused
+        ? `<span class="muted" title="Paused on the Free plan. Upgrade to Pro to turn it back on.">Paused · Free plan</span>`
+        : p.failures
         ? `<span class="urg-hot">${p.failures} failed check${p.failures===1?"":"s"}</span>`
         : `<span class="urg-ok">Synced</span>`;
       return `<tr>
@@ -2730,7 +2739,7 @@ function mapDoors(doors){
   return (doors||[]).map(d=>({
     id:d.id,name:d.name,who:d.cleaner||d.who||"",minutes:d.minutes||120,
     checkoutTime:d.checkout||"11:00",checkinTime:d.checkin||"15:00",
-    ics:d.ics||"",failures:d.failures||0,linen:d.linen||null
+    ics:d.ics||"",failures:d.failures||0,linen:d.linen||null,paused:!!d.paused
   }));
 }
 async function loadServer(){
@@ -3084,6 +3093,10 @@ function wire(){
   on("#add",async n=>{
     for(const i of document.querySelectorAll("[data-f]")) form[i.dataset.f]=i.value;
     if(!form.name.trim()){msg.add={text:"Give the property a name first.",bad:true};render();return}
+    // "rosa m" and "Rosa M. " should still reach the Rosa M. contact.
+    const typedWho=form.who.trim().replace(/\s+/g," ");
+    const matchWho=(cleaners||[]).find(c=>c.name.toLowerCase()===typedWho.toLowerCase());
+    form.who=matchWho?matchWho.name:typedWho;
     n.disabled=true; n.textContent="Checking feed…"; delete msg.add;
     let ok=false;
     try{
