@@ -1459,7 +1459,7 @@ function pageSchedule(){
         const L=dayTitle(j.date);
         const comp=(!isSample()?completions:{})[j.id]||null;
         const urg=comp
-          ? `<span class="urg-ok">Done · ${esc(fmtClock(comp.completedAt))}</span>${comp.photoDataUrl?` <button type="button" class="link-btn" data-view-photo="${esc(j.id)}">Photo</button>`:""}`
+          ? `<span class="urg-ok">Done · ${esc(fmtClock(comp.completedAt))}</span>${(comp.hasPhoto||comp.photoDataUrl)?` <button type="button" class="link-btn" data-view-photo="${esc(j.id)}">Photo</button>`:""}`
           : j.kind==="sameday"
             ? `<span class="urg-hot">Same-day · Guest arrives ${esc(j.to)}</span>`
             : `<span class="urg-ok">${j.slack==null?"Open · No arrival scheduled":j.slack+" day"+(j.slack===1?"":"s")+" clear"}</span>`;
@@ -1562,7 +1562,7 @@ function jobRow(j){
     ? `<div class="job-done">
         <span>Confirmed by ${esc(comp.cleanerName||j.who||"cleaner")}${doneTot?` · ${doneOk}/${doneTot} checklist`:""}</span>
         ${comp.note?`<span class="job-done-note">“${esc(comp.note)}”</span>`:""}
-        ${comp.photoDataUrl?`<button type="button" class="link-btn" data-view-photo="${esc(j.id)}">View proof photo</button>`:""}
+        ${(comp.hasPhoto||comp.photoDataUrl)?`<button type="button" class="link-btn" data-view-photo="${esc(j.id)}">View proof photo</button>`:""}
       </div>`
     : "";
   const act=notifyActionCell(j);
@@ -2986,14 +2986,22 @@ function wire(){
     render();
   });
   on("[data-view-photo]",n=>{
-    const c=completions[n.dataset.viewPhoto];
-    if(!c || !c.photoDataUrl) return;
-    photoModal={
-      src:c.photoDataUrl,
-      title:`${c.doorName||"Turnover"} · ${c.date||""}`,
-      meta:`Confirmed by ${c.cleanerName||"cleaner"} at ${fmtClock(c.completedAt)}${c.note?" — "+c.note:""}`
+    const jobId=n.dataset.viewPhoto;
+    const c=completions[jobId];
+    if(!c || !(c.hasPhoto||c.photoDataUrl)) return;
+    const show=src=>{
+      photoModal={
+        src,
+        title:`${c.doorName||"Turnover"} · ${c.date||""}`,
+        meta:`Confirmed by ${c.cleanerName||"cleaner"} at ${fmtClock(c.completedAt)}${c.note?" — "+c.note:""}`
+      };
+      render();
     };
-    render();
+    if(c.photoDataUrl) return show(c.photoDataUrl);
+    fetch("/api/completion-photo?job="+encodeURIComponent(jobId),{cache:"no-store",headers:authHeaders()})
+      .then(r=>r.ok?r.json():null)
+      .then(d=>{ if(d&&d.photoDataUrl){ c.photoDataUrl=d.photoDataUrl; show(d.photoDataUrl) } })
+      .catch(()=>{});
   });
   on("#closePhoto",()=>{ photoModal=null; render() });
   const pb=el("#photoBackdrop");

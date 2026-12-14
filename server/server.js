@@ -66,6 +66,8 @@ import {
   syncSmsOptOutToSql,
   removeSmsOptOutFromSql,
   hydrateFromSql,
+  ensureSqlSchema,
+  storeJsonForSql,
 } from './pg-store.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -114,7 +116,18 @@ function normalizeChecklist(raw) {
   const clean = arr.map(s => String(s || '').trim().slice(0, 120)).filter(Boolean).slice(0, 20);
   return clean.length ? clean : [...DEFAULT_CHECKLIST];
 }
-function buildWorkspaceSnapshot(ctx) {
+/* Proof photos are large base64 strings. Lists sent to the board, synced to
+   Postgres, or saved as backups carry a hasPhoto flag instead; the image itself
+   is fetched one at a time from /api/completion-photo. */
+function withoutPhoto(comp) {
+  if (!comp || typeof comp !== 'object') return comp;
+  const { photoDataUrl, sqlSynced, ...rest } = comp;
+  return { ...rest, hasPhoto: Boolean(photoDataUrl || comp.hasPhoto) };
+}
+function withoutPhotos(completions) {
+  return Object.fromEntries(Object.entries(completions || {}).map(([k, v]) => [k, withoutPhoto(v)]));
+}
+function buildWorkspaceSnapshot(ctx, { includePhotos = true } = {}) {
   const safeConfig = {
     timezone: ctx.config.timezone || 'America/New_York',
     pollMinutes: ctx.config.pollMinutes || 30,
@@ -135,7 +148,7 @@ function buildWorkspaceSnapshot(ctx) {
   };
   const safeStore = {
     lastPoll: ctx.store.lastPoll || null,
-    completions: ctx.store.completions || {},
+    completions: includePhotos ? (ctx.store.completions || {}) : withoutPhotos(ctx.store.completions),
     doors: Object.fromEntries(
       Object.entries(ctx.store.doors || {}).map(([k, v]) => [k, {
         lastOk: v?.lastOk || null,
@@ -166,8 +179,31 @@ function syncUserBestEffort(user) {
     authJson: raw,
   }).catch(e => log('sql user sync warning:', e.message));
 }
+/* Writes a completion row and marks it sqlSynced once Postgres confirms, so
+   the workspace row can then drop its copy of the photo. */
+const completionWritesInFlight = new Set();
+function recordCompletionBestEffort(ctx, comp) {
+  if (!HOSTED_MODE || !isSqlConfigured() || !ctx?.workspaceId || !comp?.jobId) return;
+  const key = ctx.workspaceId + '\n' + comp.jobId;
+  if (completionWritesInFlight.has(key)) return;
+  completionWritesInFlight.add(key);
+  const { sqlSynced, hasPhoto, checklist, ...fields } = comp;
+  recordCompletionInSql({ workspaceId: ctx.workspaceId, ...fields, checklistJson: checklist || [] })
+    .then(() => {
+      if (ctx.store.completions?.[comp.jobId] === comp && !comp.sqlSynced) {
+        comp.sqlSynced = true;
+        ctx.saveStore();
+      }
+    })
+    .catch(e => log('sql completion sync warning:', e.message))
+    .finally(() => completionWritesInFlight.delete(key));
+}
 function syncWorkspaceBestEffort(ctx) {
   if (!HOSTED_MODE || !isSqlConfigured() || !ctx?.workspaceId) return;
+  // Backfill completions whose row never reached Postgres, or is stale.
+  for (const comp of Object.values(ctx.store.completions || {})) {
+    if (comp && !comp.sqlSynced) recordCompletionBestEffort(ctx, comp);
+  }
   const owner = tenantMgr?.getRawUserById(ctx.workspaceId);
   if (!owner) return;
   const b = ctx.config.branding || {};
@@ -179,11 +215,16 @@ function syncWorkspaceBestEffort(ctx) {
     customDomain: String(b.customDomain || '').trim(),
     plan: owner.plan === 'pro' ? 'pro' : 'free',
     configJson: ctx.config,
-    storeJson: ctx.store,
+    storeJson: storeJsonForSql(ctx.store),
   }).catch(e => log('sql workspace sync warning:', e.message));
 }
 
 if (HOSTED_MODE && isSqlConfigured()) {
+  try {
+    await ensureSqlSchema();
+  } catch (e) {
+    log('sql schema setup warning:', e.message);
+  }
   try {
     const hr = await hydrateFromSql({
       dataDir: DATA_DIR,
@@ -1033,7 +1074,7 @@ const server = createServer(async (req, res) => {
         if (!isWorkspaceOwner(ctx)) {
           return json(res, 403, { error: 'Only the workspace owner can create workspace backups.' });
         }
-        const snapshot = buildWorkspaceSnapshot(ctx);
+        const snapshot = buildWorkspaceSnapshot(ctx, { includePhotos: false });
         const localRec = tenantMgr.createLocalBackup(ctx.workspaceId, 'manual', snapshot);
         if (isSqlConfigured()) {
           createBackupInSql({ workspaceId: ctx.workspaceId, trigger: 'manual', snapshotJson: snapshot })
@@ -1311,6 +1352,16 @@ const server = createServer(async (req, res) => {
       return res.end(text);
     }
 
+    /* ---- One proof photo, loaded on demand by the board ---- */
+    if (url.pathname === '/api/completion-photo' && req.method === 'GET') {
+      const auth = getAdminContext(req);
+      if (!auth.ok) return json(res, 401, { error: 'Sign in to view photos.' });
+      const comp = (auth.ctx.store.completions || {})[String(url.searchParams.get('job') || '')];
+      if (!comp || !comp.photoDataUrl) return json(res, 404, { error: 'No photo for that turnover.' });
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+      return json(res, 200, { ok: true, photoDataUrl: comp.photoDataUrl });
+    }
+
     /* ---- Authenticated dashboard state ---- */
     if (url.pathname === '/api/state') {
       const auth = getAdminContext(req);
@@ -1330,7 +1381,7 @@ const server = createServer(async (req, res) => {
             failures: st.failures || 0, lastOk: st.lastOk || null, linen: st.linen || null };
         }),
         jobs: allJobs(ctx).filter(j => j.date >= today()),
-        completions: ctx.store.completions || {},
+        completions: withoutPhotos(ctx.store.completions),
         changes: (ctx.store.changes || []).slice(0, 50),
         cleaners: (ctx.config.cleaners || []).map(c => ({
           name: c.name,
@@ -1883,6 +1934,8 @@ const server = createServer(async (req, res) => {
         const jobs = jobsForCleaner(ctx, c.name, 4).map(j => ({
           ...j,
           checklist: normalizeChecklist(doorMap.get(j.doorId)?.checklist),
+          // Kept whole: the cleaner page edits completions in place and must
+          // resubmit the existing photo. This list is only the next few jobs.
           completion: completions[j.id] || null,
         }));
         return json(res, 200, { cleaner: { name: c.name }, today: today(),
@@ -1917,7 +1970,7 @@ const server = createServer(async (req, res) => {
           delete ctx.store.completions[jobId];
           ctx.saveStore();
           if (HOSTED_MODE && isSqlConfigured()) {
-            deleteCompletionInSql(jobId).catch(e => log('sql completion delete warning:', e.message));
+            deleteCompletionInSql(ctx.workspaceId, jobId).catch(e => log('sql completion delete warning:', e.message));
           }
           return json(res, 200, { ok: true, completion: null });
         }
@@ -1946,13 +1999,7 @@ const server = createServer(async (req, res) => {
         };
         ctx.store.completions[jobId] = completion;
         ctx.saveStore();
-        if (HOSTED_MODE && isSqlConfigured()) {
-          recordCompletionInSql({
-            workspaceId: ctx.workspaceId,
-            ...completion,
-            checklistJson: cleanChecklist,
-          }).catch(e => log('sql completion sync warning:', e.message));
-        }
+        recordCompletionBestEffort(ctx, completion);
         log(`completion: ${door.name} (${completion.date}) marked done by ${c.name}`);
         return json(res, 200, { ok: true, completion });
       }
@@ -2077,7 +2124,7 @@ if (has('--once')) {
         try {
           const ctx = tenantMgr.getTenant(userId);
           if (!(ctx.config.doors || []).length) continue;
-          const snapshot = buildWorkspaceSnapshot(ctx);
+          const snapshot = buildWorkspaceSnapshot(ctx, { includePhotos: false });
           tenantMgr.createLocalBackup(userId, 'auto', snapshot);
           if (isSqlConfigured()) {
             createBackupInSql({ workspaceId: userId, trigger: 'auto', snapshotJson: snapshot })

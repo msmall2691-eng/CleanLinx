@@ -27,7 +27,7 @@ import {
   verifyTwilioWebhookSignature,
   createSmsOptOutStore,
 } from './notify.js';
-import { hydrateFromSql } from './pg-store.js';
+import { hydrateFromSql, storeJsonForSql } from './pg-store.js';
 import { createTenantManager } from './tenants.js';
 import { mintLicenseKey } from './billing.js';
 
@@ -181,7 +181,17 @@ const mockDb = {
               members: [],
               branding: { workspaceName: 'Hydrated Villa Group', accentColor: '#1f6feb', customDomain: '' },
             },
-            storeJson: { doors: {}, changes: [], lastPoll: null, completions: {} },
+            storeJson: { doors: {}, changes: [], lastPoll: null, completions: {
+              'job-hyd-1': { jobId: 'job-hyd-1', doorId: 'villa1', doorName: 'Hydrated Villa', date: '2026-07-10',
+                cleanerName: 'Rosa M.', checklist: [], note: 'Ready early', hasPhoto: true,
+                completedAt: '2026-07-10T13:00:00.000Z' },
+              'job-hyd-new': { jobId: 'job-hyd-new', doorId: 'villa1', doorName: 'Hydrated Villa', date: '2026-07-11',
+                cleanerName: 'Rosa M.', checklist: [], note: '', photoDataUrl: 'data:image/png;base64,TkVX',
+                completedAt: '2026-07-11T13:00:00.000Z' },
+              'job-hyd-rm': { jobId: 'job-hyd-rm', doorId: 'villa1', doorName: 'Hydrated Villa', date: '2026-07-12',
+                cleanerName: 'Rosa M.', checklist: [], note: '', hasPhoto: false,
+                completedAt: '2026-07-12T13:00:00.000Z' },
+            } },
           }]);
         }
         if (name === 'turnover_completions') {
@@ -194,9 +204,13 @@ const mockDb = {
             cleanerName: 'Rosa M.',
             checklistJson: [{ text: 'Beds made', done: true }],
             note: 'Ready early',
-            photoDataUrl: '',
+            photoDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
             completedAt: new Date('2026-07-10T13:00:00Z'),
-          }]);
+          }, ...['job-hyd-new', 'job-hyd-rm'].map(jobId => ({
+            workspaceId: hydUserId, jobId, doorId: 'villa1', doorName: 'Hydrated Villa', date: '2026-07-11',
+            cleanerName: 'Rosa M.', checklistJson: [], note: '', photoDataUrl: 'data:image/png;base64,T0xE',
+            completedAt: new Date('2026-07-11T13:00:00Z'),
+          }))]);
         }
         if (name === 'sms_opt_outs') {
           return Promise.resolve([{
@@ -226,6 +240,29 @@ ok(restoredTenant.config.doors.length === 1 && restoredTenant.config.doors[0].na
   'restored tenant properties loaded');
 ok(restoredTenant.store.completions['job-hyd-1']?.note === 'Ready early',
   'restored turnover completions merged from PostgreSQL');
+ok(restoredTenant.store.completions['job-hyd-1']?.photoDataUrl === 'data:image/png;base64,iVBORw0KGgo='
+  && restoredTenant.store.completions['job-hyd-1']?.hasPhoto === undefined,
+  'restore fills proof photos from turnover_completions into photo-less store_json');
+ok(restoredTenant.store.completions['job-hyd-1']?.sqlSynced === true,
+  'completions restored from turnover_completions are marked sqlSynced');
+ok(restoredTenant.store.completions['job-hyd-new']?.photoDataUrl === 'data:image/png;base64,TkVX'
+  && !restoredTenant.store.completions['job-hyd-new']?.sqlSynced,
+  'restore keeps an unsynced replacement photo over the stale row and leaves it for backfill');
+ok(!restoredTenant.store.completions['job-hyd-rm']?.photoDataUrl
+  && !restoredTenant.store.completions['job-hyd-rm']?.sqlSynced,
+  'restore does not bring back a removed photo from a stale row');
+{
+  const sj = storeJsonForSql({ completions: {
+    a: { jobId: 'a', photoDataUrl: 'data:image/png;base64,AA', sqlSynced: true },
+    b: { jobId: 'b', photoDataUrl: 'data:image/png;base64,BB' },
+    c: { jobId: 'c', note: 'no photo' },
+  } });
+  ok(sj.completions.a.photoDataUrl === undefined && sj.completions.a.hasPhoto === true,
+    'store_json drops photos already confirmed in turnover_completions');
+  ok(sj.completions.b.photoDataUrl === 'data:image/png;base64,BB',
+    'store_json keeps photos not yet confirmed in turnover_completions');
+  ok(sj.completions.c.hasPhoto === false, 'store_json marks completions without photos');
+}
 const restoredOptOutStore = createSmsOptOutStore(hydDataDir);
 ok(restoredOptOutStore.isOptedOut('+15559990000') === true,
   'restored SMS opt-out list blocks opted-out phone');

@@ -1,4 +1,4 @@
-import { boolean, jsonb, pgTable, serial, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, jsonb, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -28,7 +28,7 @@ export const workspaces = pgTable('workspaces', {
 export const turnoverCompletions = pgTable('turnover_completions', {
   id: serial('id').primaryKey(),
   workspaceId: text('workspace_id').notNull(),
-  jobId: text('job_id').notNull().unique(),
+  jobId: text('job_id').notNull(),
   doorId: text('door_id').notNull(),
   doorName: text('door_name').notNull(),
   date: text('date').notNull(),
@@ -37,7 +37,9 @@ export const turnoverCompletions = pgTable('turnover_completions', {
   note: text('note').notNull().default(''),
   photoDataUrl: text('photo_data_url').notNull().default(''),
   completedAt: timestamp('completed_at').defaultNow().notNull(),
-});
+}, (t) => [
+  uniqueIndex('turnover_completions_workspace_job_idx').on(t.workspaceId, t.jobId),
+]);
 
 export const workspaceBackups = pgTable('workspace_backups', {
   id: serial('id').primaryKey(),
