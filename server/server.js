@@ -21,6 +21,7 @@ import { parseFeed, deriveJobs } from '../turnover-core.js';
 import { pushShifts } from './connecteam.js';
 import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
 import { safeFetchIcal } from './ssrf.js';
+import { feedDue } from './feed-backoff.js';
 import {
   PLAN_QUOTAS,
   isValidEmail,
@@ -284,6 +285,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 /* ---------- polling & jobs (tenant-scoped) ---------- */
 async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx) {
   const st = ctx.store.doors[door.id] ||= { seenUids: null, ics: '', failures: 0, lastOk: null, linen: null };
+  st.lastTry = new Date().toISOString();
   try {
     const r = await safeFetchIcal(door.ical, {
       fetchImpl,
@@ -541,11 +543,14 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
   return { ok: results.some(r => r.ok), skipped: false, results };
 }
 
-async function pollTenant(ctx, fetchImpl = fetch) {
+async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
   const out = [];
   const paused = pausedDoorIds(ctx);
   for (const door of (ctx.config.doors || [])) {
     if (paused.has(door.id)) continue;
+    // Scheduled syncs pace links that keep failing (see feed-backoff.js);
+    // a manual sync always tries.
+    if (scheduled && !feedDue(ctx.store.doors[door.id])) continue;
     const r = await pollDoor(door, fetchImpl, ctx);
     out.push({ door: door.name, ...r });
     if (r.changes.length) {
@@ -574,18 +579,18 @@ async function pollTenant(ctx, fetchImpl = fetch) {
   return out;
 }
 
-async function pollAll(fetchImpl = fetch) {
+async function pollAll(fetchImpl = fetch, opts = {}) {
   if (HOSTED_MODE) {
     const all = [];
     for (const userId of tenantMgr.listUserIds()) {
       const ctx = tenantMgr.getTenant(userId);
       if ((ctx.config.doors || []).length) {
-        all.push(...(await pollTenant(ctx, fetchImpl)));
+        all.push(...(await pollTenant(ctx, fetchImpl, opts)));
       }
     }
     return all;
   }
-  return pollTenant(singleCtx, fetchImpl);
+  return pollTenant(singleCtx, fetchImpl, opts);
 }
 
 async function syncConnecteam({ dryRun = DRY, fetchImpl = fetch, ctx = singleCtx } = {}) {
@@ -2240,8 +2245,8 @@ if (has('--once')) {
       else log('settings open on this computer only — set ADMIN_PASSWORD or HOSTED_MODE=true before hosting');
     }
   });
-  await pollAll();
-  setInterval(() => pollAll().catch(e => log('poll error', e.message)), every);
+  await pollAll(fetch, { scheduled: true });
+  setInterval(() => pollAll(fetch, { scheduled: true }).catch(e => log('poll error', e.message)), every);
   if (HOSTED_MODE) {
     // Periodic automated workspace snapshots every 6 hours (never runs on startup).
     setInterval(() => {
