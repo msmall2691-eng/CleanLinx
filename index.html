@@ -2998,7 +2998,7 @@ function wire(){
       render();
     };
     if(c.photoDataUrl) return show(c.photoDataUrl);
-    fetch("/api/completion-photo?job="+encodeURIComponent(jobId),{cache:"no-store"})
+    fetch("/api/completion-photo?job="+encodeURIComponent(jobId),{cache:"no-store",headers:authHeaders()})
       .then(r=>r.ok?r.json():null)
       .then(d=>{ if(d&&d.photoDataUrl){ c.photoDataUrl=d.photoDataUrl; show(d.photoDataUrl) } })
       .catch(()=>{});

@@ -5,8 +5,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { desc, eq } from 'drizzle-orm';
-import { boolean, jsonb, pgTable, serial, text, timestamp } from 'drizzle-orm/pg-core';
+import { and, desc, eq } from 'drizzle-orm';
+import { boolean, jsonb, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 import { initializeApp, getApps, getApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
@@ -44,7 +44,7 @@ export const workspacesTable = pgTable('workspaces', {
 export const turnoverCompletionsTable = pgTable('turnover_completions', {
   id: serial('id').primaryKey(),
   workspaceId: text('workspace_id').notNull(),
-  jobId: text('job_id').notNull().unique(),
+  jobId: text('job_id').notNull(),
   doorId: text('door_id').notNull(),
   doorName: text('door_name').notNull(),
   date: text('date').notNull(),
@@ -53,7 +53,11 @@ export const turnoverCompletionsTable = pgTable('turnover_completions', {
   note: text('note').notNull().default(''),
   photoDataUrl: text('photo_data_url').notNull().default(''),
   completedAt: timestamp('completed_at').defaultNow().notNull(),
-});
+}, (t) => [
+  // Job IDs are `${propertyId}:${eventUid}`, so two workspaces importing the
+  // same calendar can share one. Unique per workspace, never globally.
+  uniqueIndex('turnover_completions_workspace_job_idx').on(t.workspaceId, t.jobId),
+]);
 
 export const workspaceBackupsTable = pgTable('workspace_backups', {
   id: serial('id').primaryKey(),
@@ -144,7 +148,7 @@ export async function ensureSqlSchema() {
     CREATE TABLE IF NOT EXISTS turnover_completions (
       id serial PRIMARY KEY,
       workspace_id text NOT NULL,
-      job_id text NOT NULL UNIQUE,
+      job_id text NOT NULL,
       door_id text NOT NULL,
       door_name text NOT NULL,
       date text NOT NULL,
@@ -154,7 +158,9 @@ export async function ensureSqlSchema() {
       photo_data_url text NOT NULL DEFAULT '',
       completed_at timestamp NOT NULL DEFAULT now()
     );
-    CREATE INDEX IF NOT EXISTS turnover_completions_workspace_idx ON turnover_completions (workspace_id);
+    ALTER TABLE turnover_completions DROP CONSTRAINT IF EXISTS turnover_completions_job_id_unique;
+    ALTER TABLE turnover_completions DROP CONSTRAINT IF EXISTS turnover_completions_job_id_key;
+    CREATE UNIQUE INDEX IF NOT EXISTS turnover_completions_workspace_job_idx ON turnover_completions (workspace_id, job_id);
     CREATE TABLE IF NOT EXISTS workspace_backups (
       id serial PRIMARY KEY,
       workspace_id text NOT NULL,
@@ -317,7 +323,7 @@ export async function recordCompletionInSql({ workspaceId, jobId, doorId, doorNa
         completedAt: new Date(),
       })
       .onConflictDoUpdate({
-        target: turnoverCompletionsTable.jobId,
+        target: [turnoverCompletionsTable.workspaceId, turnoverCompletionsTable.jobId],
         set: {
           checklistJson,
           note,
@@ -334,11 +340,14 @@ export async function recordCompletionInSql({ workspaceId, jobId, doorId, doorNa
   }
 }
 
-export async function deleteCompletionInSql(jobId) {
+export async function deleteCompletionInSql(workspaceId, jobId) {
   const db = getDb();
   if (!db) return;
   try {
-    await db.delete(turnoverCompletionsTable).where(eq(turnoverCompletionsTable.jobId, jobId));
+    await db.delete(turnoverCompletionsTable).where(and(
+      eq(turnoverCompletionsTable.workspaceId, workspaceId),
+      eq(turnoverCompletionsTable.jobId, jobId),
+    ));
   } catch (error) {
     console.error('Database completion delete failed:', error);
     throw new Error('Database write failed. Please try again later.', { cause: error });

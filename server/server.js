@@ -1946,7 +1946,7 @@ const server = createServer(async (req, res) => {
           delete ctx.store.completions[jobId];
           ctx.saveStore();
           if (HOSTED_MODE && isSqlConfigured()) {
-            deleteCompletionInSql(jobId).catch(e => log('sql completion delete warning:', e.message));
+            deleteCompletionInSql(ctx.workspaceId, jobId).catch(e => log('sql completion delete warning:', e.message));
           }
           return json(res, 200, { ok: true, completion: null });
         }
