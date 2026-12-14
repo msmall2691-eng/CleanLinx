@@ -67,6 +67,7 @@ import {
   removeSmsOptOutFromSql,
   hydrateFromSql,
   ensureSqlSchema,
+  storeJsonForSql,
 } from './pg-store.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -120,7 +121,7 @@ function normalizeChecklist(raw) {
    is fetched one at a time from /api/completion-photo. */
 function withoutPhoto(comp) {
   if (!comp || typeof comp !== 'object') return comp;
-  const { photoDataUrl, ...rest } = comp;
+  const { photoDataUrl, sqlSynced, ...rest } = comp;
   return { ...rest, hasPhoto: Boolean(photoDataUrl || comp.hasPhoto) };
 }
 function withoutPhotos(completions) {
@@ -178,8 +179,31 @@ function syncUserBestEffort(user) {
     authJson: raw,
   }).catch(e => log('sql user sync warning:', e.message));
 }
+/* Writes a completion row and marks it sqlSynced once Postgres confirms, so
+   the workspace row can then drop its copy of the photo. */
+const completionWritesInFlight = new Set();
+function recordCompletionBestEffort(ctx, comp) {
+  if (!HOSTED_MODE || !isSqlConfigured() || !ctx?.workspaceId || !comp?.jobId) return;
+  const key = ctx.workspaceId + '\n' + comp.jobId;
+  if (completionWritesInFlight.has(key)) return;
+  completionWritesInFlight.add(key);
+  const { sqlSynced, hasPhoto, checklist, ...fields } = comp;
+  recordCompletionInSql({ workspaceId: ctx.workspaceId, ...fields, checklistJson: checklist || [] })
+    .then(() => {
+      if (ctx.store.completions?.[comp.jobId] === comp && !comp.sqlSynced) {
+        comp.sqlSynced = true;
+        ctx.saveStore();
+      }
+    })
+    .catch(e => log('sql completion sync warning:', e.message))
+    .finally(() => completionWritesInFlight.delete(key));
+}
 function syncWorkspaceBestEffort(ctx) {
   if (!HOSTED_MODE || !isSqlConfigured() || !ctx?.workspaceId) return;
+  // Backfill photos whose completion row never reached Postgres.
+  for (const comp of Object.values(ctx.store.completions || {})) {
+    if (comp?.photoDataUrl && !comp.sqlSynced) recordCompletionBestEffort(ctx, comp);
+  }
   const owner = tenantMgr?.getRawUserById(ctx.workspaceId);
   if (!owner) return;
   const b = ctx.config.branding || {};
@@ -191,7 +215,7 @@ function syncWorkspaceBestEffort(ctx) {
     customDomain: String(b.customDomain || '').trim(),
     plan: owner.plan === 'pro' ? 'pro' : 'free',
     configJson: ctx.config,
-    storeJson: { ...ctx.store, completions: withoutPhotos(ctx.store.completions) },
+    storeJson: storeJsonForSql(ctx.store),
   }).catch(e => log('sql workspace sync warning:', e.message));
 }
 
@@ -1975,13 +1999,7 @@ const server = createServer(async (req, res) => {
         };
         ctx.store.completions[jobId] = completion;
         ctx.saveStore();
-        if (HOSTED_MODE && isSqlConfigured()) {
-          recordCompletionInSql({
-            workspaceId: ctx.workspaceId,
-            ...completion,
-            checklistJson: cleanChecklist,
-          }).catch(e => log('sql completion sync warning:', e.message));
-        }
+        recordCompletionBestEffort(ctx, completion);
         log(`completion: ${door.name} (${completion.date}) marked done by ${c.name}`);
         return json(res, 200, { ok: true, completion });
       }

@@ -27,7 +27,7 @@ import {
   verifyTwilioWebhookSignature,
   createSmsOptOutStore,
 } from './notify.js';
-import { hydrateFromSql } from './pg-store.js';
+import { hydrateFromSql, storeJsonForSql } from './pg-store.js';
 import { createTenantManager } from './tenants.js';
 import { mintLicenseKey } from './billing.js';
 
@@ -233,6 +233,20 @@ ok(restoredTenant.store.completions['job-hyd-1']?.note === 'Ready early',
 ok(restoredTenant.store.completions['job-hyd-1']?.photoDataUrl === 'data:image/png;base64,iVBORw0KGgo='
   && restoredTenant.store.completions['job-hyd-1']?.hasPhoto === undefined,
   'restore fills proof photos from turnover_completions into photo-less store_json');
+ok(restoredTenant.store.completions['job-hyd-1']?.sqlSynced === true,
+  'completions restored from turnover_completions are marked sqlSynced');
+{
+  const sj = storeJsonForSql({ completions: {
+    a: { jobId: 'a', photoDataUrl: 'data:image/png;base64,AA', sqlSynced: true },
+    b: { jobId: 'b', photoDataUrl: 'data:image/png;base64,BB' },
+    c: { jobId: 'c', note: 'no photo' },
+  } });
+  ok(sj.completions.a.photoDataUrl === undefined && sj.completions.a.hasPhoto === true,
+    'store_json drops photos already confirmed in turnover_completions');
+  ok(sj.completions.b.photoDataUrl === 'data:image/png;base64,BB',
+    'store_json keeps photos not yet confirmed in turnover_completions');
+  ok(sj.completions.c.hasPhoto === false, 'store_json marks completions without photos');
+}
 const restoredOptOutStore = createSmsOptOutStore(hydDataDir);
 ok(restoredOptOutStore.isOptedOut('+15559990000') === true,
   'restored SMS opt-out list blocks opted-out phone');

@@ -16,6 +16,20 @@ const { Pool } = pg;
 const USER_ID_RE = /^u_[a-f0-9]{16}$/;
 export const SQL_BACKUP_KEEP = 30;
 
+/* What goes into workspaces.store_json. A photo is left out only once its
+   completion row is confirmed in turnover_completions (sqlSynced); until then
+   the workspace row keeps it so restore can never lose it. */
+export function storeJsonForSql(store) {
+  const completions = {};
+  for (const [id, c] of Object.entries(store?.completions || {})) {
+    if (!c || typeof c !== 'object') continue;
+    if (c.photoDataUrl && !c.sqlSynced) { completions[id] = c; continue; }
+    const { photoDataUrl, ...rest } = c;
+    completions[id] = { ...rest, hasPhoto: Boolean(photoDataUrl || c.hasPhoto) };
+  }
+  return { ...(store || {}), completions };
+}
+
 export const usersTable = pgTable('users', {
   id: serial('id').primaryKey(),
   uid: text('uid').notNull().unique(),
@@ -620,6 +634,7 @@ export async function hydrateFromSql({
           // store_json is synced without photos; the photo lives in turnover_completions.
           if (!existing.photoDataUrl && comp.photoDataUrl) existing.photoDataUrl = comp.photoDataUrl;
           delete existing.hasPhoto;
+          existing.sqlSynced = true;
           continue;
         }
         {
@@ -633,6 +648,7 @@ export async function hydrateFromSql({
             note: comp.note || '',
             photoDataUrl: comp.photoDataUrl || '',
             completedAt: comp.completedAt ? new Date(comp.completedAt).toISOString() : new Date().toISOString(),
+            sqlSynced: true,
           };
         }
       }
