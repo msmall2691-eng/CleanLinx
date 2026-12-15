@@ -5,7 +5,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Notion-inspired workspace: crisp paper canvas, calm warm-neutral sidebar,
    hairline 1px structure, unboxed inline metadata, and clear turnover urgency. */
@@ -33,8 +33,8 @@
   --hot-rule:#f4c7c5;
   --s0:2px; --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
   --r1:4px; --r2:6px; --r3:8px;
-  --fh:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --fb:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fh:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fb:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --fm:"IBM Plex Mono",ui-monospace,monospace;
   --ease:cubic-bezier(0.16,1,0.3,1);
   color-scheme:light;
@@ -990,12 +990,12 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 }
 
 /* ===== Type and spacing pass (Dec 15) =====
-   One typeface for everything a person reads. Times, dates and counts used
+   One typeface (DM Sans) for everything a person reads. Times, dates and counts used
    to switch to a monospace face, which made rows look like log output; they
-   now stay in Inter with tabular figures so columns still line up. Body text
+   now stay in the body face with tabular figures so columns still line up. Body text
    is a touch larger, letter-spacing is neutral below headline sizes (tight
    tracking was fusing letters, "rn" read as "m"), and rows get more air. */
-body{font-size:14.5px;line-height:1.6;letter-spacing:0;font-variant-numeric:normal;font-feature-settings:"cv11" 1}
+body{font-size:14.5px;line-height:1.6;letter-spacing:0;font-variant-numeric:normal;font-feature-settings:normal}
 .metric-v,.ntbl td,.job-time,.job-meta,.dayhd,.pk .ct,.lp-time,.lp-date{font-variant-numeric:tabular-nums}
 .search-wrap .search-in{width:230px}
 h1,h2,h3{letter-spacing:-.015em}
@@ -1140,7 +1140,9 @@ const dur=m=>durTxt(m);
    inventing an end time. */
 const clk=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(t||""));if(!m)return String(t||"");let h=+m[1];const mm=m[2],ap=h>=12?"PM":"AM";h=h%12||12;return mm==="00"?`${h} ${ap}`:`${h}:${mm} ${ap}`};
 const whenTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`:`After ${clk(j.from)}`;
-const nextTxt=j=>j.kind==="sameday"?`Same-day · next guest ${clk(j.to)}`:j.slack==null?"No next guest yet":j.slack===1?"Next guest tomorrow":`Next guest in ${j.slack} days`;
+// Name the arrival date: "tomorrow" or "in 3 days" would read as from today, but it is counted from checkout.
+const ndate=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||""));if(!m)return "";const x=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],12));return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][x.getUTCDay()]+", "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][x.getUTCMonth()]+" "+x.getUTCDate()};
+const nextTxt=j=>{if(j.kind==="sameday")return `Same-day · next guest ${clk(j.to)}`;const n=ndate(j.next||j.nextArrival);return n?`Next guest ${n}`:"No next guest yet"};
 const durTxt=m=>{m=+m||0;const h=Math.floor(m/60),r=m%60;return h&&r?`${h} hr ${r} min`:h?`${h} hr${h===1?"":"s"}`:`${r} min`};
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const el=s=>document.querySelector(s);
@@ -2657,7 +2659,7 @@ function landPreview(){
   const urgent=fresh.kind==="sameday";
   const dateLabel=`${dowS(fresh.date)}, ${md(fresh.date)}`;
   const urgency=urgent?`Same-day turn. Next guest arrives at ${clk(fresh.to)}, so it must be done by then.`
-    :(fresh.slack==null?"No rush. No next guest is booked yet.":fresh.slack===1?"No rush. Next guest arrives tomorrow.":`No rush. Next guest arrives in ${fresh.slack} days.`);
+    :(ndate(fresh.next)?`No rush. Next guest arrives ${ndate(fresh.next)}.`:"No rush. No next guest is booked yet.");
   const pane2=`<div class="lp-mail">
       <div class="lp-mail-hd"><div><b>Turn Board</b> &lt;alerts@turn-board.app&gt;</div>
         <div>To ${esc(cleaner||"your cleaner")}</div>

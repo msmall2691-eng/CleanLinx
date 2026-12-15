@@ -1,7 +1,7 @@
 <title>My Turns</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Phone-first cleaner view: Notion clarity with thumb-sized targets (>=44px). */
 :root{
@@ -25,7 +25,7 @@
   --lin:#c26a11;
   --lin-soft:#fbf3ea;
   --lin-line:#ebd1b3;
-  --fb:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fb:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --fm:"IBM Plex Mono",ui-monospace,monospace;
   color-scheme:light;
 }
@@ -252,7 +252,9 @@ const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":
 // Times read the way people say them ("11 AM", "3:30 PM"). A clean only has a hard end when the next guest arrives the same day.
 const clk=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(t||""));if(!m)return String(t||"");let h=+m[1];const mm=m[2],ap=h>=12?"PM":"AM";h=h%12||12;return mm==="00"?`${h} ${ap}`:`${h}:${mm} ${ap}`};
 const whenTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`:`After ${clk(j.from)}`;
-const nextTxt=j=>j.kind==="sameday"?`Same-day · next guest ${clk(j.to)}`:j.slack==null?"No next guest yet":j.slack===1?"Next guest tomorrow":`Next guest in ${j.slack} days`;
+// Name the arrival date: "tomorrow" or "in 3 days" would read as from today, but it is counted from checkout.
+const ndate=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||""));if(!m)return "";const x=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],12));return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][x.getUTCDay()]+", "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][x.getUTCMonth()]+" "+x.getUTCDate()};
+const nextTxt=j=>{if(j.kind==="sameday")return `Same-day · next guest ${clk(j.to)}`;const n=ndate(j.next||j.nextArrival);return n?`Next guest ${n}`:"No next guest yet"};
 const durTxt=m=>{m=+m||0;const h=Math.floor(m/60),r=m%60;return h&&r?`${h} hr ${r} min`:h?`${h} hr${h===1?"":"s"}`:`${r} min`};
 const dur = m => durTxt(m);
 

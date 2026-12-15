@@ -10,7 +10,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { clockLabel, cleanWindowLabel, durationLabel } from '../turnover-core.js';
+import { clockLabel, cleanWindowLabel, durationLabel, arrivalDateLabel } from '../turnover-core.js';
 
 const EMAIL_RE = /^[^\s@<>(),;:"\\[\]]+@[^\s@<>(),;:"\\[\]]+\.[^\s@<>(),;:"\\[\]]{2,}$/;
 const E164_RE = /^\+[1-9]\d{6,14}$/;
@@ -87,11 +87,9 @@ export function formatTurnoverEmail(job, { cleanerName, cleanerUrl, includeLinen
 
   const urgencyLine = urgent
     ? `Same-day turn. Next guest arrives at ${clockLabel(job.to)}, so it must be done by then.`
-    : (job.slack == null
-        ? 'No rush. No next guest is booked yet.'
-        : job.slack === 1
-          ? 'No rush. Next guest arrives tomorrow.'
-          : `No rush. Next guest arrives in ${job.slack} days.`);
+    : (arrivalDateLabel(job.next)
+        ? `No rush. Next guest arrives ${arrivalDateLabel(job.next)}.`
+        : 'No rush. No next guest is booked yet.');
 
   const linenLine = includeLinenNotes
     ? (job.linenPick

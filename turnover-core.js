@@ -226,10 +226,19 @@ export function cleanWindowLabel(job) {
     ? `${clockLabel(job.from)} – ${clockLabel(job.to)}`
     : `After ${clockLabel(job.from)}`;
 }
+/* The next guest is named by date ("Sun, Dec 20"). "Tomorrow" or "in 3 days"
+   would be read as counted from today, but the gap is counted from checkout,
+   and an alert can arrive weeks before the clean. */
+export function arrivalDateLabel(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
+  if (!m) return '';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12));
+  return `${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]}, ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]} ${d.getUTCDate()}`;
+}
 export function nextGuestLabel(job) {
   if (job.kind === 'sameday') return `Same-day · next guest ${clockLabel(job.to)}`;
-  if (job.slack == null) return 'No next guest yet';
-  return job.slack === 1 ? 'Next guest tomorrow' : `Next guest in ${job.slack} days`;
+  const n = arrivalDateLabel(job.next || job.nextArrival);
+  return n ? `Next guest ${n}` : 'No next guest yet';
 }
 export function durationLabel(min) {
   const m = +min || 0, h = Math.floor(m / 60), r = m % 60;
