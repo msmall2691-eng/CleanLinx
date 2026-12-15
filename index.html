@@ -5,7 +5,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Notion-inspired workspace: crisp paper canvas, calm warm-neutral sidebar,
    hairline 1px structure, unboxed inline metadata, and clear turnover urgency. */
@@ -33,8 +33,8 @@
   --hot-rule:#f4c7c5;
   --s0:2px; --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
   --r1:4px; --r2:6px; --r3:8px;
-  --fh:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
-  --fb:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
+  --fh:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fb:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   --fm:"IBM Plex Mono",ui-monospace,monospace;
   --ease:cubic-bezier(0.16,1,0.3,1);
   color-scheme:light;
@@ -988,6 +988,44 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important}
 }
+
+/* ===== Type and spacing pass (Dec 15) =====
+   One typeface for everything a person reads. Times, dates and counts used
+   to switch to a monospace face, which made rows look like log output; they
+   now stay in Inter with tabular figures so columns still line up. Body text
+   is a touch larger, letter-spacing is neutral below headline sizes (tight
+   tracking was fusing letters, "rn" read as "m"), and rows get more air. */
+body{font-size:14.5px;line-height:1.6;letter-spacing:0;font-variant-numeric:normal;font-feature-settings:"cv11" 1}
+.metric-v,.ntbl td,.job-time,.job-meta,.dayhd,.pk .ct,.lp-time,.lp-date{font-variant-numeric:tabular-nums}
+.search-wrap .search-in{width:230px}
+h1,h2,h3{letter-spacing:-.015em}
+.page-hd{margin-bottom:28px}
+.page-hd h1{font-size:28px;letter-spacing:-.02em}
+.page-desc{max-width:62ch;font-size:15px;line-height:1.6;color:var(--fg2)}
+.metric-k{font-size:12.5px}
+.metric-v{letter-spacing:-.01em}
+.metric-sub{font-size:12.5px}
+.mono,.num,.ntbl .num,.job-time,.dayhd .n,.pk .ct,.mc-ct,.plan-price{font-family:inherit;font-variant-numeric:tabular-nums}
+.dayhd{padding:30px 2px 10px;gap:10px}
+.dayhd:first-child{padding-top:6px}
+.dayhd .d{font-size:16px;font-weight:650}
+.dayhd .w{font-size:14px;color:var(--fg3);font-weight:500}
+.dayhd .n{font-size:12.5px;color:var(--fg3)}
+.job-row{grid-template-columns:minmax(170px,1.3fr) minmax(190px,1.2fr) minmax(120px,.9fr) minmax(110px,auto) auto;gap:6px 20px;padding:15px 12px}
+.job-prop .nm{font-size:15px}
+.job-urg{font-size:13.5px}
+.job-meta{font-size:13.5px}
+.job-time{font-size:14px;color:var(--fg);font-weight:500;text-align:left}
+.ntbl{font-size:14px}
+.ntbl th{font-size:12.5px;padding:11px 16px;color:var(--fg3);font-weight:600}
+.ntbl td{padding:14px 16px}
+.ntbl .num{font-size:14px;color:var(--fg)}
+.ntbl .cell-client,.cell-client,.job-client{font-size:12.5px}
+label.f{font-size:13px}
+@media (max-width:900px){
+  .job-row{grid-template-columns:1fr auto;gap:4px 12px;padding:14px 10px}
+  .job-time{text-align:right}
+}
 </style>
 
 <div class="shell">
@@ -1094,7 +1132,16 @@ const dowS=s=>DOW[dowOf(s)];
 const dowFull=s=>DOW_FULL[dowOf(s)];
 const md=s=>MON[+s.slice(5,7)-1].slice(0,3)+" "+(+s.slice(8,10));
 const BLOCK=/not available|unavailable|blocked|owner|maintenance/i;
-const dur=m=>{const h=Math.floor(m/60),r=m%60;return h&&r?h+"h "+r+"m":h?h+"h":r+"m"};
+const dur=m=>durTxt(m);
+
+/* Times read the way people say them: "11 AM", "3:30 PM", never "15:00".
+   A clean has a hard end only when the next guest arrives the same day;
+   otherwise it simply starts after checkout, so we say that instead of
+   inventing an end time. */
+const clk=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(t||""));if(!m)return String(t||"");let h=+m[1];const mm=m[2],ap=h>=12?"PM":"AM";h=h%12||12;return mm==="00"?`${h} ${ap}`:`${h}:${mm} ${ap}`};
+const whenTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`:`After ${clk(j.from)}`;
+const nextTxt=j=>j.kind==="sameday"?`Same-day · next guest ${clk(j.to)}`:j.slack==null?"No next guest yet":j.slack===1?"Next guest tomorrow":`Next guest in ${j.slack} days`;
+const durTxt=m=>{m=+m||0;const h=Math.floor(m/60),r=m%60;return h&&r?`${h} hr ${r} min`:h?`${h} hr${h===1?"":"s"}`:`${r} min`};
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const el=s=>document.querySelector(s);
 
@@ -1535,12 +1582,12 @@ function pageSchedule(){
     const sorted=[...shownUp].sort((a,b)=>a.date.localeCompare(b.date)||byUrgency(a,b));
     h+=`<div class="tbl-wrap"><table class="ntbl">
       <thead><tr>
-        <th>Checkout Date</th>
+        <th>Checkout</th>
         <th>Property</th>
-        <th>Priority</th>
-        <th>Window</th>
+        <th>Next guest</th>
+        <th>Clean</th>
         <th>Cleaner</th>
-        <th>Est. Time</th>
+        <th>Takes about</th>
         <th>Linen</th>
         ${!isSample()&&srv?`<th style="text-align:right">Alert</th>`:""}
       </tr></thead>
@@ -1550,8 +1597,8 @@ function pageSchedule(){
         const urg=comp
           ? `<span class="urg-ok">Done · ${esc(fmtClock(comp.completedAt))}</span>${(comp.hasPhoto||comp.photoDataUrl)?` <button type="button" class="link-btn" data-view-photo="${esc(j.id)}">Photo</button>`:""}`
           : j.kind==="sameday"
-            ? `<span class="urg-hot">Same-day · Guest arrives ${esc(j.to)}</span>`
-            : `<span class="urg-ok">${j.slack==null?"Open · No arrival scheduled":j.slack+" day"+(j.slack===1?"":"s")+" clear"}</span>`;
+            ? `<span class="urg-hot">${esc(nextTxt(j))}</span>`
+            : `<span class="urg-ok">${esc(nextTxt(j))}</span>`;
         const linenCell=j.linenPick
           ? `<span class="linen-warn">Pick up: ${esc(j.linenPick)}</span>`
           : j.linenStuck
@@ -1561,7 +1608,7 @@ function pageSchedule(){
           <td class="num">${esc(L.w===dowFull(j.date)?dowS(j.date)+", "+md(j.date):L.w+" · "+md(j.date))}</td>
           <td><div class="cell-prop" style="--sw:${swatchFor(j.doorId)}"><i class="sw"></i><span>${esc(j.door)}${j.client?`<span class="cell-client">${esc(j.client)}</span>`:""}</span></div></td>
           <td>${urg}</td>
-          <td class="num">${esc(j.from)} – ${esc(j.to)}</td>
+          <td class="num">${esc(whenTxt(j))}</td>
           <td>${j.who?esc(j.who):`<span class="muted">Unassigned</span>`}</td>
           <td class="num">${esc(dur(j.minutes))}</td>
           <td>${linenCell}</td>
@@ -1637,8 +1684,8 @@ function jobRow(j){
   const urg=comp
     ? `<span class="job-urg ok">Done · ${esc(fmtClock(comp.completedAt))}</span>`
     : j.kind==="sameday"
-      ? `<span class="job-urg hot">Same-day · Guest arrives ${esc(j.to)}</span>`
-      : `<span class="job-urg ok">${j.slack==null?"Flexible · No arrival after":j.slack+" day"+(j.slack===1?"":"s")+" clear"}</span>`;
+      ? `<span class="job-urg hot">${esc(nextTxt(j))}</span>`
+      : `<span class="job-urg ok">${esc(nextTxt(j))}</span>`;
   const meta=[j.who||"Unassigned", dur(j.minutes)].join(" · ");
   const linen=j.linenPick
     ? `<div class="job-linen">Linen pickup: ${esc(j.linenPick)}${j.linen?.note?" · "+esc(j.linen.note):""}</div>`
@@ -1659,7 +1706,7 @@ function jobRow(j){
     <div class="job-prop"><i class="sw"></i><span class="nm">${esc(j.door)}</span>${j.client?`<span class="job-client">${esc(j.client)}</span>`:""}</div>
     ${urg}
     <span class="job-meta">${esc(meta)}</span>
-    <span class="job-time">${esc(j.from)} – ${esc(j.to)}</span>
+    <span class="job-time">${esc(whenTxt(j))}</span>
     <span class="job-act">${act}</span>
     ${doneLine}
     ${linen}
@@ -1736,9 +1783,9 @@ function pageProps(){
       <div><label class="f" for="fWho">Assigned cleaner</label><input type="text" id="fWho" data-f="who" value="${esc(form.who)}" placeholder="${esc((cleaners[0]&&cleaners[0].name)||"Rosa M.")}" list="cleanerNameList" autocomplete="off" ${atLimit?"disabled":""}>
         <datalist id="cleanerNameList">${(cleaners||[]).map(c=>`<option value="${esc(c.name)}"></option>`).join("")}</datalist>
         ${form.who && cleaners.length && !cleaners.some(c=>c.name===form.who.trim())?`<span class="muted" style="font-size:12px">No cleaner contact named "${esc(form.who.trim())}" yet, so no alerts will go out. Pick one from the list or add them under Notifications.</span>`:""}</div>
-      <div><label class="f" for="fMin">Clean time (min)</label><input type="number" id="fMin" data-f="minutes" value="${esc(form.minutes)}" min="15" step="15" ${atLimit?"disabled":""}></div>
-      <div><label class="f" for="fCo">Checkout time</label><input type="text" id="fCo" data-f="co" value="${esc(form.co)}" placeholder="11:00" ${atLimit?"disabled":""}></div>
-      <div><label class="f" for="fCi">Next check-in</label><input type="text" id="fCi" data-f="ci" value="${esc(form.ci)}" placeholder="15:00" ${atLimit?"disabled":""}></div>
+      <div><label class="f" for="fMin">Clean takes (minutes)</label><input type="number" id="fMin" data-f="minutes" value="${esc(form.minutes)}" min="15" step="15" ${atLimit?"disabled":""}></div>
+      <div><label class="f" for="fCo">Checkout time</label><input type="time" id="fCo" data-f="co" value="${esc(form.co)}" step="900" ${atLimit?"disabled":""}></div>
+      <div><label class="f" for="fCi">Next check-in</label><input type="time" id="fCi" data-f="ci" value="${esc(form.ci)}" step="900" ${atLimit?"disabled":""}></div>
     </div>`;
 
   h+=srv
@@ -1795,8 +1842,8 @@ function propTable(){
       <th>Property</th>
       <th>Client</th>
       <th>Cleaner</th>
-      <th>Window</th>
-      <th>Est. Time</th>
+      <th>Checkout · check-in</th>
+      <th>Takes about</th>
       <th>Upcoming</th>
       <th>Feed Status</th>
       ${writable?`<th style="text-align:right">Actions</th>`:""}
@@ -1814,7 +1861,7 @@ function propTable(){
           ?`<input type="text" class="client-in" data-client-for="${esc(p.id)}" value="${esc(p.client||"")}" placeholder="Add client" list="clientNameList" maxlength="80" aria-label="Client for ${esc(p.name)}">`
           :(p.client?esc(p.client):`<span class="muted">—</span>`)}</td>
         <td>${p.who?esc(p.who):`<span class="muted">Unassigned</span>`}</td>
-        <td class="num">${esc(p.checkoutTime||"11:00")} – ${esc(p.checkinTime||"15:00")}</td>
+        <td class="num">Out ${esc(clk(p.checkoutTime||"11:00"))} · In ${esc(clk(p.checkinTime||"15:00"))}</td>
         <td class="num">${esc(dur(+p.minutes||120))}</td>
         <td class="num">${up.length} clean${up.length===1?"":"s"}</td>
         <td>${status}</td>
@@ -2577,8 +2624,7 @@ function landPreview(){
   }
   const {doors,jobs}=landDemo;
   const sw=id=>SWATCHES[Math.max(0,doors.findIndex(d=>d.id===id))%SWATCHES.length];
-  const prio=j=>j.kind==="sameday"?`<span class="lp-hot">Same-day · in at ${esc(j.to)}</span>`
-    :`<span class="lp-ok">${j.slack==null?"Flexible":j.slack+" day"+(j.slack===1?"":"s")+" clear"}</span>`;
+  const prio=j=>`<span class="${j.kind==="sameday"?"lp-hot":"lp-ok"}">${esc(nextTxt(j))}</span>`;
   const list=jobs.slice(0,5);
   const fresh=list.find(j=>j.kind==="sameday")||list[0];
 
@@ -2589,7 +2635,7 @@ function landPreview(){
         <div class="lp-prop"><i style="background:${sw(j.doorId)}"></i><span>${esc(j.door)}</span></div>
         <div>${prio(j)}</div>
         <div class="lp-who">${esc(j.who||"Unassigned")}</div>
-        <div class="lp-time">${esc(j.from)} – ${esc(j.to)}</div>
+        <div class="lp-time">${esc(whenTxt(j))}</div>
       </div>`).join("")}
     </div>
     <div class="lp-toast"><span class="dot"></span><span>New booking found on ${esc(fresh.door)} for ${esc(dowS(fresh.date))} ${esc(md(fresh.date))}. ${esc(fresh.who||"The cleaner")} was emailed.</span></div>`;
@@ -2601,7 +2647,8 @@ function landPreview(){
       <div class="lp-ph-hd"><small>Your cleans</small><b>${esc(cleaner||"Cleaner")}</b></div>
       ${mine.map((j,i)=>`<div class="lp-card">
         <div class="t"><span>${esc(j.door)}</span><span>${esc(dowS(j.date))} ${esc(md(j.date))}</span></div>
-        <div class="m">${esc(j.from)} – ${esc(j.to)} · ${esc(dur(j.minutes||120))} · ${j.kind==="sameday"?`<span class="lp-hot">Same-day</span>`:`<span class="lp-ok">Flexible</span>`}</div>
+        <div class="m">${esc(whenTxt(j))} · ${esc(dur(j.minutes||120))}</div>
+        <div class="m ${j.kind==="sameday"?"lp-hot":"lp-ok"}">${esc(nextTxt(j))}</div>
         ${j.linenPick?`<div class="l">Pick up linen: ${esc(j.linenPick)}</div>`:""}
         ${i===0?`<span class="b">Mark done</span>`:""}
       </div>`).join("")}
@@ -2609,17 +2656,17 @@ function landPreview(){
 
   const urgent=fresh.kind==="sameday";
   const dateLabel=`${dowS(fresh.date)}, ${md(fresh.date)}`;
-  const urgency=urgent?`Same-day turn. Next guest arrives at ${fresh.to}. Must be finished by check-in.`
-    :(fresh.slack==null?"Flexible window. No next guest arrival scheduled yet.":`Flexible window. ${fresh.slack} clear day${fresh.slack===1?"":"s"} before next guest.`);
+  const urgency=urgent?`Same-day turn. Next guest arrives at ${clk(fresh.to)}, so it must be done by then.`
+    :(fresh.slack==null?"No rush. No next guest is booked yet.":fresh.slack===1?"No rush. Next guest arrives tomorrow.":`No rush. Next guest arrives in ${fresh.slack} days.`);
   const pane2=`<div class="lp-mail">
       <div class="lp-mail-hd"><div><b>Turn Board</b> &lt;alerts@turn-board.app&gt;</div>
         <div>To ${esc(cleaner||"your cleaner")}</div>
-        <div><b>${urgent?"[Same-Day Turn] ":"New Turnover: "}${esc(fresh.door)} · ${esc(dateLabel)} (${esc(fresh.from)}–${esc(fresh.to)})</b></div></div>
+        <div><b>${urgent?"[Same-Day Turn] ":"New Turnover: "}${esc(fresh.door)}, ${esc(dateLabel)} (${esc(whenTxt(fresh))})</b></div></div>
       <div class="lp-mail-bd"><small>Turn Board</small><h4>${esc(fresh.door)}</h4>
         <p>A new turnover has been scheduled for you.</p>
         <table>
           <tr><td>Date</td><td><b>${esc(dateLabel)}</b></td></tr>
-          <tr><td>Window</td><td>${esc(fresh.from)} – ${esc(fresh.to)} (${esc(dur(fresh.minutes||120))})</td></tr>
+          <tr><td>Clean</td><td>${esc(whenTxt(fresh))} (about ${esc(dur(fresh.minutes||120))})</td></tr>
           <tr><td>Priority</td><td class="${urgent?"lp-hot":"lp-ok"}">${esc(urgency)}</td></tr>
           ${fresh.linenPick?`<tr><td>Linen</td><td style="color:var(--warn)">Collect clean linen first: ${esc(fresh.linenPick)}</td></tr>`:""}
         </table>

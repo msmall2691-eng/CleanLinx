@@ -1,7 +1,7 @@
 <title>My Turns</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Phone-first cleaner view: Notion clarity with thumb-sized targets (>=44px). */
 :root{
@@ -25,7 +25,7 @@
   --lin:#c26a11;
   --lin-soft:#fbf3ea;
   --lin-line:#ebd1b3;
-  --fb:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
+  --fb:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   --fm:"IBM Plex Mono",ui-monospace,monospace;
   color-scheme:light;
 }
@@ -96,9 +96,10 @@ h2.sec{
 }
 .job .top{display:flex;align-items:baseline;gap:10px}
 .job .nm{font-size:18px;font-weight:600;letter-spacing:-.01em;min-width:0}
-.job .when{margin-left:auto;font-family:var(--fm);font-size:14.5px;color:var(--fg-2);white-space:nowrap}
+.job .when{margin-left:auto;font-size:15px;font-weight:600;color:var(--fg);white-space:nowrap;font-variant-numeric:tabular-nums}
 .job .sub{color:var(--fg-2);font-size:14px;margin-top:3px}
 .job .urg-hot{font-size:14px;font-weight:600;color:var(--hot);margin-top:8px}
+.job .urg-calm{font-size:14px;font-weight:500;color:var(--ok);margin-top:8px}
 .pick{
   background:var(--lin-soft);border:1px solid var(--lin-line);color:var(--lin);
   border-radius:6px;padding:11px 13px;margin-top:10px;font-size:14.5px;line-height:1.45;
@@ -247,7 +248,13 @@ const noon = s => Date.UTC(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10), 12);
 const dowS = s => DOW[new Date(noon(s)).getUTCDay()];
 const md = s => MON[+s.slice(5,7)-1] + " " + (+s.slice(8,10));
 const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const dur = m => { const h=Math.floor(m/60), r=m%60; return h&&r?h+"h "+r+"m":h?h+"h":r+"m" };
+
+// Times read the way people say them ("11 AM", "3:30 PM"). A clean only has a hard end when the next guest arrives the same day.
+const clk=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(t||""));if(!m)return String(t||"");let h=+m[1];const mm=m[2],ap=h>=12?"PM":"AM";h=h%12||12;return mm==="00"?`${h} ${ap}`:`${h}:${mm} ${ap}`};
+const whenTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`:`After ${clk(j.from)}`;
+const nextTxt=j=>j.kind==="sameday"?`Same-day · next guest ${clk(j.to)}`:j.slack==null?"No next guest yet":j.slack===1?"Next guest tomorrow":`Next guest in ${j.slack} days`;
+const durTxt=m=>{m=+m||0;const h=Math.floor(m/60),r=m%60;return h&&r?`${h} hr ${r} min`:h?`${h} hr${h===1?"":"s"}`:`${r} min`};
+const dur = m => durTxt(m);
 
 const OPTS = [
   { s:"onsite",   t:"Clean linen is here",   h:"Left it at the property" },
@@ -456,9 +463,9 @@ function render(){
         </div>`;
       }
       h += `<div class="job"><div class="top"><span class="nm">${esc(j.door)}</span>
-        <span class="when">${esc(j.from)}</span></div>
-        <div class="sub">${esc(dur(j.minutes))}${j.kind==="sameday"?"":" · Flexible window"}</div>
-        ${j.kind==="sameday"?`<div class="urg-hot">Same-day turn · Guest arrives ${esc(j.to)}</div>`:""}
+        <span class="when">${esc(whenTxt(j))}</span></div>
+        <div class="sub">Takes about ${esc(dur(j.minutes))}</div>
+        <div class="${j.kind==="sameday"?"urg-hot":"urg-calm"}">${esc(nextTxt(j))}</div>
         ${j.linenPick?`<div class="pick"><b>Collect clean linen first</b>${esc(j.linenPick)}</div>`:""}
         ${j.linenStuck?`<div class="stuck"><b>No clean linen staged</b>Dirty went out and clean isn't back. Check before you go.</div>`:""}
         ${compHtml}

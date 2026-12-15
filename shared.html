@@ -2,7 +2,7 @@
 <meta name="description" content="Live Airbnb and Vrbo cleaning turnover schedule shared via Turn Board.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Read-only shared turnover schedule — Notion document clarity, mobile-friendly. */
 :root{
@@ -23,8 +23,8 @@
   --hot:#c43e39;
   --hot-soft:#fdebeb;
   --hot-rule:#f4c7c5;
-  --fh:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
-  --fb:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;
+  --fh:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fb:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   --fm:"IBM Plex Mono",ui-monospace,monospace;
   --ease:cubic-bezier(0.16,1,0.3,1);
   color-scheme:light;
@@ -115,14 +115,14 @@ h2.day{
 }
 h2.day:first-of-type{margin-top:8px}
 h2.day .subd{font-size:13.5px;font-weight:500;color:var(--fg2)}
-h2.day .n{margin-left:auto;font-family:var(--fm);font-size:12px;color:var(--fg3);font-weight:400}
+h2.day .n{margin-left:auto;font-size:12.5px;color:var(--fg3);font-weight:400}
 
 .job{
   padding:14px 6px;border-bottom:1px solid var(--rule);
 }
 .job .top{display:flex;align-items:baseline;gap:12px}
 .job .nm{font-size:16px;font-weight:600;letter-spacing:-.01em;min-width:0;color:var(--fg)}
-.job .tm{margin-left:auto;font-family:var(--fm);font-size:13.5px;color:var(--fg2);white-space:nowrap}
+.job .tm{margin-left:auto;font-size:14.5px;font-weight:600;color:var(--fg);white-space:nowrap;font-variant-numeric:tabular-nums}
 .job .meta{color:var(--fg2);font-size:13.5px;margin-top:3px}
 .job .urg{font-size:13.5px;font-weight:600;margin-top:5px}
 .job .urg.hot{color:var(--hot)}
@@ -182,7 +182,13 @@ const noon=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10),12);
 const dowS=s=>DOW[new Date(noon(s)).getUTCDay()];
 const md=s=>MON[+s.slice(5,7)-1]+" "+(+s.slice(8,10));
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const dur=m=>{const h=Math.floor(m/60),r=m%60;return h&&r?h+"h "+r+"m":h?h+"h":r+"m"};
+const dur=m=>durTxt(m);
+
+// Times read the way people say them ("11 AM", "3:30 PM"). A clean only has a hard end when the next guest arrives the same day.
+const clk=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(t||""));if(!m)return String(t||"");let h=+m[1];const mm=m[2],ap=h>=12?"PM":"AM";h=h%12||12;return mm==="00"?`${h} ${ap}`:`${h}:${mm} ${ap}`};
+const whenTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`:`After ${clk(j.from)}`;
+const nextTxt=j=>j.kind==="sameday"?`Same-day · next guest ${clk(j.to)}`:j.slack==null?"No next guest yet":j.slack===1?"Next guest tomorrow":`Next guest in ${j.slack} days`;
+const durTxt=m=>{m=+m||0;const h=Math.floor(m/60),r=m%60;return h&&r?`${h} hr ${r} min`:h?`${h} hr${h===1?"":"s"}`:`${r} min`};
 const el=s=>document.querySelector(s);
 
 function label(date,today){
@@ -234,11 +240,9 @@ fetch("/api/s/"+TOKEN,{cache:"no-store"}).then(async r=>{
         <span class="n">${js.length} clean${js.length===1?"":"s"}</span></h2>`;
       for(const j of js){
         h+=`<div class="job"><div class="top"><span class="nm">${esc(j.door)}</span>
-          <span class="tm">${esc(j.from)} – ${esc(j.to)}</span></div>
+          <span class="tm">${esc(whenTxt(j))}</span></div>
           <div class="meta">${j.who?esc(j.who)+" · ":""}${esc(dur(j.minutes))}</div>
-          ${j.kind==="sameday"
-            ? `<div class="urg hot">Same-day turn · Next guest arrives ${esc(j.to)}</div>`
-            : `<div class="urg calm">Flexible · No guest arriving that day</div>`}</div>`;
+          <div class="urg ${j.kind==="sameday"?"hot":"calm"}">${esc(nextTxt(j))}</div></div>`;
       }
     }
   }
