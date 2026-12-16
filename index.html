@@ -595,6 +595,49 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .ntbl .linen-warn{color:var(--warn);font-size:12.5px}
 .ntbl .muted{color:var(--fg3)}
 
+/* ===== Keyboard Shortcuts Modal ===== */
+.kb-overlay{
+  position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);
+  display:flex;align-items:center;justify-content:center;
+  animation:fadeIn .15s ease;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.kb-modal{
+  background:var(--bg);border:1px solid var(--rule);border-radius:var(--r3);
+  padding:28px 32px;max-width:420px;width:90%;box-shadow:0 16px 48px rgba(0,0,0,.18);
+}
+.kb-modal h2{font-size:16px;font-weight:700;margin-bottom:16px;color:var(--fg)}
+.kb-modal table{width:100%;border-collapse:collapse;font-size:13.5px}
+.kb-modal td{padding:5px 0;color:var(--fg)}
+.kb-modal td:first-child{font-family:var(--fm);color:var(--fg2);width:80px}
+.kb-modal kbd{
+  display:inline-block;padding:2px 7px;border-radius:4px;font-size:12px;
+  font-family:var(--fm);background:var(--rail);border:1px solid var(--rule);
+  color:var(--fg2);line-height:1.4;
+}
+.kb-modal .kb-close{margin-top:16px;text-align:right}
+
+/* ===== Print Styles ===== */
+@media print{
+  body{background:#fff!important;color:#000!important;font-size:12px}
+  .rail,.topbar,.db-bar,.callout,.setup-box,.nav,.brand,.rail-foot,.ws-wrap,
+  .btn,.seg,.search-wrap,.client-filter,.cal-nav,#railProps,
+  .kb-overlay,.metrics .metric-sub,.page-desc,.onboard,.sample-ban{display:none!important}
+  .shell{display:block!important}
+  .main{margin:0!important;padding:0!important}
+  .canvas{max-width:100%!important;padding:8px!important;animation:none!important}
+  .metrics{gap:16px!important;border:none!important;padding:8px 0!important;page-break-after:avoid}
+  .metric{border:none!important;padding:4px 0!important;min-width:auto!important}
+  .metric-k{font-size:10px!important}.metric-v{font-size:16px!important}
+  .job-row{break-inside:avoid;border-left:none!important;padding:6px 0!important}
+  .ntbl{font-size:11px!important}
+  .ntbl th,.ntbl td{padding:4px 8px!important}
+  .tbl-wrap{border:1px solid #ccc!important}
+  .page-hd{margin-bottom:8px!important}
+  h1{font-size:18px!important}
+  a{text-decoration:none!important;color:#000!important}
+}
+
 /* ===== Onboarding / Empty State (Clear Value Proposition) ===== */
 .onboard{
   padding:28px 0 8px;
@@ -1295,6 +1338,89 @@ const jobsShown=()=>{
     return true;
   });
 };
+/* ===== Print Schedule ===== */
+function printSchedule(){
+  window.print();
+}
+
+/* ===== Export CSV ===== */
+function exportCSV(){
+  const jobs=jobsShown().filter(j=>j.date>=TODAY);
+  if(!jobs.length){ alert("No upcoming cleans to export."); return; }
+  const rows=[["Date","Day","Property","Client","Cleaner","Duration (min)","Window","Urgency","Linen"]];
+  for(const j of jobs){
+    rows.push([
+      j.date, dowFull(j.date), j.door, j.client||"", j.who||"Unassigned",
+      j.minutes, whenTxt(j), j.kind==="sameday"?"Same-day":"Flex",
+      j.linenPick||j.linenStuck?"Needs attention":"On site"
+    ]);
+  }
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const blob=new Blob([csv],{type:"text/csv"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`turnboard-schedule-${TODAY}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/* ===== Keyboard Shortcuts ===== */
+let kbModalOpen=false;
+function toggleKbModal(show){
+  kbModalOpen=typeof show==="boolean"?show:!kbModalOpen;
+  const existing=document.querySelector(".kb-overlay");
+  if(existing) existing.remove();
+  if(!kbModalOpen) return;
+  const overlay=document.createElement("div");
+  overlay.className="kb-overlay";
+  overlay.innerHTML=`<div class="kb-modal">
+    <h2>Keyboard shortcuts</h2>
+    <table>
+      <tr><td><kbd>1</kbd></td><td>Calendar view</td></tr>
+      <tr><td><kbd>2</kbd></td><td>List view</td></tr>
+      <tr><td><kbd>3</kbd></td><td>Table view</td></tr>
+      <tr><td><kbd>G</kbd> <kbd>S</kbd></td><td>Go to Schedule</td></tr>
+      <tr><td><kbd>G</kbd> <kbd>P</kbd></td><td>Go to Properties</td></tr>
+      <tr><td><kbd>G</kbd> <kbd>N</kbd></td><td>Go to Notifications</td></tr>
+      <tr><td><kbd>G</kbd> <kbd>L</kbd></td><td>Go to Share Links</td></tr>
+      <tr><td><kbd>/</kbd></td><td>Focus search</td></tr>
+      <tr><td><kbd>P</kbd></td><td>Print schedule</td></tr>
+      <tr><td><kbd>E</kbd></td><td>Export CSV</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Toggle theme</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Show this help</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Close modal / clear</td></tr>
+    </table>
+    <div class="kb-close"><button class="btn subtle sm" id="kbClose">Close</button></div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener("click",e=>{
+    if(e.target===overlay||e.target.id==="kbClose") toggleKbModal(false);
+  });
+}
+let gPrefix=false, gTimer=null;
+document.addEventListener("keydown",e=>{
+  if(e.target.matches("input,textarea,select,[contenteditable]")) return;
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  const k=e.key.toLowerCase();
+  if(kbModalOpen){ if(k==="escape") toggleKbModal(false); return; }
+  if(gPrefix){
+    clearTimeout(gTimer); gPrefix=false;
+    const nav={s:"schedule",p:"props",n:"notify",l:"share"}[k];
+    if(nav){ S.page=nav; render(); e.preventDefault(); }
+    return;
+  }
+  if(k==="g"){ gPrefix=true; gTimer=setTimeout(()=>gPrefix=false,800); e.preventDefault(); return; }
+  if(k==="1"&&S.page==="schedule"){ S.view="calendar"; render(); e.preventDefault(); }
+  else if(k==="2"&&S.page==="schedule"){ S.view="list"; render(); e.preventDefault(); }
+  else if(k==="3"&&S.page==="schedule"){ S.view="table"; render(); e.preventDefault(); }
+  else if(k==="/"&&S.page==="schedule"){ const s=document.getElementById("qSearch"); if(s){s.focus();e.preventDefault();} }
+  else if(k==="p"&&S.page==="schedule"){ printSchedule(); e.preventDefault(); }
+  else if(k==="e"&&S.page==="schedule"){ exportCSV(); e.preventDefault(); }
+  else if(k==="t"){ theme=THEMES[(THEMES.indexOf(theme)+1)%THEMES.length]; try{localStorage.setItem("tb-theme",theme)}catch{} applyTheme(); render(); e.preventDefault(); }
+  else if(k==="?"||e.key==="?"){ toggleKbModal(true); e.preventDefault(); }
+  else if(k==="escape"){ if(S.q){S.q="";render();} }
+});
+
 function changes(){
   if(isSample()) return 0;
   if(srv) return srvChanges.length;
@@ -1464,7 +1590,13 @@ function pageSchedule(){
   const list=activeProps();
   const writable=canWrite();
   const topRight=list.length
-    ? `${writable&&srv?`<button class="btn subtle sm" id="syncNow" ${polling?"disabled":""}>${IC.sync}<span>${polling?"Syncing…":"Sync calendars"}</span></button>`:""}
+    ? `<button class="btn ghost sm" onclick="exportCSV()" title="Export CSV (E)">
+        <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13l4 4 4-4"/><path d="M10 3v14"/></svg>
+        <span>Export</span></button>
+       <button class="btn ghost sm" onclick="printSchedule()" title="Print (P)">
+        <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="12" width="12" height="5" rx="1"/><path d="M6 12V3h8v9"/><path d="M2 8h16v6H2z"/></svg>
+        <span>Print</span></button>
+       ${writable&&srv?`<button class="btn subtle sm" id="syncNow" ${polling?"disabled":""}>${IC.sync}<span>${polling?"Syncing…":"Sync calendars"}</span></button>`:""}
        ${writable&&!DEMO?`<button class="btn sm" data-go="props">${IC.plus}<span>Add property</span></button>`:""}`
     : `${writable&&!DEMO?`<button class="btn sm" data-go="props">${IC.plus}<span>Add property</span></button>`:""}`;
   setTopbar("Schedule", topRight);
@@ -1540,6 +1672,11 @@ function pageSchedule(){
       <div class="metric-v">${nextJob?esc(md(nextJob.date)):"—"}</div>
       <div class="metric-sub">${nextJob?esc(nextJob.door)+(nextJob.who?" · "+esc(nextJob.who):""):"No upcoming bookings"}</div>
     </div>
+    <div class="metric">
+      <div class="metric-k">Est. hours this month</div>
+      <div class="metric-v">${(()=>{const m=S.month;const hrs=shownUp.filter(j=>j.date.startsWith(m)).reduce((s,j)=>s+j.minutes,0);return hrs>=60?(hrs/60).toFixed(1)+"h":hrs+"m"})()}</div>
+      <div class="metric-sub">Total cleaning time · <button class="link-btn" style="font-size:inherit" onclick="toggleKbModal(true)">Shortcuts ?</button></div>
+    </div>
   </div>`;
 
   // Booking change callout
@@ -1593,6 +1730,28 @@ function pageSchedule(){
       h+=`<div class="dayhd"><span class="d">${esc(L.w)}</span><span class="w">${esc(L.d)}</span>
         <span class="n">${js.length} clean${js.length===1?"":"s"}</span></div>
         <div class="job-list">${js.map(jobRow).join("")}</div>`;
+    }
+    // Cleaner workload summary
+    const wl={};
+    for(const j of shownUp){
+      const nm=j.who||"Unassigned";
+      if(!wl[nm]) wl[nm]={jobs:0,mins:0,sameday:0};
+      wl[nm].jobs++; wl[nm].mins+=j.minutes; if(j.kind==="sameday") wl[nm].sameday++;
+    }
+    const cleanerNames=Object.keys(wl).sort((a,b)=>wl[b].jobs-wl[a].jobs);
+    if(cleanerNames.length>1||cleanerNames[0]!=="Unassigned"){
+      h+=`<div style="margin-top:28px;padding-top:20px;border-top:1px solid var(--rule)">
+        <div style="font-size:14px;font-weight:600;color:var(--fg);margin-bottom:12px">Cleaner workload</div>
+        <div class="tbl-wrap"><table class="ntbl">
+          <thead><tr><th>Cleaner</th><th>Jobs</th><th>Total time</th><th>Same-day</th></tr></thead>
+          <tbody>${cleanerNames.map(nm=>`<tr>
+            <td style="font-weight:600">${esc(nm)}</td>
+            <td class="num">${wl[nm].jobs}</td>
+            <td class="num">${dur(wl[nm].mins)}</td>
+            <td class="num">${wl[nm].sameday?`<span class="urg-hot">${wl[nm].sameday}</span>`:"0"}</td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+      </div>`;
     }
     return h;
   }
