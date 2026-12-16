@@ -88,6 +88,13 @@
   color-scheme:dark;
 }
 
+/* Smooth scrollbars */
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--rule-strong);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:var(--fg3);border:2px solid transparent;background-clip:padding-box}
+*{scrollbar-width:thin;scrollbar-color:var(--rule-strong) transparent}
+
 *{box-sizing:border-box}
 html,body{height:100%}
 body{
@@ -163,6 +170,7 @@ button{font:inherit;color:inherit;transition:background-color .14s var(--ease),c
   cursor:pointer;text-align:left;width:100%;
   white-space:nowrap;
 }
+.nav button{transition:background .15s var(--ease),color .15s var(--ease)}
 .nav button:hover{background:var(--hover);color:var(--fg)}
 .nav button[aria-current="true"]{background:var(--hover);color:var(--fg);font-weight:600}
 .nav button .ic-svg{color:var(--fg3)}
@@ -189,6 +197,7 @@ button{font:inherit;color:inherit;transition:background-color .14s var(--ease),c
   font-size:13px;color:var(--fg);
   cursor:pointer;background:0;border:0;width:100%;text-align:left;
 }
+.pk{transition:background .15s var(--ease)}
 .pk:hover{background:var(--hover)}
 .pk .sw{width:10px;height:10px;border-radius:3px;flex:0 0 auto;background:var(--sw,var(--ac))}
 .pk[aria-pressed="false"] .sw{background:transparent;border:1.5px solid var(--fg3)}
@@ -252,6 +261,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .topbar-right{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 
 /* Canvas Container */
+@keyframes canvasIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .canvas{
   flex:1;
   width:100%;
@@ -259,6 +269,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   margin:0 auto;
   padding:32px max(32px,env(safe-area-inset-right,0px)) 72px max(32px,env(safe-area-inset-left,0px));
   min-width:0;
+  animation:canvasIn .3s var(--ease) both;
 }
 
 /* Notion Page Header */
@@ -298,7 +309,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .metric{
   padding:14px 16px 14px 0;
   min-width:0;
+  transition:background .18s var(--ease);
+  border-radius:var(--r1);
 }
+.metric:hover{background:var(--rail)}
 .metric + .metric{
   padding-left:16px;
   border-left:1px solid var(--rule);
@@ -415,8 +429,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   display:flex;flex-direction:column;gap:4px;
   overflow:hidden;cursor:pointer;text-align:left;
   position:relative;
+  transition:background .15s var(--ease),box-shadow .15s var(--ease);
 }
-.mc:hover{background:var(--rail)}
+.mc:hover{background:var(--rail);box-shadow:inset 0 0 0 1px var(--rule)}
 .mc.off{background:var(--rail);opacity:.45;cursor:default}
 .mc.off:hover{background:var(--rail)}
 .mc[aria-pressed="true"]{background:var(--ac-soft)}
@@ -426,7 +441,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   font-family:var(--fm);font-size:12px;font-weight:500;color:var(--fg2);
   width:24px;height:24px;display:grid;place-items:center;border-radius:var(--r1);
 }
-.mc.now .d{background:var(--ac);color:var(--ac-ink);font-weight:600}
+.mc.now .d{background:var(--ac);color:var(--ac-ink);font-weight:600;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ac)}
 .mc-ct{font-family:var(--fm);font-size:10.5px;color:var(--fg3)}
 
 .ev{
@@ -472,7 +487,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   border-bottom:1px solid var(--rule);
   border-radius:var(--r1);
 }
-.job-row:hover{background:var(--rail)}
+.job-row{transition:background .15s var(--ease),box-shadow .15s var(--ease)}
+.job-row:hover{background:var(--rail);box-shadow:inset 3px 0 0 var(--ac)}
 .job-prop{display:flex;align-items:center;gap:9px;min-width:0}
 .job-prop .sw{width:9px;height:9px;border-radius:2px;flex:0 0 auto;background:var(--sw,var(--ac))}
 .job-prop .nm{font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -527,6 +543,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 }
 .setup-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .setup-hd b{font-size:14px;color:var(--fg)}
+.setup-progress{height:4px;border-radius:2px;background:var(--rule);margin-bottom:12px;overflow:hidden}
+.setup-progress-fill{height:100%;border-radius:2px;background:var(--ac);transition:width .4s var(--ease)}
 .setup-steps{display:flex;flex-direction:column;gap:8px}
 .setup-row{
   display:flex;align-items:center;justify-content:space-between;gap:12px;
@@ -567,6 +585,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   color:var(--fg);
 }
 .ntbl tr:last-child td{border-bottom:0}
+.ntbl tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--rail) 50%,transparent)}
 .ntbl tbody tr:hover td{background:var(--rail)}
 .ntbl .num{font-family:var(--fm);font-size:12.5px;color:var(--fg2);white-space:nowrap}
 .ntbl .cell-prop{display:flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap}
@@ -1431,6 +1450,7 @@ function setupChecklist(){
       <b>Workspace setup · ${doneCt} of ${steps.length} complete</b>
       <button type="button" class="btn ghost sm" id="dismissSetup">Dismiss</button>
     </div>
+    <div class="setup-progress"><div class="setup-progress-fill" style="width:${Math.round(doneCt/steps.length*100)}%"></div></div>
     <div class="setup-steps">${steps.map(x=>`
       <div class="setup-row ${x.done?"done":""}">
         <span style="display:flex;align-items:center"><span class="st-ic">${x.done?"✓":""}</span>${esc(x.t)}</span>
