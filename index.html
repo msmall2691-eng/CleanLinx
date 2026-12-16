@@ -621,7 +621,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 @media print{
   body{background:#fff!important;color:#000!important;font-size:12px}
   .rail,.topbar,.db-bar,.callout,.setup-box,.nav,.brand,.rail-foot,.ws-wrap,
-  .btn,.seg,.search-wrap,.client-filter,.cal-nav,#railProps,
+  .btn,.seg,.search-wrap,.client-filter,#railProps,
   .kb-overlay,.metrics .metric-sub,.page-desc,.onboard,.sample-ban{display:none!important}
   .shell{display:block!important}
   .main{margin:0!important;padding:0!important}
@@ -1673,7 +1673,7 @@ function pageSchedule(){
       <div class="metric-sub">${nextJob?esc(nextJob.door)+(nextJob.who?" · "+esc(nextJob.who):""):"No upcoming bookings"}</div>
     </div>
     <div class="metric">
-      <div class="metric-k">Est. hours this month</div>
+      <div class="metric-k">Est. hours · ${MON[+S.month.slice(5)-1]}</div>
       <div class="metric-v">${(()=>{const m=S.month;const hrs=shownUp.filter(j=>j.date.startsWith(m)).reduce((s,j)=>s+j.minutes,0);return hrs>=60?(hrs/60).toFixed(1)+"h":hrs+"m"})()}</div>
       <div class="metric-sub">Total cleaning time · <button class="link-btn" style="font-size:inherit" onclick="toggleKbModal(true)">Shortcuts ?</button></div>
     </div>
