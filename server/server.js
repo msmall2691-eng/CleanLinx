@@ -869,6 +869,24 @@ const PUBLIC_STATIC_FILES = new Set([
 ]);
 const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_RATE_MAX = +(process.env.AUTH_RATE_LIMIT || 40);
+
+const API_RATE_WINDOW_MS = 60 * 1000;
+const API_RATE_MAX = +(process.env.API_RATE_LIMIT || 120);
+const apiHits = new Map();
+function checkApiRateLimit(req) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
+  const now = Date.now();
+  const list = (apiHits.get(ip) || []).filter(ts => now - ts < API_RATE_WINDOW_MS);
+  if (list.length >= API_RATE_MAX) return false;
+  list.push(now);
+  apiHits.set(ip, list);
+  if (apiHits.size > 5000) {
+    for (const [k, v] of apiHits) {
+      if (!v.length || now - v[v.length - 1] >= API_RATE_WINDOW_MS) apiHits.delete(k);
+    }
+  }
+  return true;
+}
 const authHits = new Map();
 function checkAuthRateLimit(req) {
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
@@ -891,7 +909,25 @@ function checkAuthRateLimit(req) {
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Content-Security-Policy', [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://js.stripe.com https://apis.google.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob:",
+    "connect-src 'self' https://api.stripe.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
+    "frame-src https://js.stripe.com https://hooks.stripe.com",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; '));
+  if (PUBLIC_ORIGIN && PUBLIC_ORIGIN.startsWith('https:')) {
+    res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
+  }
   const url = new URL(req.url, 'http://x');
+  if (url.pathname.startsWith('/api/') && !checkApiRateLimit(req)) {
+    return json(res, 429, { error: 'Too many requests. Please slow down.' });
+  }
   if (req.method === 'OPTIONS') return json(res, 204, {});
   if (url.pathname === '/healthz' && req.method === 'GET') {
     return json(res, 200, { ok: true, mode: HOSTED_MODE ? 'hosted' : 'single-tenant' });
@@ -2229,6 +2265,8 @@ if (has('--once')) {
   }
   process.exit(0);
 } else {
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 15_000;
   server.listen(PORT, '0.0.0.0', () => {
     if (HOSTED_MODE) {
       log(`turn-board (HOSTED multi-tenant) on port ${PORT} — ${tenantMgr.listUserIds().length} account(s), free tier limit: ${FREE_PROPERTY_LIMIT} property`);
