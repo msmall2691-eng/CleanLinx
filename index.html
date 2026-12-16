@@ -1160,8 +1160,59 @@ label.f{font-size:13px}
 .skel-row{display:flex;gap:12px;align-items:center;padding:12px 10px;border-bottom:1px solid var(--rule)}
 .skel-circle{width:22px;height:22px;border-radius:50%}
 .skel-line{height:12px;border-radius:4px}
+
+/* ===== Skip to content ===== */
+.skip-link{
+  position:absolute;top:-100%;left:16px;z-index:9999;
+  padding:8px 16px;background:var(--ac);color:#fff;border-radius:var(--r2);
+  font-size:13px;font-weight:600;text-decoration:none;
+  transition:top .15s ease;
+}
+.skip-link:focus{top:8px}
+
+/* ===== Toast / Snackbar ===== */
+.toast-rack{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9500;
+  display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;
+}
+.toast{
+  pointer-events:auto;display:flex;align-items:center;gap:10px;
+  padding:10px 18px;border-radius:var(--r3);font-size:13px;font-weight:500;
+  background:var(--fg);color:var(--bg);box-shadow:0 8px 24px rgba(0,0,0,.18);
+  animation:toastIn .2s ease;max-width:460px;
+}
+.toast.out{animation:toastOut .18s ease forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-8px)}}
+.toast-ic{flex:0 0 auto;width:16px;height:16px}
+.toast .btn{padding:4px 10px;font-size:12px;font-weight:600;background:rgba(255,255,255,.18);color:inherit;border:0;border-radius:4px;cursor:pointer;white-space:nowrap}
+.toast .btn:hover{background:rgba(255,255,255,.28)}
+.toast.toast-err{background:var(--hot)}
+
+/* ===== Offline indicator ===== */
+.offline-bar{
+  position:fixed;top:0;left:0;right:0;z-index:9800;
+  padding:8px 16px;text-align:center;font-size:13px;font-weight:600;
+  background:#f59e0b;color:#1a1a1a;
+  animation:slideDown .2s ease;
+}
+@keyframes slideDown{from{transform:translateY(-100%)}to{transform:none}}
+
+/* ===== Drag & drop calendar ===== */
+.job-row[draggable="true"]{cursor:grab}
+.job-row[draggable="true"]:active{cursor:grabbing}
+.job-row.dragging{opacity:.4}
+.dayhd.drag-over{background:var(--ac-soft);border-radius:var(--r2)}
+.day-drop-zone{min-height:4px;transition:min-height .15s ease,background .15s ease;border-radius:var(--r2)}
+.day-drop-zone.drag-over{min-height:40px;background:var(--ac-soft);border:2px dashed var(--ac);margin:4px 0}
+
+/* ===== Focus visible (all custom clickables) ===== */
+.pk:focus-visible,.step-item:focus-visible,.job-row:focus-visible,.metric:focus-visible,
+[role="button"]:focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:var(--r2)}
 </style>
 
+<a href="#canvas" class="skip-link">Skip to main content</a>
+<div id="toastRack" class="toast-rack"></div>
 <div class="shell">
   <aside class="rail" id="rail">
     <div class="brand">
@@ -1425,7 +1476,7 @@ function printSchedule(){
 /* ===== Export CSV ===== */
 function exportCSV(){
   const jobs=jobsShown().filter(j=>j.date>=TODAY);
-  if(!jobs.length){ alert("No upcoming cleans to export."); return; }
+  if(!jobs.length){ toast("No upcoming cleans to export",{error:true}); return; }
   const rows=[["Date","Day","Property","Client","Cleaner","Duration (min)","Window","Urgency","Linen"]];
   for(const j of jobs){
     rows.push([
@@ -1441,6 +1492,7 @@ function exportCSV(){
   a.download=`turnboard-schedule-${TODAY}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
+  toast(`Exported ${jobs.length} cleans to CSV`);
 }
 
 /* ===== Keyboard Shortcuts ===== */
@@ -1475,6 +1527,7 @@ function toggleKbModal(show){
   overlay.addEventListener("click",e=>{
     if(e.target===overlay||e.target.id==="kbClose") toggleKbModal(false);
   });
+  trapFocus(overlay.querySelector(".kb-modal"));
 }
 let gPrefix=false, gTimer=null;
 document.addEventListener("keydown",e=>{
@@ -1701,17 +1754,17 @@ function pageSchedule(){
           </div>
         </div>
         <div class="steps-grid">
-          <div class="step-item">
+          <div class="step-item" tabindex="0">
             <span class="step-num">1</span>
             <h3>Connect iCal links</h3>
             <p>Copy the calendar export URL from Airbnb or Vrbo under Properties. Turn Board verifies the feed and refreshes it automatically.</p>
           </div>
-          <div class="step-item">
+          <div class="step-item" tabindex="0">
             <span class="step-num">2</span>
             <h3>Spot same-day turns</h3>
             <p>Checkout mornings are derived from exclusive <code>DTEND</code> dates. Tight guest-to-guest windows rise to the top; owner blocks never cry wolf.</p>
           </div>
-          <div class="step-item">
+          <div class="step-item" tabindex="0">
             <span class="step-num">3</span>
             <h3>Share one live link</h3>
             <p>Generate a clean mobile page and subscribable calendar feed for each cleaner or owner — no app install, no password, no manual texts.</p>
@@ -1822,7 +1875,8 @@ function pageSchedule(){
       const js=by[d], L=dayTitle(d);
       h+=`<div class="dayhd${d===TODAY?" is-today":d===TOMORROW?" is-tomorrow":""}"><span class="d">${esc(L.w)}</span><span class="w">${esc(L.d)}</span>
         <span class="n">${js.length} clean${js.length===1?"":"s"}</span></div>
-        <div class="job-list">${js.map(jobRow).join("")}</div>`;
+        <div class="job-list">${js.map(jobRow).join("")}</div>
+        <div class="day-drop-zone" data-date="${esc(d)}"></div>`;
     }
     // Cleaner workload summary
     const wl={};
@@ -1978,7 +2032,7 @@ function jobRow(j){
   const act=notifyActionCell(j);
   /* Two lines: what and when on top, the details underneath. */
   const who=j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`;
-  return `<div class="job-row r2" style="--sw:${swatchFor(j.doorId)}">
+  return `<div class="job-row r2" draggable="true" data-job-id="${esc(j.id)}" style="--sw:${swatchFor(j.doorId)}">
     <div class="job-l1">
       <span class="job-prop"><i class="sw">${initials(j.door)}</i><span class="nm">${esc(j.door)}</span></span>
       <span class="job-time">${esc(whenTxt(j))}</span>
@@ -3734,8 +3788,10 @@ function wire(){
     if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm remove";
       setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Remove"}},3500);return}
     n.disabled=true;
+    const propName=n.closest("tr")?.querySelector("td")?.textContent||"Property";
     try{ srv ? await api("/api/setup/property/delete",{id:n.dataset.del})
              : (DB && await DB.collection("doors").doc(n.dataset.del).delete()) }catch{}
+    toast(propName.trim()+" removed");
     await refresh();
   });
 
@@ -3745,6 +3801,7 @@ function wire(){
     try{
       await api("/api/shares/new",{name, properties:[...form.shareProps]});
       msg.share={text:"Share link created — copy and send it to your recipient."};
+      toast("Share link created");
       form.shareName=""; form.shareProps.clear();
     }catch(e){ msg.share={text:e.message,bad:true} }
     await refresh();
@@ -3761,7 +3818,7 @@ function wire(){
     if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm delete";
       setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Delete"}},3500);return}
     n.disabled=true;
-    try{ await api("/api/shares/delete",{id:n.dataset.delshare}) }catch{}
+    try{ await api("/api/shares/delete",{id:n.dataset.delshare}); toast("Share link deleted") }catch{}
     await refresh();
   });
 
@@ -3852,7 +3909,7 @@ function wire(){
     if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm remove";
       setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Remove"}},3500);return}
     n.disabled=true;
-    try{ await api("/api/setup/cleaner/delete",{name:n.dataset.delCleaner}) }catch{}
+    try{ await api("/api/setup/cleaner/delete",{name:n.dataset.delCleaner}); toast(n.dataset.delCleaner+" removed") }catch{}
     if(editingCleaner===n.dataset.delCleaner) editingCleaner=null;
     await refresh();
   });
@@ -4087,6 +4144,8 @@ function wire(){
       render();
     }
   });
+
+  initDragDrop();
 }
 
 async function refresh(){
@@ -4183,6 +4242,92 @@ render();
          render() },
     ()=>render());
 })();
+
+/* ===== Toast / Snackbar System ===== */
+const toastRack=document.getElementById("toastRack");
+function toast(text,opts={}){
+  const t=document.createElement("div");
+  t.className="toast"+(opts.error?" toast-err":"");
+  let html="";
+  if(opts.icon) html+=opts.icon;
+  html+=`<span>${esc(text)}</span>`;
+  if(opts.action){
+    html+=`<button class="btn" id="toastAction">${esc(opts.actionLabel||"Undo")}</button>`;
+  }
+  t.innerHTML=html;
+  toastRack.appendChild(t);
+  if(opts.action){
+    t.querySelector("#toastAction").addEventListener("click",()=>{opts.action();dismiss(t)});
+  }
+  const dur=opts.duration||4000;
+  const timer=setTimeout(()=>dismiss(t),dur);
+  function dismiss(el){clearTimeout(timer);el.classList.add("out");setTimeout(()=>el.remove(),200)}
+  return {dismiss:()=>dismiss(t)};
+}
+
+/* ===== Offline Indicator ===== */
+let offlineBar=null;
+function showOffline(){
+  if(offlineBar) return;
+  offlineBar=document.createElement("div");
+  offlineBar.className="offline-bar";
+  offlineBar.setAttribute("role","alert");
+  offlineBar.textContent="You're offline — changes may not save until you reconnect.";
+  document.body.prepend(offlineBar);
+}
+function hideOffline(){
+  if(!offlineBar) return;
+  offlineBar.remove(); offlineBar=null;
+  toast("Back online");
+}
+window.addEventListener("offline",showOffline);
+window.addEventListener("online",hideOffline);
+if(!navigator.onLine) showOffline();
+
+/* ===== Drag & Drop (Calendar view) ===== */
+let dragJob=null;
+function initDragDrop(){
+  document.querySelectorAll(".job-row[draggable]").forEach(row=>{
+    row.addEventListener("dragstart",e=>{
+      dragJob=row.dataset.jobId;
+      row.classList.add("dragging");
+      e.dataTransfer.effectAllowed="move";
+      e.dataTransfer.setData("text/plain",dragJob);
+    });
+    row.addEventListener("dragend",()=>{
+      row.classList.remove("dragging");
+      document.querySelectorAll(".drag-over").forEach(el=>el.classList.remove("drag-over"));
+      dragJob=null;
+    });
+  });
+  document.querySelectorAll(".day-drop-zone").forEach(zone=>{
+    zone.addEventListener("dragover",e=>{e.preventDefault();e.dataTransfer.dropEffect="move";zone.classList.add("drag-over")});
+    zone.addEventListener("dragleave",()=>zone.classList.remove("drag-over"));
+    zone.addEventListener("drop",e=>{
+      e.preventDefault();zone.classList.remove("drag-over");
+      const jobId=e.dataTransfer.getData("text/plain");
+      const newDate=zone.dataset.date;
+      if(!jobId||!newDate) return;
+      toast("Rescheduling coming soon — update dates in your Airbnb/Vrbo calendar",{duration:4000});
+    });
+  });
+}
+
+/* ===== Focus management ===== */
+function trapFocus(container){
+  const focusable=container.querySelectorAll('button,a,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])');
+  if(!focusable.length) return;
+  const first=focusable[0], last=focusable[focusable.length-1];
+  container.addEventListener("keydown",e=>{
+    if(e.key!=="Tab") return;
+    if(e.shiftKey){
+      if(document.activeElement===first){e.preventDefault();last.focus()}
+    }else{
+      if(document.activeElement===last){e.preventDefault();first.focus()}
+    }
+  });
+  first.focus();
+}
 
 /* Error monitoring — reports uncaught errors to the server */
 window.onerror=function(msg,src,line,col,err){
