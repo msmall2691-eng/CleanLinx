@@ -7,7 +7,7 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=IBM+Plex+Mono:wght@400;500&subset=latin&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,450;14..32,500;14..32,550;14..32,600;14..32,700;14..32,800&family=IBM+Plex+Mono:wght@400;500&subset=latin&display=swap">
 <style>
 /* Notion-inspired workspace: crisp paper canvas, calm warm-neutral sidebar,
    hairline 1px structure, unboxed inline metadata, and clear turnover urgency. */
@@ -34,9 +34,9 @@
   --hot-soft:#fdebeb;
   --hot-rule:#f4c7c5;
   --s0:2px; --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
-  --r1:4px; --r2:6px; --r3:8px;
-  --fh:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --fb:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r1:6px; --r2:8px; --r3:10px;
+  --fh:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fb:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   --fm:"IBM Plex Mono",ui-monospace,monospace;
   --ease:cubic-bezier(0.16,1,0.3,1);
   color-scheme:light;
@@ -104,17 +104,18 @@ body{
   background:var(--bg);
   color:var(--fg);
   font-family:var(--fb);
-  font-size:14px;
-  line-height:1.55;
+  font-size:14.5px;
+  line-height:1.6;
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
   font-variant-numeric:tabular-nums lining-nums;
   font-feature-settings:"tnum" 1,"lnum" 1;
+  font-optical-sizing:auto;
 }
 :root[data-theme="dark"] body{letter-spacing:.005em}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{letter-spacing:.005em}}
 
-h1,h2,h3{margin:0;font-family:var(--fh);line-height:1.25;letter-spacing:-.022em;text-wrap:balance}
+h1,h2,h3{margin:0;font-family:var(--fh);line-height:1.2;letter-spacing:-.018em;text-wrap:balance;font-weight:700}
 p{margin:0}
 a{color:var(--ac);text-decoration:none}
 a:hover{text-decoration:underline}
@@ -127,7 +128,7 @@ button{font:inherit;color:inherit;transition:background-color .14s var(--ease),c
 
 /* Left Sidebar — Notion workspace rail */
 .rail{
-  flex:0 0 248px;
+  flex:0 0 256px;
   background:var(--rail);
   border-right:1px solid var(--rule);
   display:flex;
@@ -136,7 +137,7 @@ button{font:inherit;color:inherit;transition:background-color .14s var(--ease),c
   top:0;
   height:100vh;
   overflow-y:auto;
-  padding:14px 10px 14px max(10px,env(safe-area-inset-left,0px));
+  padding:16px 12px 16px max(12px,env(safe-area-inset-left,0px));
 }
 .brand{
   display:flex;
@@ -165,10 +166,10 @@ button{font:inherit;color:inherit;transition:background-color .14s var(--ease),c
 .nav{display:flex;flex-direction:column;gap:2px}
 .nav button{
   display:flex;align-items:center;gap:10px;
-  padding:7px 10px;
+  padding:8px 12px;
   border:0;border-radius:var(--r2);
   background:transparent;
-  font-size:13px;font-weight:500;color:var(--fg2);
+  font-size:13.5px;font-weight:450;color:var(--fg2);
   cursor:pointer;text-align:left;width:100%;
   white-space:nowrap;
 }
@@ -243,9 +244,9 @@ button{font:inherit;color:inherit;transition:background-color .14s var(--ease),c
 
 /* Sticky Top Breadcrumb Bar — 3-zone SaaS contract */
 .topbar{
-  height:48px;
+  height:52px;
   display:flex;align-items:center;justify-content:space-between;gap:16px;
-  padding:0 24px;
+  padding:0 28px;
   border-bottom:1px solid var(--rule);
   position:sticky;top:env(safe-area-inset-top,0px);z-index:20;
   background:var(--bg);
@@ -267,23 +268,23 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .canvas{
   flex:1;
   width:100%;
-  max-width:1120px;
+  max-width:1080px;
   margin:0 auto;
-  padding:32px max(32px,env(safe-area-inset-right,0px)) 72px max(32px,env(safe-area-inset-left,0px));
+  padding:36px max(36px,env(safe-area-inset-right,0px)) 80px max(36px,env(safe-area-inset-left,0px));
   min-width:0;
   animation:canvasIn .3s var(--ease) both;
 }
 
 /* Notion Page Header */
-.page-hd{margin-bottom:24px}
-.page-hd-top{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.page-hd{margin-bottom:28px}
+.page-hd-top{display:flex;align-items:center;gap:14px;margin-bottom:8px}
 .page-ic{
-  width:32px;height:32px;border-radius:var(--r2);
+  width:34px;height:34px;border-radius:var(--r2);
   background:var(--sunk);color:var(--fg2);
   display:grid;place-items:center;flex:0 0 auto;
 }
-.page-hd h1{font-size:28px;font-weight:800;color:var(--fg);letter-spacing:-.026em}
-.page-desc{font-size:14.5px;color:var(--fg2);max-width:64ch;line-height:1.6;font-weight:400}
+.page-hd h1{font-size:26px;font-weight:700;color:var(--fg);letter-spacing:-.02em}
+.page-desc{font-size:15px;color:var(--fg2);max-width:60ch;line-height:1.65;font-weight:400}
 
 /* Notion Callout (flat surface, 1px hairline border — never a thick left bar) */
 .callout{
@@ -307,17 +308,17 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   grid-template-columns:repeat(4,minmax(0,1fr));
   border-top:1px solid var(--rule);
   border-bottom:1px solid var(--rule);
-  margin-bottom:24px;
+  margin-bottom:28px;
 }
 .metric{
-  padding:14px 16px 14px 0;
+  padding:16px 18px 16px 0;
   min-width:0;
   transition:background .18s var(--ease);
   border-radius:var(--r1);
 }
 .metric:hover{background:var(--rail)}
 .metric + .metric{
-  padding-left:16px;
+  padding-left:18px;
   border-left:1px solid var(--rule);
 }
 .metric-k{font-size:12px;font-weight:500;color:var(--fg3);margin-bottom:4px}
@@ -330,17 +331,17 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 /* Notion Database Toolbar (View Tabs + Search + Controls) */
 .db-bar{
-  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;
   border-bottom:1px solid var(--rule);
-  padding-bottom:8px;
-  margin-bottom:16px;
+  padding-bottom:10px;
+  margin-bottom:20px;
 }
 .view-tabs{display:flex;align-items:center;gap:4px}
 .view-tab{
-  display:inline-flex;align-items:center;gap:6px;
-  padding:6px 10px;
+  display:inline-flex;align-items:center;gap:7px;
+  padding:7px 12px;
   border:0;background:transparent;border-radius:var(--r2);
-  font-size:13px;font-weight:500;color:var(--fg2);
+  font-size:13.5px;font-weight:500;color:var(--fg2);
   cursor:pointer;position:relative;white-space:nowrap;
 }
 .view-tab:hover{background:var(--hover);color:var(--fg)}
@@ -354,8 +355,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .search-wrap{position:relative;display:flex;align-items:center}
 .search-wrap .ic-svg{position:absolute;left:9px;color:var(--fg3);pointer-events:none;width:14px;height:14px}
 .search-wrap .search-in{
-  width:190px;padding:5px 10px 5px 28px;
-  font-family:inherit;font-size:13px;color:var(--fg);
+  width:200px;padding:7px 12px 7px 30px;
+  font-family:inherit;font-size:13.5px;color:var(--fg);
   background:var(--rail);border:1px solid var(--rule);border-radius:var(--r2);
 }
 .search-in:focus{outline:none;border-color:var(--ac);background:var(--bg)}
@@ -381,10 +382,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 /* Buttons */
 .btn{
-  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
   background:var(--ac);color:var(--ac-ink);
   border:1px solid transparent;border-radius:var(--r2);
-  padding:7px 14px;font-size:13px;font-weight:600;
+  padding:8px 16px;font-size:13.5px;font-weight:600;
   cursor:pointer;white-space:nowrap;text-decoration:none;
 }
 .btn:hover{background:var(--ac-hover);text-decoration:none}
@@ -609,9 +610,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   background:var(--bg);border:1px solid var(--rule);border-radius:var(--r3);
   padding:28px 32px;max-width:420px;width:90%;box-shadow:0 16px 48px rgba(0,0,0,.18);
 }
-.kb-modal h2{font-size:16px;font-weight:700;margin-bottom:16px;color:var(--fg)}
-.kb-modal table{width:100%;border-collapse:collapse;font-size:13px}
-.kb-modal td{padding:5px 0;color:var(--fg)}
+.kb-modal h2{font-size:16px;font-weight:700;margin-bottom:18px;color:var(--fg)}
+.kb-modal table{width:100%;border-collapse:collapse;font-size:13.5px}
+.kb-modal td{padding:6px 0;color:var(--fg)}
 .kb-modal td:first-child{font-family:var(--fm);color:var(--fg2);width:80px}
 .kb-modal kbd{
   display:inline-block;padding:2px 7px;border-radius:4px;font-size:12px;
@@ -650,7 +651,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   margin-bottom:32px;
 }
 .onboard-hero h2{
-  font-size:26px;font-weight:800;letter-spacing:-.026em;margin-bottom:12px;color:var(--fg);line-height:1.15;
+  font-size:24px;font-weight:700;letter-spacing:-.02em;margin-bottom:14px;color:var(--fg);line-height:1.2;
 }
 .onboard-hero p{
   font-size:15px;color:var(--fg2);line-height:1.65;margin-bottom:22px;max-width:58ch;
@@ -664,7 +665,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   padding-top:24px;
   border-top:1px solid var(--rule);
 }
-.step-item{position:relative;padding:16px;border-radius:var(--r3);border:1px solid var(--rule);background:var(--rail);transition:border-color .2s var(--ease)}
+.step-item{position:relative;padding:20px;border-radius:var(--r3);border:1px solid var(--rule);background:var(--rail);transition:border-color .2s var(--ease)}
 .step-item:hover{border-color:var(--rule-strong)}
 .step-item h3{
   font-size:14.5px;font-weight:700;color:var(--fg);margin-bottom:6px;
@@ -683,12 +684,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .panel{
   border:1px solid var(--rule);
   border-radius:var(--r3);
-  padding:22px 24px;
+  padding:24px 28px;
   background:var(--bg);
-  margin-bottom:24px;
+  margin-bottom:28px;
 }
-.panel h2{font-size:16px;font-weight:600;margin-bottom:4px;color:var(--fg)}
-.panel .lead{font-size:13px;color:var(--fg2);margin-bottom:16px;max-width:66ch;line-height:1.55}
+.panel h2{font-size:16px;font-weight:600;margin-bottom:6px;color:var(--fg)}
+.panel .lead{font-size:14px;color:var(--fg2);margin-bottom:18px;max-width:60ch;line-height:1.6}
 
 /* Notion-style collapsible toggle */
 details.ntoggle{
@@ -714,10 +715,10 @@ label.f{
   display:block;font-size:12.5px;font-weight:600;color:var(--fg2);margin-bottom:5px;
 }
 input[type=text],input[type=number],input[type=password],select,textarea{
-  width:100%;font-family:inherit;font-size:14px;
+  width:100%;font-family:inherit;font-size:14.5px;
   background:var(--rail);color:var(--fg);
   border:1px solid var(--rule);border-radius:var(--r2);
-  padding:8px 11px;
+  padding:10px 12px;
   transition:border-color .14s var(--ease),background-color .14s var(--ease),box-shadow .14s var(--ease);
 }
 input:focus-visible,select:focus-visible,textarea:focus-visible{
@@ -824,7 +825,7 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 }
 .auth-tab{
   border:0;background:transparent;padding:0 2px 10px;
-  font-size:13px;font-weight:500;color:var(--fg2);
+  font-size:13.5px;font-weight:500;color:var(--fg2);
   cursor:pointer;position:relative;
 }
 .auth-tab:hover{color:var(--fg)}
@@ -832,10 +833,10 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .auth-tab[aria-selected="true"]::after{
   content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--fg);
 }
-.auth-field{margin-bottom:14px}
-.auth-note{font-size:12.5px;color:var(--fg3);margin-top:12px;line-height:1.5}
+.auth-field{margin-bottom:16px}
+.auth-note{font-size:13px;color:var(--fg3);margin-top:14px;line-height:1.55}
 .auth-foot{
-  margin-top:18px;text-align:center;font-size:13px;color:var(--fg2);
+  margin-top:20px;text-align:center;font-size:13.5px;color:var(--fg2);
 }
 .plan-meta{
   display:inline-flex;align-items:center;gap:8px;
@@ -990,8 +991,8 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land{max-width:960px;margin:0 auto;padding:20px 0 48px}
 .land-hero{max-width:720px;padding:36px 0 40px}
 .land-kicker{font-size:13px;font-weight:600;color:var(--fg3);margin-bottom:14px;letter-spacing:.03em;text-transform:uppercase}
-.land-hero h1{font-size:48px;font-weight:800;letter-spacing:-.035em;line-height:1.08;color:var(--fg);margin-bottom:18px}
-.land-hero p{font-size:17px;color:var(--fg2);line-height:1.7;margin-bottom:28px;max-width:60ch;font-weight:400}
+.land-hero h1{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1.1;color:var(--fg);margin-bottom:20px}
+.land-hero p{font-size:17px;color:var(--fg2);line-height:1.7;margin-bottom:32px;max-width:56ch;font-weight:400}
 .land-cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .land-meta{font-size:13px;color:var(--fg3);margin-top:14px}
 .land-grid{
@@ -1040,8 +1041,13 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   border:1px solid var(--rule);background:var(--rail);font-size:13px;color:var(--fg2);line-height:1.5;
 }
 @media (max-width:760px){
-  .land-hero h1{font-size:32px;letter-spacing:-.028em}
-  .land-grid{grid-template-columns:1fr;gap:18px}
+  .land{padding:16px 0 40px}
+  .land-hero{padding:28px 0 32px}
+  .land-hero h1{font-size:30px;letter-spacing:-.022em;line-height:1.15}
+  .land-hero p{font-size:16px;line-height:1.65;max-width:none}
+  .land-grid{grid-template-columns:1fr;gap:20px}
+  .land-feat h3{font-size:15.5px}
+  .land-feat p{font-size:14.5px;max-width:none}
   .ws-wrap{display:none}
 }
 
@@ -1061,22 +1067,31 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   .rail{
     position:static;height:auto;flex:none;
     border-right:0;border-bottom:1px solid var(--rule);
-    flex-direction:row;align-items:center;gap:8px;
-    padding:10px 14px;overflow-x:auto;
+    flex-direction:row;align-items:center;gap:6px;
+    padding:12px 16px;overflow-x:auto;
   }
-  .brand{padding:0 8px 0 0;margin:0;flex:0 0 auto}
+  .brand{padding:0 10px 0 0;margin:0;flex:0 0 auto}
   .brand-sub{display:none}
   .nav{flex-direction:row;gap:2px}
-  .nav button{padding:6px 10px;width:auto}
+  .nav button{padding:8px 12px;width:auto;font-size:13px}
   .nav button .nav-ct{display:none}
   .rail-sec,.rail-foot{display:none}
-  .topbar{padding:0 16px;position:static}
-  .canvas{padding:20px 16px 56px}
-  .page-hd h1{font-size:23px}
+  .topbar{padding:0 16px;position:static;height:48px}
+  .canvas{padding:24px 18px 64px}
+  .page-hd h1{font-size:22px;letter-spacing:-.015em}
+  .page-desc{font-size:14.5px}
   .search-in{width:100%}
-  .mc{min-height:64px;padding:5px 4px}
-  .ev{padding:2px 4px;font-size:10px}
+  .db-bar{gap:10px;padding-bottom:10px;margin-bottom:16px}
+  .view-tab{padding:8px 10px;font-size:13px}
+  .mc{min-height:72px;padding:6px 5px}
+  .ev{padding:3px 5px;font-size:10.5px;border-radius:var(--r1)}
   .ev .eflag{display:none}
+  .btn{padding:10px 16px;font-size:14px}
+  .btn.sm{padding:8px 12px;font-size:13px}
+  .btn.icon{padding:8px 10px;min-width:36px;min-height:36px}
+  .callout{padding:14px 16px}
+  .metrics{gap:0}
+  .metric-k{font-size:12px}
 }
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important}
@@ -1088,13 +1103,13 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
    now stay in the body face with tabular figures so columns still line up. Body text
    is a touch larger, letter-spacing is neutral below headline sizes (tight
    tracking was fusing letters, "rn" read as "m"), and rows get more air. */
-body{font-size:14.5px;line-height:1.6;letter-spacing:0;font-variant-numeric:normal;font-feature-settings:normal}
+body{font-size:14.5px;line-height:1.6;letter-spacing:.002em;font-variant-numeric:normal;font-feature-settings:normal}
 .metric-v,.ntbl td,.job-time,.job-meta,.dayhd,.pk .ct,.lp-time,.lp-date{font-variant-numeric:tabular-nums}
 .search-wrap .search-in{width:230px}
-h1,h2,h3{letter-spacing:-.015em}
-.page-hd{margin-bottom:28px}
-.page-hd h1{font-size:28px;letter-spacing:-.02em}
-.page-desc{max-width:62ch;font-size:15px;line-height:1.6;color:var(--fg2)}
+h1,h2,h3{letter-spacing:-.018em}
+.page-hd{margin-bottom:32px}
+.page-hd h1{font-size:26px;letter-spacing:-.02em}
+.page-desc{max-width:58ch;font-size:15px;line-height:1.65;color:var(--fg2)}
 .metric-k{font-size:12.5px}
 .metric-v{letter-spacing:-.01em}
 .metric-sub{font-size:12.5px}
@@ -1104,7 +1119,7 @@ h1,h2,h3{letter-spacing:-.015em}
 .dayhd .d{font-size:16px;font-weight:650}
 .dayhd .w{font-size:14px;color:var(--fg3);font-weight:500}
 .dayhd .n{font-size:12.5px;color:var(--fg3)}
-.job-row{grid-template-columns:minmax(170px,1.3fr) minmax(190px,1.2fr) minmax(120px,.9fr) minmax(110px,auto) auto;gap:6px 20px;padding:15px 12px}
+.job-row{grid-template-columns:minmax(170px,1.3fr) minmax(190px,1.2fr) minmax(120px,.9fr) minmax(110px,auto) auto;gap:8px 22px;padding:16px 14px}
 .job-prop .nm{font-size:15px}
 .job-urg{font-size:13px}
 .job-meta{font-size:13px}
@@ -1131,7 +1146,7 @@ label.f{font-size:13px}
 .metrics .metric{padding:16px 18px}
 .metrics .metric:first-child{padding-left:2px}
 .metric-v{font-size:22px}
-.job-row.r2{display:block;padding:14px 12px}
+.job-row.r2{display:block;padding:16px 14px}
 .job-l1,.job-l2{display:flex;align-items:baseline;justify-content:space-between;gap:16px;min-width:0}
 .job-l2{margin-top:4px;align-items:center}
 .job-l1 .job-prop .nm{font-size:15.5px}
@@ -1160,8 +1175,99 @@ label.f{font-size:13px}
 .skel-row{display:flex;gap:12px;align-items:center;padding:12px 10px;border-bottom:1px solid var(--rule)}
 .skel-circle{width:22px;height:22px;border-radius:50%}
 .skel-line{height:12px;border-radius:4px}
+
+/* ===== Skip to content ===== */
+.skip-link{
+  position:absolute;top:-100%;left:16px;z-index:9999;
+  padding:8px 16px;background:var(--ac);color:#fff;border-radius:var(--r2);
+  font-size:13px;font-weight:600;text-decoration:none;
+  transition:top .15s ease;
+}
+.skip-link:focus{top:8px}
+
+/* ===== Toast / Snackbar ===== */
+.toast-rack{
+  position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9500;
+  display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;
+}
+.toast{
+  pointer-events:auto;display:flex;align-items:center;gap:10px;
+  padding:10px 18px;border-radius:var(--r3);font-size:13px;font-weight:500;
+  background:var(--fg);color:var(--bg);box-shadow:0 8px 24px rgba(0,0,0,.18);
+  animation:toastIn .2s ease;max-width:460px;
+}
+.toast.out{animation:toastOut .18s ease forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-8px)}}
+.toast-ic{flex:0 0 auto;width:16px;height:16px}
+.toast .btn{padding:4px 10px;font-size:12px;font-weight:600;background:rgba(255,255,255,.18);color:inherit;border:0;border-radius:4px;cursor:pointer;white-space:nowrap}
+.toast .btn:hover{background:rgba(255,255,255,.28)}
+.toast.toast-err{background:var(--hot)}
+
+/* ===== Offline indicator ===== */
+.offline-bar{
+  position:fixed;top:0;left:0;right:0;z-index:9800;
+  padding:8px 16px;text-align:center;font-size:13px;font-weight:600;
+  background:#f59e0b;color:#1a1a1a;
+  animation:slideDown .2s ease;
+}
+@keyframes slideDown{from{transform:translateY(-100%)}to{transform:none}}
+
+/* ===== Drag & drop calendar ===== */
+.job-row[draggable="true"]{cursor:grab}
+.job-row[draggable="true"]:active{cursor:grabbing}
+.job-row.dragging{opacity:.4}
+.dayhd.drag-over{background:var(--ac-soft);border-radius:var(--r2)}
+.day-drop-zone{min-height:4px;transition:min-height .15s ease,background .15s ease;border-radius:var(--r2)}
+.day-drop-zone.drag-over{min-height:40px;background:var(--ac-soft);border:2px dashed var(--ac);margin:4px 0}
+
+/* ===== Focus visible (all custom clickables) ===== */
+.pk:focus-visible,.step-item:focus-visible,.job-row:focus-visible,.metric:focus-visible,
+[role="button"]:focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:var(--r2)}
+
+/* ===== Design facelift — mobile clarity (Dec 16) ===== */
+@media (max-width:760px){
+  .panel{padding:20px 18px;margin-bottom:24px}
+  .panel h2{font-size:15.5px}
+  .form-grid{grid-template-columns:1fr;gap:12px}
+  input[type=text],input[type=number],input[type=password],select,textarea{
+    font-size:16px;padding:12px 14px;
+  }
+  label.f{font-size:13px;margin-bottom:6px}
+  .job-row.r2{padding:14px 12px}
+  .job-l1 .job-prop .nm{font-size:15px}
+  .job-l1 .job-time{font-size:14.5px}
+  .job-details{font-size:13px;padding-left:16px}
+  .dayhd{padding:28px 2px 10px}
+  .dayhd .d{font-size:15.5px}
+  .ntbl{font-size:13.5px}
+  .ntbl th{padding:10px 12px;font-size:12px}
+  .ntbl td{padding:12px}
+  .seg button{padding:6px 10px;font-size:12.5px}
+  .cal-month{font-size:13px;min-width:100px}
+  .rail-hd{font-size:11.5px}
+  .steps-grid{gap:16px}
+  .step-item{padding:18px 16px}
+  .land-sec-hd h2{font-size:20px}
+  .land-foot{flex-direction:column;align-items:flex-start;gap:12px}
+  .lp-phone{width:260px;border-radius:30px;padding:8px}
+  .lp-screen{border-radius:22px;min-height:360px}
+}
+@media (max-width:420px){
+  .canvas{padding:20px 14px 56px}
+  .topbar{padding:0 14px}
+  .rail{padding:10px 12px}
+  .page-hd h1{font-size:20px}
+  .page-desc{font-size:14px}
+  .metrics{grid-template-columns:1fr 1fr}
+  .land-hero h1{font-size:26px}
+  .land-cta{flex-direction:column;align-items:stretch}
+  .land-cta .btn{text-align:center;justify-content:center}
+}
 </style>
 
+<a href="#canvas" class="skip-link">Skip to main content</a>
+<div id="toastRack" class="toast-rack"></div>
 <div class="shell">
   <aside class="rail" id="rail">
     <div class="brand">
@@ -1425,7 +1531,7 @@ function printSchedule(){
 /* ===== Export CSV ===== */
 function exportCSV(){
   const jobs=jobsShown().filter(j=>j.date>=TODAY);
-  if(!jobs.length){ alert("No upcoming cleans to export."); return; }
+  if(!jobs.length){ toast("No upcoming cleans to export",{error:true}); return; }
   const rows=[["Date","Day","Property","Client","Cleaner","Duration (min)","Window","Urgency","Linen"]];
   for(const j of jobs){
     rows.push([
@@ -1441,6 +1547,7 @@ function exportCSV(){
   a.download=`turnboard-schedule-${TODAY}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
+  toast(`Exported ${jobs.length} cleans to CSV`);
 }
 
 /* ===== Keyboard Shortcuts ===== */
@@ -1475,6 +1582,7 @@ function toggleKbModal(show){
   overlay.addEventListener("click",e=>{
     if(e.target===overlay||e.target.id==="kbClose") toggleKbModal(false);
   });
+  trapFocus(overlay.querySelector(".kb-modal"));
 }
 let gPrefix=false, gTimer=null;
 document.addEventListener("keydown",e=>{
@@ -1701,17 +1809,17 @@ function pageSchedule(){
           </div>
         </div>
         <div class="steps-grid">
-          <div class="step-item">
+          <div class="step-item" tabindex="0">
             <span class="step-num">1</span>
             <h3>Connect iCal links</h3>
             <p>Copy the calendar export URL from Airbnb or Vrbo under Properties. Turn Board verifies the feed and refreshes it automatically.</p>
           </div>
-          <div class="step-item">
+          <div class="step-item" tabindex="0">
             <span class="step-num">2</span>
             <h3>Spot same-day turns</h3>
             <p>Checkout mornings are derived from exclusive <code>DTEND</code> dates. Tight guest-to-guest windows rise to the top; owner blocks never cry wolf.</p>
           </div>
-          <div class="step-item">
+          <div class="step-item" tabindex="0">
             <span class="step-num">3</span>
             <h3>Share one live link</h3>
             <p>Generate a clean mobile page and subscribable calendar feed for each cleaner or owner — no app install, no password, no manual texts.</p>
@@ -1822,7 +1930,8 @@ function pageSchedule(){
       const js=by[d], L=dayTitle(d);
       h+=`<div class="dayhd${d===TODAY?" is-today":d===TOMORROW?" is-tomorrow":""}"><span class="d">${esc(L.w)}</span><span class="w">${esc(L.d)}</span>
         <span class="n">${js.length} clean${js.length===1?"":"s"}</span></div>
-        <div class="job-list">${js.map(jobRow).join("")}</div>`;
+        <div class="job-list">${js.map(jobRow).join("")}</div>
+        <div class="day-drop-zone" data-date="${esc(d)}"></div>`;
     }
     // Cleaner workload summary
     const wl={};
@@ -1978,7 +2087,7 @@ function jobRow(j){
   const act=notifyActionCell(j);
   /* Two lines: what and when on top, the details underneath. */
   const who=j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`;
-  return `<div class="job-row r2" style="--sw:${swatchFor(j.doorId)}">
+  return `<div class="job-row r2" draggable="true" data-job-id="${esc(j.id)}" style="--sw:${swatchFor(j.doorId)}">
     <div class="job-l1">
       <span class="job-prop"><i class="sw">${initials(j.door)}</i><span class="nm">${esc(j.door)}</span></span>
       <span class="job-time">${esc(whenTxt(j))}</span>
@@ -3734,8 +3843,10 @@ function wire(){
     if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm remove";
       setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Remove"}},3500);return}
     n.disabled=true;
+    const propName=n.closest("tr")?.querySelector("td")?.textContent||"Property";
     try{ srv ? await api("/api/setup/property/delete",{id:n.dataset.del})
              : (DB && await DB.collection("doors").doc(n.dataset.del).delete()) }catch{}
+    toast(propName.trim()+" removed");
     await refresh();
   });
 
@@ -3745,6 +3856,7 @@ function wire(){
     try{
       await api("/api/shares/new",{name, properties:[...form.shareProps]});
       msg.share={text:"Share link created — copy and send it to your recipient."};
+      toast("Share link created");
       form.shareName=""; form.shareProps.clear();
     }catch(e){ msg.share={text:e.message,bad:true} }
     await refresh();
@@ -3761,7 +3873,7 @@ function wire(){
     if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm delete";
       setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Delete"}},3500);return}
     n.disabled=true;
-    try{ await api("/api/shares/delete",{id:n.dataset.delshare}) }catch{}
+    try{ await api("/api/shares/delete",{id:n.dataset.delshare}); toast("Share link deleted") }catch{}
     await refresh();
   });
 
@@ -3852,7 +3964,7 @@ function wire(){
     if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm remove";
       setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Remove"}},3500);return}
     n.disabled=true;
-    try{ await api("/api/setup/cleaner/delete",{name:n.dataset.delCleaner}) }catch{}
+    try{ await api("/api/setup/cleaner/delete",{name:n.dataset.delCleaner}); toast(n.dataset.delCleaner+" removed") }catch{}
     if(editingCleaner===n.dataset.delCleaner) editingCleaner=null;
     await refresh();
   });
@@ -4087,6 +4199,8 @@ function wire(){
       render();
     }
   });
+
+  initDragDrop();
 }
 
 async function refresh(){
@@ -4183,6 +4297,92 @@ render();
          render() },
     ()=>render());
 })();
+
+/* ===== Toast / Snackbar System ===== */
+const toastRack=document.getElementById("toastRack");
+function toast(text,opts={}){
+  const t=document.createElement("div");
+  t.className="toast"+(opts.error?" toast-err":"");
+  let html="";
+  if(opts.icon) html+=opts.icon;
+  html+=`<span>${esc(text)}</span>`;
+  if(opts.action){
+    html+=`<button class="btn" id="toastAction">${esc(opts.actionLabel||"Undo")}</button>`;
+  }
+  t.innerHTML=html;
+  toastRack.appendChild(t);
+  if(opts.action){
+    t.querySelector("#toastAction").addEventListener("click",()=>{opts.action();dismiss(t)});
+  }
+  const dur=opts.duration||4000;
+  const timer=setTimeout(()=>dismiss(t),dur);
+  function dismiss(el){clearTimeout(timer);el.classList.add("out");setTimeout(()=>el.remove(),200)}
+  return {dismiss:()=>dismiss(t)};
+}
+
+/* ===== Offline Indicator ===== */
+let offlineBar=null;
+function showOffline(){
+  if(offlineBar) return;
+  offlineBar=document.createElement("div");
+  offlineBar.className="offline-bar";
+  offlineBar.setAttribute("role","alert");
+  offlineBar.textContent="You're offline — changes may not save until you reconnect.";
+  document.body.prepend(offlineBar);
+}
+function hideOffline(){
+  if(!offlineBar) return;
+  offlineBar.remove(); offlineBar=null;
+  toast("Back online");
+}
+window.addEventListener("offline",showOffline);
+window.addEventListener("online",hideOffline);
+if(!navigator.onLine) showOffline();
+
+/* ===== Drag & Drop (Calendar view) ===== */
+let dragJob=null;
+function initDragDrop(){
+  document.querySelectorAll(".job-row[draggable]").forEach(row=>{
+    row.addEventListener("dragstart",e=>{
+      dragJob=row.dataset.jobId;
+      row.classList.add("dragging");
+      e.dataTransfer.effectAllowed="move";
+      e.dataTransfer.setData("text/plain",dragJob);
+    });
+    row.addEventListener("dragend",()=>{
+      row.classList.remove("dragging");
+      document.querySelectorAll(".drag-over").forEach(el=>el.classList.remove("drag-over"));
+      dragJob=null;
+    });
+  });
+  document.querySelectorAll(".day-drop-zone").forEach(zone=>{
+    zone.addEventListener("dragover",e=>{e.preventDefault();e.dataTransfer.dropEffect="move";zone.classList.add("drag-over")});
+    zone.addEventListener("dragleave",()=>zone.classList.remove("drag-over"));
+    zone.addEventListener("drop",e=>{
+      e.preventDefault();zone.classList.remove("drag-over");
+      const jobId=e.dataTransfer.getData("text/plain");
+      const newDate=zone.dataset.date;
+      if(!jobId||!newDate) return;
+      toast("Rescheduling coming soon — update dates in your Airbnb/Vrbo calendar",{duration:4000});
+    });
+  });
+}
+
+/* ===== Focus management ===== */
+function trapFocus(container){
+  const focusable=container.querySelectorAll('button,a,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])');
+  if(!focusable.length) return;
+  const first=focusable[0], last=focusable[focusable.length-1];
+  container.addEventListener("keydown",e=>{
+    if(e.key!=="Tab") return;
+    if(e.shiftKey){
+      if(document.activeElement===first){e.preventDefault();last.focus()}
+    }else{
+      if(document.activeElement===last){e.preventDefault();first.focus()}
+    }
+  });
+  first.focus();
+}
 
 /* Error monitoring — reports uncaught errors to the server */
 window.onerror=function(msg,src,line,col,err){
