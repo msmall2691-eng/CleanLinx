@@ -39,6 +39,10 @@
   --fb:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   --fm:"IBM Plex Mono",ui-monospace,monospace;
   --ease:cubic-bezier(0.16,1,0.3,1);
+  --glass:rgba(247,247,245,.72);
+  --glass-rule:rgba(233,233,231,.5);
+  --glass-blur:16px;
+  --glass-shadow:0 1px 3px rgba(0,0,0,.04),0 8px 24px -8px rgba(0,0,0,.06);
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -63,6 +67,9 @@
   --hot:#ff8580;
   --hot-soft:#351e1f;
   --hot-rule:#5a2f30;
+  --glass:rgba(32,32,32,.72);
+  --glass-rule:rgba(47,47,47,.5);
+  --glass-shadow:0 1px 3px rgba(0,0,0,.12),0 8px 24px -8px rgba(0,0,0,.2);
   color-scheme:dark;
 }}
 :root[data-theme="dark"]{
@@ -87,6 +94,9 @@
   --hot:#ff8580;
   --hot-soft:#351e1f;
   --hot-rule:#5a2f30;
+  --glass:rgba(32,32,32,.72);
+  --glass-rule:rgba(47,47,47,.5);
+  --glass-shadow:0 1px 3px rgba(0,0,0,.12),0 8px 24px -8px rgba(0,0,0,.2);
   color-scheme:dark;
 }
 
@@ -129,8 +139,10 @@ button{font:inherit;color:inherit;transition:background-color .14s var(--ease),c
 /* Left Sidebar — Notion workspace rail */
 .rail{
   flex:0 0 256px;
-  background:var(--rail);
-  border-right:1px solid var(--rule);
+  background:var(--glass);
+  backdrop-filter:blur(var(--glass-blur));
+  -webkit-backdrop-filter:blur(var(--glass-blur));
+  border-right:1px solid var(--glass-rule);
   display:flex;
   flex-direction:column;
   position:sticky;
@@ -247,9 +259,11 @@ button{font:inherit;color:inherit;transition:background-color .14s var(--ease),c
   height:52px;
   display:flex;align-items:center;justify-content:space-between;gap:16px;
   padding:0 28px;
-  border-bottom:1px solid var(--rule);
+  border-bottom:1px solid var(--glass-rule);
   position:sticky;top:env(safe-area-inset-top,0px);z-index:20;
-  background:var(--bg);
+  background:var(--glass);
+  backdrop-filter:blur(var(--glass-blur));
+  -webkit-backdrop-filter:blur(var(--glass-blur));
 }
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:21;background:var(--bg)}
 .crumbs{
@@ -291,8 +305,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   display:flex;flex-wrap:wrap;align-items:center;gap:12px;
   padding:12px 16px;
   border-radius:var(--r3);
-  border:1px solid var(--rule);
-  background:var(--rail);
+  border:1px solid var(--glass-rule);
+  background:var(--glass);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
   font-size:13px;color:var(--fg2);
   margin-bottom:20px;
 }
@@ -682,10 +698,13 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 /* ===== Forms & Sections (Flat Notion Panels) ===== */
 .panel{
-  border:1px solid var(--rule);
+  border:1px solid var(--glass-rule);
   border-radius:var(--r3);
   padding:24px 28px;
-  background:var(--bg);
+  background:var(--glass);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  box-shadow:var(--glass-shadow);
   margin-bottom:28px;
 }
 .panel h2{font-size:16px;font-weight:600;margin-bottom:6px;color:var(--fg)}
@@ -852,10 +871,13 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   margin-bottom:24px;
 }
 .plan-card{
-  border:1px solid var(--rule);
+  border:1px solid var(--glass-rule);
   border-radius:var(--r3);
   padding:22px 24px;
-  background:var(--bg);
+  background:var(--glass);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  box-shadow:var(--glass-shadow);
   display:flex;flex-direction:column;gap:14px;
 }
 .plan-card.active{border-color:var(--fg3)}
@@ -919,15 +941,17 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .lp-tab:hover{color:var(--fg);border-color:var(--rule-strong)}
 .lp-tab[aria-selected="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .lp-tab .n{font-size:11px;opacity:.6;font-variant-numeric:tabular-nums}
-.lp-stage{position:relative;border:1px solid var(--rule);border-radius:16px;padding:28px;overflow:hidden;
-  background:radial-gradient(120% 90% at 100% 0%,var(--ac-soft),transparent 60%),var(--rail);
+.lp-stage{position:relative;border:1px solid var(--glass-rule);border-radius:16px;padding:28px;overflow:hidden;
+  background:radial-gradient(120% 90% at 100% 0%,var(--ac-soft),transparent 60%),var(--glass);
+  backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));
+  box-shadow:var(--glass-shadow);
   min-height:420px;display:grid;align-items:center}
 .lp-sample{position:absolute;top:12px;right:14px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--fg3)}
 .lp-cap{font-size:14px;color:var(--fg2);margin:12px 2px 0;min-height:1.6em}
 .lp-pane{display:none}
 .lp[data-tab="0"] .lp-pane[data-p="0"],.lp[data-tab="1"] .lp-pane[data-p="1"],.lp[data-tab="2"] .lp-pane[data-p="2"]{display:block;animation:lpIn .45s cubic-bezier(.2,.7,.2,1)}
 @keyframes lpIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.lp-win{background:var(--surface);border:1px solid var(--rule);border-radius:12px;box-shadow:0 1px 2px rgba(15,15,15,.04),0 18px 40px -18px rgba(15,15,15,.25);overflow:hidden;max-width:760px;margin:0 auto}
+.lp-win{background:var(--glass);backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));border:1px solid var(--glass-rule);border-radius:12px;box-shadow:var(--glass-shadow);overflow:hidden;max-width:760px;margin:0 auto}
 .lp-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--rule);background:var(--rail)}
 .lp-bar i{width:9px;height:9px;border-radius:50%;background:var(--rule-strong)}
 .lp-bar span{margin-left:10px;font-size:12px;color:var(--fg3)}
@@ -1009,7 +1033,7 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land-feat p{font-size:14px;color:var(--fg2);line-height:1.6;max-width:38ch}
 /* Hero illustration: a floating mini calendar board */
 .land-illus{position:relative;max-width:420px;margin:0 0 8px;user-select:none}
-.land-illus-board{background:var(--surface);border:1px solid var(--rule);border-radius:14px;box-shadow:0 2px 12px rgba(15,15,15,.06),0 20px 40px -20px rgba(15,15,15,.12);overflow:hidden}
+.land-illus-board{background:var(--glass);backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));border:1px solid var(--glass-rule);border-radius:14px;box-shadow:var(--glass-shadow);overflow:hidden}
 .land-illus-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--rule);background:var(--rail)}
 .land-illus-bar i{width:8px;height:8px;border-radius:50%;background:var(--rule-strong)}
 .land-illus-bar span{margin-left:8px;font-size:12px;color:var(--fg3);font-weight:500}
@@ -1068,7 +1092,7 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   .shell{flex-direction:column}
   .rail{
     position:static;height:auto;flex:none;
-    border-right:0;border-bottom:1px solid var(--rule);
+    border-right:0;border-bottom:1px solid var(--glass-rule);
     flex-direction:row;align-items:center;gap:6px;
     padding:12px 16px;overflow-x:auto;
   }
@@ -3067,13 +3091,11 @@ function landPreview(){
   return `<section class="lp" data-tab="${landTab}" aria-label="Preview">
     ${tabs}
     <div class="lp-stage">
-      <span class="lp-sample">Sample data</span>
       <div class="lp-pane" data-p="0" id="lpp0" role="tabpanel" aria-labelledby="lpt0">${pane0}</div>
       <div class="lp-pane" data-p="1" id="lpp1" role="tabpanel" aria-labelledby="lpt1">${pane1}</div>
       <div class="lp-pane" data-p="2" id="lpp2" role="tabpanel" aria-labelledby="lpt2">${pane2}</div>
     </div>
-    <div class="lp-foot"><p class="lp-cap" id="lpCap">${esc(LP_TABS[landTab].c)}</p>
-      <a class="btn subtle sm" href="/demo">Try the full live sample</a></div>
+    <div class="lp-foot"><p class="lp-cap" id="lpCap">${esc(LP_TABS[landTab].c)}</p></div>
   </section>`;
 }
 function setLandTab(i){
@@ -3109,8 +3131,7 @@ function pageLogin(){
 
   if(hostedMode && authView==="landing"){
     setTopbar("",
-      `<a class="btn ghost sm" href="/demo">Live sample</a>
-       <button class="btn ghost sm" data-auth-view="login">Sign in</button>
+      `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
        <button class="btn sm" data-auth-view="signup">Get started free</button>`);
     return `<div class="land">
       <div class="land-hero">
@@ -3225,7 +3246,6 @@ function pageLogin(){
         <div class="land-foot-links">
           <a href="/privacy">Privacy Policy</a>
           <a href="/terms">Terms of Service</a>
-          <a href="/demo">Live sample</a>
           <a href="/login">Sign in</a>
         </div>
       </footer>
@@ -3319,7 +3339,7 @@ function pageLogin(){
   if(hostedMode){
     const isUp=authView==="signup";
     setTopbar(isUp?"Create account":"Sign in",
-      `<a class="btn ghost sm" href="/demo">Preview sample</a><button class="btn ghost sm" data-theme-btn>${LABEL[theme]}</button>`);
+      `<button class="btn ghost sm" data-theme-btn>${LABEL[theme]}</button>`);
     const googleBtn=firebaseCfg
       ? `<div class="auth-div">or</div>
          <button type="button" class="btn subtle google-btn" id="googleBtn">
@@ -3371,7 +3391,7 @@ function pageLogin(){
         </div>
         ${isUp?`<p class="auth-note">By creating an account or continuing with Google, you agree to our <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>. Free plan includes 1 property with live calendar sync and isolated workspace data.</p>`:""}
       </div>
-      <div class="auth-foot"><a href="/demo">Preview live sample</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></div>
+      <div class="auth-foot"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></div>
     </div>`;
   }
 
