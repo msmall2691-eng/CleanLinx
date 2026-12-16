@@ -995,6 +995,8 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land-hero p{font-size:17px;color:var(--fg2);line-height:1.7;margin-bottom:32px;max-width:56ch;font-weight:400}
 .land-cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .land-meta{font-size:13px;color:var(--fg3);margin-top:14px}
+.land-link{font-size:13.5px;color:var(--fg3);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.land-link:hover{color:var(--fg)}
 .land-grid{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;
   padding:28px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);
@@ -1072,10 +1074,11 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   }
   .brand{padding:0 10px 0 0;margin:0;flex:0 0 auto}
   .brand-sub{display:none}
-  .nav{flex-direction:row;gap:2px}
+  .nav{flex-direction:row;gap:2px;position:relative}
   .nav button{padding:8px 12px;width:auto;font-size:13px}
   .nav button .nav-ct{display:none}
   .rail-sec,.rail-foot{display:none}
+  .rail::after{content:"";position:absolute;right:0;top:0;bottom:0;width:28px;pointer-events:none;background:linear-gradient(to right,transparent,var(--bg))}
   .topbar{padding:0 16px;position:static;height:48px}
   .canvas{padding:24px 18px 64px}
   .page-hd h1{font-size:22px;letter-spacing:-.015em}
@@ -1751,10 +1754,10 @@ function setupChecklist(){
   if(isSample() || !hostedMode || !currentUser || DEMO || !canWrite() || dismissedSetup) return "";
   const names=new Set((cleaners||[]).map(c=>c.name));
   const steps=[
-    {done:props.length>0, go:"props", btn:"Add property", t:"Connect your first Airbnb or Vrbo iCal link"},
-    {done:(cleaners||[]).length>0, go:"notify", btn:"Add cleaner", t:"Add your cleaner's email (and mobile for texts) under Notifications"},
-    {done:props.some(p=>p.who && names.has(p.who)), go:"props", btn:"Assign", t:"Assign that cleaner to the property so alerts reach them"},
-    {done:((notifyState&&notifyState.log)||[]).length>0, go:"notify", btn:"Send test", t:"Send a test alert, then share the cleaner's schedule link"},
+    {done:props.length>0, go:"props", btn:"Add property", t:"Connect your first calendar link"},
+    {done:(cleaners||[]).length>0, go:"notify", btn:"Add cleaner", t:"Add a cleaner's contact info"},
+    {done:props.some(p=>p.who && names.has(p.who)), go:"props", btn:"Assign", t:"Assign a cleaner to the property"},
+    {done:((notifyState&&notifyState.log)||[]).length>0, go:"notify", btn:"Send test", t:"Send a test alert"},
   ];
   const doneCt=steps.filter(x=>x.done).length;
   if(doneCt===steps.length) return "";
@@ -1793,7 +1796,7 @@ function pageSchedule(){
       <span class="page-ic" aria-hidden="true">${IC.cal}</span>
       <h1>Cleaning Schedule</h1>
     </div>
-    <p class="page-desc">Every upcoming checkout turnover from your connected Airbnb and Vrbo calendars, sorted so tight same-day arrivals always come first.</p>
+    <p class="page-desc">Upcoming turnovers, same-day arrivals first.</p>
   </div>`;
 
   if(!list.length){
@@ -1801,7 +1804,7 @@ function pageSchedule(){
       <div class="onboard">
         <div class="onboard-hero">
           <h2>See every turnover in one calm workspace</h2>
-          <p>Paste each rental's Airbnb or Vrbo iCal link once. Turn Board reads checkout days automatically, flags same-day guest arrivals, ignores owner blocks, and gives cleaners a live schedule link that updates itself.</p>
+          <p>Paste each rental's calendar link once. Turn Board handles the rest — checkout detection, same-day flags, and live cleaner schedules.</p>
           <div class="onboard-actions">
             <button class="btn" data-go="props">${IC.plus}<span>Add your first property</span></button>
             ${srv?`<button class="btn subtle" id="enterSample">${IC.sample}<span>Preview sample schedule</span></button>`:""}
@@ -1811,13 +1814,13 @@ function pageSchedule(){
         <div class="steps-grid">
           <div class="step-item" tabindex="0">
             <span class="step-num">1</span>
-            <h3>Connect iCal links</h3>
-            <p>Copy the calendar export URL from Airbnb or Vrbo under Properties. Turn Board verifies the feed and refreshes it automatically.</p>
+            <h3>Connect calendars</h3>
+            <p>Paste each property's calendar export link. Turn Board verifies and refreshes it automatically.</p>
           </div>
           <div class="step-item" tabindex="0">
             <span class="step-num">2</span>
             <h3>Spot same-day turns</h3>
-            <p>Checkout mornings are derived from exclusive <code>DTEND</code> dates. Tight guest-to-guest windows rise to the top; owner blocks never cry wolf.</p>
+            <p>Tight guest-to-guest turnovers rise to the top. Owner blocks are filtered out automatically.</p>
           </div>
           <div class="step-item" tabindex="0">
             <span class="step-num">3</span>
@@ -2116,7 +2119,7 @@ function pageProps(){
       <span class="page-ic" aria-hidden="true">${IC.home}</span>
       <h1>Properties</h1>
     </div>
-    <p class="page-desc">Connect each rental's Airbnb or Vrbo iCal export link. Turn Board checks every calendar automatically and updates the schedule whenever bookings change.</p>
+    <p class="page-desc">Add your rentals and their calendar links.</p>
     ${hostedMode && currentUser && !isSample()?`<div class="plan-meta">
       <b>${isPro?"Pro plan":"Free plan"}</b>
       <span>·</span>
@@ -2154,7 +2157,6 @@ function pageProps(){
 
   h+=`<div class="panel">
     <h2>Add a property</h2>
-    <p class="lead">Give your unit a name, default checkout/check-in times, and paste its calendar export link. Turn Board validates the feed before saving.</p>
 
     <details class="ntoggle">
       <summary>Where do I find my Airbnb or Vrbo iCal link?</summary>
@@ -2268,7 +2270,7 @@ function pageShare(){
       <span class="page-ic" aria-hidden="true">${IC.link}</span>
       <h1>Share Links</h1>
     </div>
-    <p class="page-desc">Send a live schedule link to cleaners, co-hosts, or owners. They open it on their phone with no login, and can subscribe in Apple or Google Calendar so changes sync automatically.</p>
+    <p class="page-desc">Send live schedule links — no login needed.</p>
   </div>`;
 
   if(!srv){
@@ -2278,8 +2280,8 @@ function pageShare(){
   if(isSample()){
     return h+`<div class="panel">
       <h2>Zero-texting schedule handoff</h2>
-      <p class="lead">On your own board, you create a private link for each cleaner or property owner. They get a clean mobile view of their upcoming turns plus a one-tap <code>.ics</code> calendar subscription that updates whenever a guest books or cancels.</p>
-      <p class="lead" style="margin-bottom:0">Share links are disabled in the sample workspace. ${!DEMO?`Exit sample mode to create links for your own properties.`:""}</p>
+      <p class="lead">Create a private link for each cleaner or owner — a live mobile schedule that syncs automatically.</p>
+      <p class="lead" style="margin-bottom:0">Share links are disabled in the sample workspace.${!DEMO?` Exit sample mode to create your own.`:""}</p>
       ${!DEMO?`<div class="row" style="margin-top:16px"><button class="btn subtle" id="exitSample">Exit sample workspace</button></div>`:""}
     </div>`;
   }
@@ -2363,7 +2365,7 @@ function pageNotify(){
       <span class="page-ic" aria-hidden="true">${IC.bell}</span>
       <h1>Cleaner Notifications</h1>
     </div>
-    <p class="page-desc">Automatically email or text assigned cleaners whenever a new turnover appears on their properties — including checkout windows, same-day urgency, and linen pickup notes.</p>
+    <p class="page-desc">Auto-alert cleaners when new turnovers appear.</p>
   </div>`;
 
   if(!srv){
@@ -2572,7 +2574,7 @@ function pageGuide(){
       <span class="page-ic" aria-hidden="true">${IC.book}</span>
       <h1>How Turn Board Works</h1>
     </div>
-    <p class="page-desc">A plain-English guide to turning Airbnb and Vrbo calendars into an accurate, shareable cleaning schedule.</p>
+    <p class="page-desc">How Turn Board works, step by step.</p>
   </div>
 
   <div class="doc">
@@ -2624,7 +2626,7 @@ function pageTeam(){
       <span class="page-ic" aria-hidden="true">${IC.users}</span>
       <h1>Team & Branding</h1>
     </div>
-    <p class="page-desc">Invite co-hosts or property owners into this workspace with role-based access, and customize the name, accent color, and custom domain shown on share links and cleaner alerts.</p>
+    <p class="page-desc">Team members, branding, and workspace settings.</p>
   </div>`;
 
   if(!owner){
@@ -2755,7 +2757,7 @@ function pageBilling(){
       <span class="page-ic" aria-hidden="true">${IC.card}</span>
       <h1>Plan & Billing</h1>
     </div>
-    <p class="page-desc">Upgrade to Turn Board Pro for unlimited properties, ${SMS_LIVE?"SMS and email cleaner alerts":"email cleaner alerts (text alerts coming soon)"}, and custom domain branding via Stripe subscription or a Pro license key.</p>
+    <p class="page-desc">Manage your plan and payment method.</p>
   </div>`;
 
   if(!owner){
@@ -2789,7 +2791,7 @@ function pageBilling(){
     <div class="metric">
       <div class="metric-k">Pro subscription</div>
       <div class="metric-v">${esc(priceLabel)}</div>
-      <div class="metric-sub">${b.stripeConfigured?"Stripe Checkout ready":"Set Stripe env vars to enable"}</div>
+      <div class="metric-sub">${b.stripeConfigured?"Stripe Checkout ready":""}</div>
     </div>
   </div>`;
 
@@ -3114,13 +3116,12 @@ function pageLogin(){
       <div class="land-hero">
         <div class="land-kicker">${esc(brandTitle)} · Cleaning turnover workspace</div>
         <h1>Every Airbnb &amp; Vrbo turnover in one calm schedule.</h1>
-        <p>Connect your calendar export links once. Turn Board reads checkout mornings automatically, pushes tight same-day arrivals to the top, ${SMS_LIVE?"texts or emails":"emails"} your assigned cleaners, and gives every cleaner a live phone schedule with zero logins.</p>
+        <p>Connect your Airbnb or Vrbo calendars once. Turn Board builds a live cleaning schedule, flags tight turnovers, and ${SMS_LIVE?"texts or emails":"emails"} your cleaners automatically.</p>
         <div class="land-cta">
           <button class="btn" data-auth-view="signup">Get started free</button>
-          <button class="btn subtle" data-auth-view="login">Sign in</button>
-          <a class="btn ghost" href="/demo">Preview live sample</a>
+          <a class="land-link" data-auth-view="login">Already have an account? Sign in</a>
         </div>
-        <p class="land-meta">Free forever for 1 property · No credit card required · Upgrade anytime for unlimited properties</p>
+        <p class="land-meta">Free for 1 property · No card required</p>
       </div>
 
       <div class="land-illus" aria-hidden="true">
@@ -3381,7 +3382,7 @@ function pageLogin(){
         <span class="page-ic" aria-hidden="true">${IC.cal}</span>
         <h1>Turn Board</h1>
       </div>
-      <p class="page-desc">Sign in to manage your properties and share links. Cleaners and owners using a share link never need a password.</p>
+      <p class="page-desc">Sign in to manage your workspace.</p>
     </div>
     <div class="panel">
       <label class="f" for="pw">Workspace password</label>
