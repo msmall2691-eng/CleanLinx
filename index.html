@@ -1088,6 +1088,40 @@ label.f{font-size:13px}
   .job-row{grid-template-columns:1fr auto;gap:4px 12px;padding:14px 10px}
   .job-time{text-align:right}
 }
+
+/* ===== Schedule clarity (Dec 16) =====
+   Summary boxes are things to act on; Unassigned and Same-day filter the
+   list. Each clean is two lines: property and time on top, details below. */
+.metric-btn{font:inherit;text-align:left;background:none;border:0;border-radius:0;cursor:pointer;color:inherit;transition:background .15s}
+.metric-btn:hover:not(:disabled){background:var(--rail)}
+.metric-btn:disabled{cursor:default}
+.metric-btn.on{background:var(--ac-soft)}
+.metric-btn:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+.metrics .metric{padding:16px 18px}
+.metrics .metric:first-child{padding-left:2px}
+.metric-v{font-size:22px}
+.job-row.r2{display:block;padding:14px 12px}
+.job-l1,.job-l2{display:flex;align-items:baseline;justify-content:space-between;gap:16px;min-width:0}
+.job-l2{margin-top:4px;align-items:center}
+.job-l1 .job-prop .nm{font-size:15.5px}
+.job-l1 .job-time{font-size:15px;font-weight:600;color:var(--fg);white-space:nowrap}
+.job-details{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:13.5px;color:var(--fg2);min-width:0;padding-left:18px}
+.job-details .dot{color:var(--fg3)}
+.job-details .job-urg{font-size:13.5px;white-space:normal;overflow:visible;margin:0}
+.job-unassigned{color:var(--hot);font-weight:600}
+.job-row.r2 .job-done,.job-row.r2 .job-linen{margin:6px 0 0 18px}
+@media (max-width:900px){
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metrics .metric{padding:14px 12px;border-left:0}
+  .metrics .metric:nth-child(2n){border-left:1px solid var(--rule)}
+  .metrics .metric:nth-child(n+3){border-top:1px solid var(--rule)}
+  .metrics .metric:first-child{padding-left:12px}
+  .job-details{padding-left:18px}
+  .job-l2{flex-wrap:wrap}
+}
+.dayhd.is-today .d{color:var(--ac)}
+.dayhd.is-today{border-bottom-color:var(--ac)}
+.day-empty{padding:12px 12px 4px 30px;font-size:14px;color:var(--fg3)}
 </style>
 
 <div class="shell">
@@ -1288,7 +1322,8 @@ const S={
   off:new Set(),
   q:"",
   urgency:"all",
-  client:""
+  client:"",
+  unassigned:false
 };
 const form={
   name:"",client:"",who:"",ical:"",minutes:"120",co:"11:00",ci:"15:00",ics:"",checklist:DEFAULT_CHECKLIST_TEXT,
@@ -1334,6 +1369,7 @@ const jobsShown=()=>{
     if(S.off.has(j.doorId)) return false;
     if(S.urgency==="sameday"&&j.kind!=="sameday") return false;
     if(S.client && j.client!==S.client) return false;
+    if(S.unassigned && j.who) return false;
     if(q && !j.door.toLowerCase().includes(q) && !j.who.toLowerCase().includes(q) && !(j.client||"").toLowerCase().includes(q)) return false;
     return true;
   });
@@ -1650,33 +1686,41 @@ function pageSchedule(){
   let h=header + setupChecklist();
 
 
-  // Metrics strip — clean flat Notion horizontal dividers
+  /* Summary: four things a host acts on, not totals. Counted from every
+     upcoming clean (allUp), so a filter never hides an unassigned clean from
+     this strip; Unassigned and Same-day are buttons that filter the list. */
+  const WEEK_END=new Date(noon(TODAY)+6*864e5).toISOString().slice(0,10);
+  const todayJobs=allUp.filter(j=>j.date===TODAY);
+  const weekJobs=allUp.filter(j=>j.date<=WEEK_END);
+  const unassigned=allUp.filter(j=>!j.who);
+  const sameDayAll=allUp.filter(j=>j.kind==="sameday");
+  const firstNames=js=>{const n=[...new Set(js.map(j=>j.door))];return n.slice(0,2).join(", ")+(n.length>2?` +${n.length-2}`:"")};
   h+=`<div class="metrics">
     <div class="metric">
-      <div class="metric-k">Upcoming cleans</div>
-      <div class="metric-v">${shownUp.length}</div>
-      <div class="metric-sub">${S.off.size||S.q||S.urgency!=="all"?`Filtered from ${allUp.length} total`:"Across active calendars"}</div>
+      <div class="metric-k">Today</div>
+      <div class="metric-v">${todayJobs.length} clean${todayJobs.length===1?"":"s"}</div>
+      <div class="metric-sub">${todayJobs.length?esc(firstNames(todayJobs)):"Nothing to clean today"}</div>
     </div>
     <div class="metric">
-      <div class="metric-k">Same-day rush</div>
-      <div class="metric-v ${sameDayCount?"hot":""}">${sameDayCount}</div>
-      <div class="metric-sub">${sameDayCount?"Next guest arrives same day":"No tight turnarounds ahead"}</div>
-    </div>
-    <div class="metric">
-      <div class="metric-k">Properties</div>
-      <div class="metric-v">${list.length - S.off.size}</div>
-      <div class="metric-sub">${S.off.size?`${S.off.size} hidden in sidebar`:"All synced calendars"}</div>
-    </div>
-    <div class="metric">
-      <div class="metric-k">Next turnover</div>
-      <div class="metric-v">${nextJob?esc(md(nextJob.date)):"—"}</div>
-      <div class="metric-sub">${nextJob?esc(nextJob.door)+(nextJob.who?" · "+esc(nextJob.who):""):"No upcoming bookings"}</div>
+      <div class="metric-k">Next 7 days</div>
+      <div class="metric-v">${weekJobs.length} clean${weekJobs.length===1?"":"s"}</div>
+      <div class="metric-sub">${nextJob?`Next: ${esc(nextJob.door)}, ${esc(dayTitle(nextJob.date).w==="Today"||dayTitle(nextJob.date).w==="Tomorrow"?dayTitle(nextJob.date).w:md(nextJob.date))}`:"No upcoming bookings"}</div>
     </div>
     <div class="metric">
       <div class="metric-k">Est. hours · ${MON[+S.month.slice(5)-1]}</div>
       <div class="metric-v">${(()=>{const m=S.month;const hrs=shownUp.filter(j=>j.date.startsWith(m)).reduce((s,j)=>s+j.minutes,0);return hrs>=60?(hrs/60).toFixed(1)+"h":hrs+"m"})()}</div>
       <div class="metric-sub">Total cleaning time · <button class="link-btn" style="font-size:inherit" onclick="toggleKbModal(true)">Shortcuts ?</button></div>
     </div>
+    <button type="button" class="metric metric-btn${unassigned.length?" warn":""}${S.unassigned?" on":""}" id="mUnassigned" ${unassigned.length?"":"disabled"} aria-pressed="${S.unassigned}">
+      <div class="metric-k">Unassigned</div>
+      <div class="metric-v ${unassigned.length?"hot":""}">${unassigned.length}</div>
+      <div class="metric-sub">${unassigned.length?(S.unassigned?"Showing only these · Clear":"Need a cleaner ›"):"Every clean has a cleaner"}</div>
+    </button>
+    <button type="button" class="metric metric-btn${S.urgency==="sameday"?" on":""}" id="mSameday" ${sameDayAll.length?"":"disabled"} aria-pressed="${S.urgency==="sameday"}">
+      <div class="metric-k">Same-day</div>
+      <div class="metric-v ${sameDayAll.length?"hot":""}">${sameDayAll.length}</div>
+      <div class="metric-sub">${sameDayAll.length?(S.urgency==="sameday"?"Showing only these · Clear":"Guest arrives same day ›"):"No tight turns ahead"}</div>
+    </button>
   </div>`;
 
   // Booking change callout
@@ -1720,14 +1764,20 @@ function pageSchedule(){
 
   if(S.view==="list"){
     if(!shownUp.length){
-      return h+`<div class="empty-inline"><b>No matching cleans</b>${S.q||S.client||S.urgency!=="all"||S.off.size?"Try clearing your filters to see all upcoming turnovers.":"No upcoming checkouts found in your connected calendars."}</div>`;
+      return h+`<div class="empty-inline"><b>No matching cleans</b>${S.q||S.client||S.unassigned||S.urgency!=="all"||S.off.size?"Try clearing your filters to see all upcoming turnovers.":"No upcoming checkouts found in your connected calendars."}</div>`;
     }
     const by={};
     for(const j of shownUp)(by[j.date]=by[j.date]||[]).push(j);
     for(const k in by) by[k].sort(byUrgency);
+    const filtering=S.q||S.client||S.unassigned||S.urgency!=="all"||S.off.size;
+    if(!by[TODAY] && !filtering){
+      const L=dayTitle(TODAY);
+      h+=`<div class="dayhd is-today"><span class="d">${esc(L.w)}</span><span class="w">${esc(L.d)}</span></div>
+        <p class="day-empty">Nothing to clean today.</p>`;
+    }
     for(const d of Object.keys(by).sort()){
       const js=by[d], L=dayTitle(d);
-      h+=`<div class="dayhd"><span class="d">${esc(L.w)}</span><span class="w">${esc(L.d)}</span>
+      h+=`<div class="dayhd${d===TODAY?" is-today":d===TOMORROW?" is-tomorrow":""}"><span class="d">${esc(L.w)}</span><span class="w">${esc(L.d)}</span>
         <span class="n">${js.length} clean${js.length===1?"":"s"}</span></div>
         <div class="job-list">${js.map(jobRow).join("")}</div>`;
     }
@@ -1758,7 +1808,7 @@ function pageSchedule(){
 
   if(S.view==="table"){
     if(!shownUp.length){
-      return h+`<div class="empty-inline"><b>No matching cleans</b>${S.q||S.client||S.urgency!=="all"||S.off.size?"Try clearing your filters to see all upcoming turnovers.":"No upcoming checkouts found in your connected calendars."}</div>`;
+      return h+`<div class="empty-inline"><b>No matching cleans</b>${S.q||S.client||S.unassigned||S.urgency!=="all"||S.off.size?"Try clearing your filters to see all upcoming turnovers.":"No upcoming checkouts found in your connected calendars."}</div>`;
     }
     const sorted=[...shownUp].sort((a,b)=>a.date.localeCompare(b.date)||byUrgency(a,b));
     h+=`<div class="tbl-wrap"><table class="ntbl">
@@ -1857,7 +1907,7 @@ function notifyActionCell(j){
   if(!can) return "";
   const nMap=notifyState.notified||{};
   const sent=!!(nMap[j.id+":email"]||nMap[j.id+":sms"]);
-  return `<button class="btn ghost sm" data-notify-job="${esc(j.id)}">${sent?"Resend":"Notify"}</button>`;
+  return `<button class="btn ghost sm" data-notify-job="${esc(j.id)}">${sent?"Sent ✓ · Resend":"Send alert"}</button>`;
 }
 
 function jobRow(j){
@@ -1883,12 +1933,17 @@ function jobRow(j){
       </div>`
     : "";
   const act=notifyActionCell(j);
-  return `<div class="job-row" style="--sw:${swatchFor(j.doorId)}">
-    <div class="job-prop"><i class="sw"></i><span class="nm">${esc(j.door)}</span>${j.client?`<span class="job-client">${esc(j.client)}</span>`:""}</div>
-    ${urg}
-    <span class="job-meta">${esc(meta)}</span>
-    <span class="job-time">${esc(whenTxt(j))}</span>
-    <span class="job-act">${act}</span>
+  /* Two lines: what and when on top, the details underneath. */
+  const who=j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`;
+  return `<div class="job-row r2" style="--sw:${swatchFor(j.doorId)}">
+    <div class="job-l1">
+      <span class="job-prop"><i class="sw"></i><span class="nm">${esc(j.door)}</span></span>
+      <span class="job-time">${esc(whenTxt(j))}</span>
+    </div>
+    <div class="job-l2">
+      <span class="job-details">${j.client?`<span>${esc(j.client)}</span><span class="dot">·</span>`:""}${urg}<span class="dot">·</span><span>${who}</span><span class="dot">·</span><span>${esc(dur(j.minutes))}</span></span>
+      <span class="job-act">${act}</span>
+    </div>
     ${doneLine}
     ${linen}
   </div>`;
@@ -3487,6 +3542,8 @@ function wire(){
   on("#resetProps",()=>{S.off.clear();render()});
   on(".view-tab",n=>{S.view=n.dataset.v;render()});
   on("[data-urg]",n=>{S.urgency=n.dataset.urg;render()});
+  on("#mUnassigned",()=>{S.unassigned=!S.unassigned;render()});
+  on("#mSameday",()=>{S.urgency=S.urgency==="sameday"?"all":"sameday";render()});
   on("#clientFilter",n=>{S.client=n.value;render()},"change");
   on(".mc[data-day]",n=>{S.sel=S.sel===n.dataset.day?null:n.dataset.day;render()});
   on("#prev",()=>{const[y,m]=S.month.split("-").map(Number);S.month=m===1?`${y-1}-12`:`${y}-${pad(m-1)}`;render()});
