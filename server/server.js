@@ -866,6 +866,10 @@ const PUBLIC_STATIC_FILES = new Set([
   'turnover-core.js',
   'demo-data.js',
   'favicon.ico',
+  'sw.js',
+  'manifest.json',
+  'icon-192.svg',
+  'icon-512.svg',
 ]);
 const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_RATE_MAX = +(process.env.AUTH_RATE_LIMIT || 40);
@@ -931,6 +935,15 @@ const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return json(res, 204, {});
   if (url.pathname === '/healthz' && req.method === 'GET') {
     return json(res, 200, { ok: true, mode: HOSTED_MODE ? 'hosted' : 'single-tenant' });
+  }
+  if (url.pathname === '/api/client-error' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { if (body.length < 2048) body += c; });
+    req.on('end', () => {
+      try { const e = JSON.parse(body); console.error('[client]', e.msg, e.src ? `${e.src}:${e.line}` : ''); } catch {}
+      json(res, 204, {});
+    });
+    return;
   }
   try {
     /* ---- Auth routes ---- */
@@ -2236,7 +2249,7 @@ const server = createServer(async (req, res) => {
         const file = join(HERE, '..', rel);
         if (existsSync(file) && statSync(file).isFile()) {
           const ext = file.slice(file.lastIndexOf('.'));
-          const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.ico': 'image/x-icon' }[ext] || 'application/octet-stream';
+          const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.ico': 'image/x-icon', '.json': 'application/json', '.svg': 'image/svg+xml' }[ext] || 'application/octet-stream';
           const body = readFileSync(file);
           if (rel === 'index.html') {
             const html = '<!doctype html><html><head><meta charset="utf-8">'
