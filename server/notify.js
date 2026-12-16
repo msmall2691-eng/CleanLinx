@@ -10,6 +10,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { clockLabel, cleanWindowLabel, durationLabel, arrivalDateLabel } from '../turnover-core.js';
 
 const EMAIL_RE = /^[^\s@<>(),;:"\\[\]]+@[^\s@<>(),;:"\\[\]]+\.[^\s@<>(),;:"\\[\]]{2,}$/;
 const E164_RE = /^\+[1-9]\d{6,14}$/;
@@ -67,10 +68,7 @@ export function providerStatus(env = process.env) {
 const escHtml = (s) => String(s == null ? '' : s)
   .replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const fmtDur = (m) => {
-  const h = Math.floor(m / 60), r = m % 60;
-  return h && r ? `${h}h ${r}m` : h ? `${h}h` : `${r}m`;
-};
+const fmtDur = (m) => durationLabel(m);
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -84,13 +82,14 @@ export function formatTurnoverEmail(job, { cleanerName, cleanerUrl, includeLinen
   const dateLabel = fmtDate(job.date);
   const urgent = job.kind === 'sameday';
   const subjectPrefix = isTest ? '[Test] ' : (urgent ? '[Same-Day Turn] ' : 'New Turnover: ');
-  const subject = `${subjectPrefix}${job.door} — ${dateLabel} (${job.from}–${job.to})`;
+  const when = cleanWindowLabel(job);
+  const subject = `${subjectPrefix}${job.door}, ${dateLabel} (${when})`;
 
   const urgencyLine = urgent
-    ? `Same-day turn — next guest arrives at ${job.to}. Must be finished by check-in.`
-    : (job.slack == null
-        ? 'Flexible window — no next guest arrival scheduled yet.'
-        : `Flexible window — ${job.slack} clear day${job.slack === 1 ? '' : 's'} before next guest.`);
+    ? `Same-day turn. Next guest arrives at ${clockLabel(job.to)}, so it must be done by then.`
+    : (arrivalDateLabel(job.next)
+        ? `No rush. Next guest arrives ${arrivalDateLabel(job.next)}.`
+        : 'No rush. No next guest is booked yet.');
 
   const linenLine = includeLinenNotes
     ? (job.linenPick
@@ -107,7 +106,7 @@ export function formatTurnoverEmail(job, { cleanerName, cleanerUrl, includeLinen
     '',
     `Property: ${job.door}`,
     `Date:     ${dateLabel}`,
-    `Window:   ${job.from} – ${job.to} (${fmtDur(job.minutes || 120)})`,
+    `Clean:    ${when} (about ${fmtDur(job.minutes || 120)})`,
     `Priority: ${urgencyLine}`,
   ];
   if (linenLine) textLines.push(`Linen:    ${linenLine}`);
@@ -122,7 +121,7 @@ export function formatTurnoverEmail(job, { cleanerName, cleanerUrl, includeLinen
       <p style="margin:0 0 18px;font-size:14px;color:#6b6a66;">${isTest ? 'Test notification — your automated turnover alerts are active.' : 'A new turnover has been scheduled for you.'}</p>
       <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:16px;">
         <tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;width:110px;">Date</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;font-weight:600;">${escHtml(dateLabel)}</td></tr>
-        <tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;">Window</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;">${escHtml(job.from)} – ${escHtml(job.to)} (${escHtml(fmtDur(job.minutes || 120))})</td></tr>
+        <tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;">Clean</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;">${escHtml(when)} (about ${escHtml(fmtDur(job.minutes || 120))})</td></tr>
         <tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;">Priority</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;font-weight:600;color:${urgent ? '#c43e39' : '#0f7b6c'};">${escHtml(urgencyLine)}</td></tr>
         ${linenLine ? `<tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;">Linen</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#c26a11;">${escHtml(linenLine)}</td></tr>` : ''}
       </table>
@@ -138,9 +137,9 @@ export function formatTurnoverSms(job, { cleanerUrl, includeLinenNotes = true, i
   const dateLabel = fmtDate(job.date);
   const urgent = job.kind === 'sameday';
   const parts = [
-    `${isTest ? '[Test] ' : ''}${brand}: ${urgent ? 'SAME-DAY ' : ''}${job.door} on ${dateLabel}, ${job.from}-${job.to} (${fmtDur(job.minutes || 120)}).`,
+    `${isTest ? '[Test] ' : ''}${brand}: ${urgent ? 'SAME-DAY ' : ''}${job.door} on ${dateLabel}, ${cleanWindowLabel(job)} (about ${fmtDur(job.minutes || 120)}).`,
   ];
-  if (urgent) parts.push(`Next guest arrives ${job.to}.`);
+  if (urgent) parts.push(`Next guest arrives ${clockLabel(job.to)}.`);
   if (includeLinenNotes && job.linenPick) parts.push(`Pick up linen: ${job.linenPick}.`);
   else if (includeLinenNotes && job.linenStuck) parts.push('Linen alert: clean not back yet.');
   if (cleanerUrl && /^https?:\/\//i.test(cleanerUrl)) parts.push(cleanerUrl);

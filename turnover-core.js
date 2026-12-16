@@ -210,6 +210,43 @@ export function fmtDur(min) {
   return `${m}m`;
 }
 
+/* Times read the way people say them: "11 AM", "3:30 PM", never "15:00".
+   A clean has a hard end only when the next guest arrives the same day;
+   otherwise it starts after checkout, so we say that rather than invent an
+   end time. Shared by the alert email and text so they match the app. */
+export function clockLabel(t) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+  if (!m) return String(t || '');
+  let h = +m[1]; const mm = m[2], ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return mm === '00' ? `${h} ${ap}` : `${h}:${mm} ${ap}`;
+}
+export function cleanWindowLabel(job) {
+  return job.kind === 'sameday'
+    ? `${clockLabel(job.from)} – ${clockLabel(job.to)}`
+    : `After ${clockLabel(job.from)}`;
+}
+/* The next guest is named by date ("Sun, Dec 20"). "Tomorrow" or "in 3 days"
+   would be read as counted from today, but the gap is counted from checkout,
+   and an alert can arrive weeks before the clean. */
+export function arrivalDateLabel(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
+  if (!m) return '';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12));
+  return `${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]}, ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]} ${d.getUTCDate()}`;
+}
+export function nextGuestLabel(job) {
+  if (job.kind === 'sameday') return `Same-day · next guest ${clockLabel(job.to)}`;
+  const n = arrivalDateLabel(job.next || job.nextArrival);
+  return n ? `Next guest ${n}` : 'No next guest yet';
+}
+export function durationLabel(min) {
+  const m = +min || 0, h = Math.floor(m / 60), r = m % 60;
+  if (h && r) return `${h} hr ${r} min`;
+  if (h) return `${h} hr${h === 1 ? '' : 's'}`;
+  return `${r} min`;
+}
+
 /* ---------- 4. Cancellation detection by UID diff ---------- */
 
 export function diffSnapshots(prevUids, currentEvents) {
