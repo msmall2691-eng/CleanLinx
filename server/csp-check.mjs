@@ -15,3 +15,15 @@ assert.ok(dir('img-src').includes('https://lh3.googleusercontent.com'), 'Google 
 assert.ok(dir('script-src').includes('https://js.stripe.com'), 'Stripe still allowed');
 assert.ok(!buildCsp('abc', '').includes('undefined'), 'no auth domain configured stays valid');
 console.log('csp-check: ok');
+
+import { withScriptNonce } from './csp.js';
+import { readFileSync } from 'node:fs';
+const page = withScriptNonce('<div></div><script>go()</script><script nonce="x">a()</script>', 'n1');
+assert.equal(page, '<div></div><script nonce="n1">go()</script><script nonce="x">a()</script>');
+const src = readFileSync(new URL('./server.js', import.meta.url), 'utf8');
+for (const f of ['shared.html', 'cleaner.html']) {
+  const i = src.indexOf(`join(HERE, '..', '${f}')`);
+  const block = src.slice(i, i + 700);
+  assert.match(block, /withScriptNonce\(readFileSync\(file, 'utf8'\), nonce\)/, `${f} scripts must carry the CSP nonce`);
+}
+console.log('csp-check: share and cleaner pages ok');

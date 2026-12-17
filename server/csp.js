@@ -14,3 +14,8 @@ export function buildCsp(nonce, firebaseAuthOrigin = '') {
     "form-action 'self'",
   ].join('; ');
 }
+
+// Inline <script> tags only run under this CSP if they carry the request's nonce.
+export function withScriptNonce(html, nonce) {
+  return html.replace(/<script(?![^>]*\bnonce=)(?=[\s>])/g, `<script nonce="${nonce}"`);
+}

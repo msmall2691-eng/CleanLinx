@@ -22,7 +22,7 @@ import { pushShifts } from './connecteam.js';
 import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
 import { safeFetchIcal } from './ssrf.js';
 import { feedDue } from './feed-backoff.js';
-import { buildCsp } from './csp.js';
+import { buildCsp, withScriptNonce } from './csp.js';
 import {
   PLAN_QUOTAS,
   isValidEmail,
@@ -1969,7 +1969,7 @@ const server = createServer(async (req, res) => {
       return res.end('<!doctype html><html><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         + '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}img{max-width:100%}'
-        + '[hidden]{display:none!important}</style>' + readFileSync(file, 'utf8') + '</body></html>');
+        + '[hidden]{display:none!important}</style>' + withScriptNonce(readFileSync(file, 'utf8'), nonce) + '</body></html>');
     }
     if (url.pathname.startsWith('/api/s/')) {
       const found = resolveShareToken(url.pathname.slice(7));
@@ -2030,7 +2030,7 @@ const server = createServer(async (req, res) => {
       return res.end('<!doctype html><html><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         + '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}img{max-width:100%}'
-        + '[hidden]{display:none!important}</style>' + readFileSync(file, 'utf8') + '</body></html>');
+        + '[hidden]{display:none!important}</style>' + withScriptNonce(readFileSync(file, 'utf8'), nonce) + '</body></html>');
     }
     if (url.pathname.startsWith('/api/c/')) {
       const [, , , tok, action] = url.pathname.split('/');
