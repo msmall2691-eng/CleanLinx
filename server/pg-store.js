@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import { boolean, jsonb, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 import { initializeApp, getApps, getApp } from 'firebase-admin/app';
@@ -273,6 +273,12 @@ export async function syncUserToSql({
         },
       })
       .returning();
+    if (cleanUserId && cleanUid) {
+      // A user re-linked to a new Firebase UID (e.g. after a Firebase project change)
+      // must not leave an older UID-keyed row behind for the same account.
+      await db.delete(usersTable)
+        .where(and(eq(usersTable.userId, cleanUserId), ne(usersTable.uid, cleanUid)));
+    }
     return rows[0] || null;
   } catch (error) {
     console.error('Database user sync failed:', error);
