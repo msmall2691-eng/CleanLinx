@@ -1785,11 +1785,13 @@ function setupChecklist(){
   ];
   const doneCt=steps.filter(x=>x.done).length;
   if(doneCt===steps.length) return "";
+  const roleName=ROLE_LABEL[workspaceInfo?.role]||"Owner";
   return `<div class="setup-box">
     <div class="setup-hd">
-      <b>Workspace setup · ${doneCt} of ${steps.length} complete</b>
+      <b>Welcome${currentUser?.name?", "+esc(currentUser.name):""} — you're the workspace ${roleName.toLowerCase()}</b>
       <button type="button" class="btn ghost sm" id="dismissSetup">Dismiss</button>
     </div>
+    <div style="font-size:13px;color:var(--fg2);margin-bottom:8px">${doneCt} of ${steps.length} setup steps complete</div>
     <div class="setup-progress"><div class="setup-progress-fill" style="width:${Math.round(doneCt/steps.length*100)}%"></div></div>
     <div class="setup-steps">${steps.map(x=>`
       <div class="setup-row ${x.done?"done":""}">
@@ -2197,7 +2199,9 @@ function pageProps(){
       <div><label class="f" for="fWho">Assigned cleaner</label><input type="text" id="fWho" data-f="who" value="${esc(form.who)}" placeholder="${esc((cleaners[0]&&cleaners[0].name)||"Rosa M.")}" list="cleanerNameList" autocomplete="off" ${atLimit?"disabled":""}>
         <datalist id="cleanerNameList">${(cleaners||[]).map(c=>`<option value="${esc(c.name)}"></option>`).join("")}</datalist>
         ${form.who && cleaners.length && !cleaners.some(c=>c.name===form.who.trim())?`<span class="muted" style="font-size:12px">No cleaner contact named "${esc(form.who.trim())}" yet, so no alerts will go out. Pick one from the list or add them under Notifications.</span>`:""}</div>
-      <div><label class="f" for="fMin">Clean takes (minutes)</label><input type="number" id="fMin" data-f="minutes" value="${esc(form.minutes)}" min="15" step="15" ${atLimit?"disabled":""}></div>
+      <div><label class="f" for="fMin">How long does the clean take?</label><select id="fMin" data-f="minutes" ${atLimit?"disabled":""}>
+        ${[["","Pick a duration"],["60","1 hour"],["90","1.5 hours"],["120","2 hours"],["150","2.5 hours"],["180","3 hours"],["240","4 hours"],["300","5 hours"],["360","6 hours"]].map(([v,l])=>`<option value="${v}"${String(form.minutes)===v?" selected":""}>${l}</option>`).join("")}
+      </select></div>
       <div><label class="f" for="fCo">Checkout time</label><input type="time" id="fCo" data-f="co" value="${esc(form.co)}" step="900" ${atLimit?"disabled":""}></div>
       <div><label class="f" for="fCi">Next check-in</label><input type="time" id="fCi" data-f="ci" value="${esc(form.ci)}" step="900" ${atLimit?"disabled":""}></div>
     </div>`;
@@ -2216,10 +2220,11 @@ function pageProps(){
               <b style="color:var(--ok)">Calendar link verified</b>
               <div class="preflight-stats">
                 <span>${preflight.guests} guest booking${preflight.guests===1?"":"s"}</span>
-                <span>${preflight.blocks} owner block${preflight.blocks===1?"":"s"} ignored</span>
+                ${preflight.blocks?`<span>${preflight.blocks} personal block${preflight.blocks===1?"":"s"} (not guest stays)</span>`:""}
                 <span>${preflight.upcoming} upcoming clean${preflight.upcoming===1?"":"s"}</span>
                 ${preflight.sameDayCount?`<span style="color:var(--hot)">${preflight.sameDayCount} same-day rush</span>`:""}
               </div>
+              ${preflight.guests===0&&preflight.blocks>0?`<div style="margin-top:6px;font-size:13px;color:var(--fg2)">Your calendar has blocked dates but no guest reservations yet. Cleans will appear automatically when guests book.</div>`:""}
               ${preflight.nextCheckout?`<div style="margin-top:4px">Next checkout: <b>${esc(md(preflight.nextCheckout))}</b>${preflight.preview?.length>1?" · Also "+preflight.preview.slice(1).map(p=>md(p.date)).join(", "):""}</div>`:""}
             </div>`
          : `<div class="preflight bad"><b>Could not read calendar:</b> ${esc(preflight.error||"Invalid feed")}</div>`)
@@ -3680,13 +3685,21 @@ function wire(){
     if(!firebaseCfg) return;
     n.disabled=true; n.textContent="Opening Google…"; delete msg.login;
     try{
-      const [{ initializeApp, getApps, getApp }, { getAuth, GoogleAuthProvider, signInWithPopup }] = await Promise.all([
+      const [{ initializeApp, getApps, getApp }, fbAuthMod] = await Promise.all([
         import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js"),
         import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js"),
       ]);
+      const { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } = fbAuthMod;
       const fbApp = getApps().length ? getApp() : initializeApp(firebaseCfg);
       const fbAuth = getAuth(fbApp);
-      const cred = await signInWithPopup(fbAuth, new GoogleAuthProvider());
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+      let cred;
+      if(isMobile){
+        signInWithRedirect(fbAuth, new GoogleAuthProvider());
+        return;
+      } else {
+        cred = await signInWithPopup(fbAuth, new GoogleAuthProvider());
+      }
       const idToken = await cred.user.getIdToken();
       const payload = { idToken };
       if(inviteToken) payload.inviteToken = inviteToken;
@@ -3700,7 +3713,11 @@ function wire(){
       await refresh();
     }catch(e){
       const m = String(e?.message||"Google sign-in cancelled.");
-      msg.login = { text: m.includes("popup-closed") ? "Google sign-in was cancelled." : m, bad: true };
+      msg.login = { text: m.includes("popup-closed") || m.includes("popup_closed")
+        ? "Google sign-in was cancelled."
+        : m.includes("unauthorized-domain")
+        ? "Google sign-in isn't available from this domain yet. Use email sign-up instead."
+        : m.includes("network") ? "Network error — check your connection and try again." : m, bad: true };
       render();
     }
   });
@@ -3832,7 +3849,9 @@ function wire(){
         const j=await api("/api/setup/property",{name:form.name.trim(),client:form.client.trim(),who:form.who.trim(),cleaner:form.who.trim(),
           minutes:+form.minutes||120,checkout:form.co.trim()||"11:00",checkin:form.ci.trim()||"15:00",
           ical:form.ical.trim(),checklist:form.checklist});
-        msg.add={text:`${form.name.trim()} added — ${j.calendar.upcoming} upcoming clean${j.calendar.upcoming===1?"":"s"} found.`};
+        msg.add={text:j.calendar.upcoming>0
+          ? `${form.name.trim()} added — ${j.calendar.upcoming} upcoming clean${j.calendar.upcoming===1?"":"s"} found.`
+          : `${form.name.trim()} added. No guest reservations yet — cleans will appear automatically when guests book.`};
       }else{
         if(!parseFeed(form.ics).length) throw new Error("No calendar events found in that text.");
         await saveDb("p"+Date.now().toString(36),{name:form.name.trim(),client:form.client.trim(),who:form.who.trim(),
@@ -4244,6 +4263,28 @@ render();
         const fcJson=await fcRes.json().catch(()=>({}));
         if(fcJson.enabled && fcJson.config) firebaseCfg=fcJson.config;
       }catch{}
+      if(firebaseCfg){
+        try{
+          const [{initializeApp,getApps,getApp},{getAuth,getRedirectResult}]=await Promise.all([
+            import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js"),
+            import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js"),
+          ]);
+          const fbApp=getApps().length?getApp():initializeApp(firebaseCfg);
+          const cred=await getRedirectResult(getAuth(fbApp));
+          if(cred && cred.user){
+            const idToken=await cred.user.getIdToken();
+            const payload={idToken};
+            if(inviteToken) payload.inviteToken=inviteToken;
+            const r=await api("/api/auth/google",payload);
+            authToken=r.token||null;
+            currentUser=r.user||null;
+            inviteToken=""; pendingInvite=null;
+            needLogin=false;
+            S.page="schedule";
+            try{history.replaceState(null,"","/")}catch{}
+          }
+        }catch{}
+      }
       if(CLEAN_PATH==="/verify" && resetToken){
         try{
           const vr=await api("/api/account/verify/confirm",{token:resetToken});
