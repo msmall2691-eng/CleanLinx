@@ -870,7 +870,11 @@ const PUBLIC_STATIC_FILES = new Set([
   'manifest.json',
   'icon-192.svg',
   'icon-512.svg',
+  'icon-192.png',
+  'icon-512.png',
 ]);
+const BUILD_STAMP = Date.now().toString(36);
+const IMMUTABLE_EXTS = new Set(['.png', '.svg', '.ico']);
 const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_RATE_MAX = +(process.env.AUTH_RATE_LIMIT || 40);
 
@@ -911,12 +915,13 @@ function checkAuthRateLimit(req) {
 }
 
 const server = createServer(async (req, res) => {
+  const nonce = randomBytes(16).toString('base64');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://js.stripe.com https://apis.google.com",
+    `script-src 'self' 'nonce-${nonce}' https://js.stripe.com https://apis.google.com`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob:",
@@ -2239,6 +2244,19 @@ const server = createServer(async (req, res) => {
       return res.end(renderTermsHtml());
     }
 
+    /* ---- sitemap.xml & robots.txt ---- */
+    if (url.pathname === '/sitemap.xml' && req.method === 'GET') {
+      const origin = originOf(req);
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${origin}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n  <url><loc>${origin}/privacy</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>\n  <url><loc>${origin}/terms</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>\n</urlset>`;
+      res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
+      return res.end(xml);
+    }
+    if (url.pathname === '/robots.txt' && req.method === 'GET') {
+      const origin = originOf(req);
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
+      return res.end(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${origin}/sitemap.xml\n`);
+    }
+
     /* ---- UI files (strict explicit allowlist — never serve server/, data, or dotfiles) ---- */
     if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {
       const isSpaRoute = url.pathname === '/' || url.pathname === '/demo' || url.pathname === '/demo/'
@@ -2249,18 +2267,26 @@ const server = createServer(async (req, res) => {
         const file = join(HERE, '..', rel);
         if (existsSync(file) && statSync(file).isFile()) {
           const ext = file.slice(file.lastIndexOf('.'));
-          const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.ico': 'image/x-icon', '.json': 'application/json', '.svg': 'image/svg+xml' }[ext] || 'application/octet-stream';
-          const body = readFileSync(file);
+          const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.ico': 'image/x-icon', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' }[ext] || 'application/octet-stream';
+          let body = readFileSync(file);
+          if (rel === 'sw.js') {
+            body = Buffer.from(body.toString('utf8').replace('__BUILD__', BUILD_STAMP));
+            res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+            return res.end(body);
+          }
           if (rel === 'index.html') {
+            const src = body.toString('utf8');
             const html = '<!doctype html><html><head><meta charset="utf-8">'
               + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
               + '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}'
               + 'img{max-width:100%}[hidden]{display:none!important}</style>'
-              + body.toString('utf8') + '</body></html>';
+              + src.replace('<script>', `<script nonce="${nonce}">`) + '</body></html>';
             res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
             return res.end(html);
           }
-          res.writeHead(200, { 'Content-Type': type });
+          const cache = IMMUTABLE_EXTS.has(ext) ? 'public, max-age=31536000, immutable'
+            : (rel === 'manifest.json' ? 'public, max-age=86400' : 'public, max-age=3600');
+          res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache });
           return res.end(body);
         }
       }

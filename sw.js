@@ -1,4 +1,4 @@
-const CACHE = 'tb-v1';
+const CACHE = 'tb-__BUILD__';
 const SHELL = [
   '/',
   '/cleaner.html',

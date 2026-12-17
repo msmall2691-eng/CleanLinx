@@ -4,7 +4,9 @@
 <meta property="og:description" content="See your Airbnb and Vrbo cleaning schedule in one Notion-clean workspace, flag same-day turns, and share live calendar links.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#2383e2">
+<link rel="canonical" href="https://turn-board.app/">
 <link rel="manifest" href="/manifest.json">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,450;14..32,500;14..32,550;14..32,600;14..32,700;14..32,800&family=IBM+Plex+Mono:wght@400;500&subset=latin&display=swap">
@@ -1211,6 +1213,22 @@ label.f{font-size:13px}
   transition:top .15s ease;
 }
 .skip-link:focus{top:8px}
+
+/* ===== PWA Install Banner ===== */
+#pwa-banner{
+  position:fixed;bottom:-60px;left:50%;transform:translateX(-50%);z-index:9000;
+  display:flex;align-items:center;gap:12px;
+  padding:10px 16px;background:var(--ac);color:#fff;
+  border-radius:var(--r3);box-shadow:0 4px 24px rgba(0,0,0,.25);
+  font-size:13px;font-weight:500;transition:bottom .3s ease;
+  max-width:calc(100% - 32px);
+}
+#pwa-banner.show{bottom:24px}
+#pwa-banner button{
+  border:none;cursor:pointer;font-weight:600;font-size:13px;border-radius:var(--r2);
+}
+#pwa-install{background:#fff;color:var(--ac);padding:6px 14px}
+#pwa-dismiss{background:transparent;color:#fff;font-size:18px;padding:2px 6px;line-height:1}
 
 /* ===== Toast / Snackbar ===== */
 .toast-rack{
@@ -3458,11 +3476,25 @@ function authHeaders(extra){
   if(authToken) h.Authorization="Bearer "+authToken;
   return h;
 }
-async function api(path,body){
-  const r=await fetch(path,{method:"POST",headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify(body||{})});
-  const j=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(j.error||("Something went wrong ("+r.status+")"));
-  return j;
+async function api(path,body,_retries=3){
+  for(let attempt=0;;attempt++){
+    try{
+      const r=await fetch(path,{method:"POST",headers:authHeaders({"Content-Type":"application/json"}),body:JSON.stringify(body||{})});
+      if(r.status>=500 && attempt<_retries){
+        await new Promise(ok=>setTimeout(ok,1000*Math.pow(2,attempt)));
+        continue;
+      }
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(j.error||("Something went wrong ("+r.status+")"));
+      return j;
+    }catch(e){
+      if(attempt<_retries && !e.message.includes("Something went wrong")){
+        await new Promise(ok=>setTimeout(ok,1000*Math.pow(2,attempt)));
+        continue;
+      }
+      throw e;
+    }
+  }
 }
 function mapDoors(doors){
   return (doors||[]).map(d=>({
@@ -4459,6 +4491,30 @@ window.addEventListener("unhandledrejection",function(e){
     const body=JSON.stringify({msg:String(r.message||r).slice(0,200),stack:(r.stack||"").slice(0,500),ts:Date.now()});
     navigator.sendBeacon("/api/client-error",body);
   }catch{}
+});
+
+/* PWA install prompt */
+let _installEvt;
+window.addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault();
+  _installEvt=e;
+  const b=document.createElement("div");
+  b.id="pwa-banner";
+  b.innerHTML='<span>Install Turn Board for quick access</span><button id="pwa-install">Install</button><button id="pwa-dismiss" aria-label="Dismiss">&times;</button>';
+  document.body.appendChild(b);
+  requestAnimationFrame(()=>b.classList.add("show"));
+  el("#pwa-install").onclick=async()=>{
+    b.remove();
+    _installEvt.prompt();
+    await _installEvt.userChoice;
+    _installEvt=null;
+  };
+  el("#pwa-dismiss").onclick=()=>{b.remove();_installEvt=null;};
+});
+window.addEventListener("appinstalled",()=>{
+  const b=el("#pwa-banner");
+  if(b) b.remove();
+  _installEvt=null;
 });
 
 /* Service worker registration */
