@@ -126,8 +126,8 @@ body{
 }
 :root[data-theme="dark"] body{letter-spacing:.005em}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{letter-spacing:.005em}}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .land-canvas{background:#141414}.land-feat,.land-demo-inner,.land-mid-cta,.land-split-visual,.land-badge,.land-illus-float{background:var(--surface)!important}}
-:root[data-theme="dark"] .land-canvas{background:#141414}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .land-canvas{background:linear-gradient(135deg,#141414 0%,#181c22 25%,#141414 50%,#1a1816 75%,#141414 100%)!important;background-size:400% 400%}.land-feat,.land-demo-inner,.land-mid-cta,.land-split-visual,.land-badge,.land-illus-float{background:var(--surface)!important}}
+:root[data-theme="dark"] .land-canvas{background:linear-gradient(135deg,#141414 0%,#181c22 25%,#141414 50%,#1a1816 75%,#141414 100%)!important;background-size:400% 400%}
 :root[data-theme="dark"] .land-feat,:root[data-theme="dark"] .land-demo-inner,:root[data-theme="dark"] .land-mid-cta,:root[data-theme="dark"] .land-split-visual,:root[data-theme="dark"] .land-badge,:root[data-theme="dark"] .land-illus-float{background:var(--surface)!important}
 
 h1,h2,h3{margin:0;font-family:var(--fh);line-height:1.2;letter-spacing:-.018em;text-wrap:balance;font-weight:700}
@@ -1018,7 +1018,65 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 }
 /* Public Landing Page (Notion-calm, zero pill clutter) */
 /* Landing — Linear/Prohost soft UI: gray canvas, white cards, one accent */
-.land-canvas{background:#f5f5f3;margin:0 -20px;padding:0 20px}
+
+/* === Scroll-triggered reveal animations === */
+.land-reveal{opacity:0;transform:translateY(24px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+.land-reveal.visible{opacity:1;transform:none}
+.land-reveal-left{opacity:0;transform:translateX(-32px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+.land-reveal-left.visible{opacity:1;transform:none}
+.land-reveal-right{opacity:0;transform:translateX(32px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+.land-reveal-right.visible{opacity:1;transform:none}
+.land-reveal-scale{opacity:0;transform:scale(.96);transition:opacity .6s cubic-bezier(.2,.7,.2,1),transform .6s cubic-bezier(.2,.7,.2,1)}
+.land-reveal-scale.visible{opacity:1;transform:none}
+.land-stagger .land-feat{opacity:0;transform:translateY(20px);transition:opacity .5s cubic-bezier(.2,.7,.2,1),transform .5s cubic-bezier(.2,.7,.2,1)}
+.land-stagger.visible .land-feat{opacity:1;transform:none}
+.land-stagger.visible .land-feat:nth-child(2){transition-delay:.1s}
+.land-stagger.visible .land-feat:nth-child(3){transition-delay:.2s}
+
+/* === Auth view transitions === */
+.auth-transition{animation:authSlideIn .35s cubic-bezier(.2,.7,.2,1)}
+@keyframes authSlideIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* === Feature card hover micro-interactions === */
+.land-feat{transition:transform .25s cubic-bezier(.2,.7,.2,1),box-shadow .25s cubic-bezier(.2,.7,.2,1)}
+.land-feat:hover{transform:translateY(-4px);box-shadow:0 4px 12px rgba(0,0,0,.06),0 12px 40px -12px rgba(0,0,0,.12)}
+
+/* === Animated gradient hero background === */
+@keyframes land-gradient{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.land-canvas{background:linear-gradient(135deg,#f5f5f3 0%,#eef2f7 25%,#f5f5f3 50%,#f2f0eb 75%,#f5f5f3 100%);background-size:400% 400%;animation:land-gradient 20s ease infinite;margin:0 -20px;padding:0 20px}
+
+/* === Tab auto-rotation progress bar === */
+.lp-tab{position:relative;overflow:hidden}
+.lp-tab .lp-progress{position:absolute;bottom:0;left:0;height:2px;background:var(--ac);border-radius:0 1px 1px 0;width:0;opacity:0}
+.lp-tab[aria-selected="true"] .lp-progress{animation:lp-fill 6.5s linear;opacity:1}
+@keyframes lp-fill{from{width:0}to{width:100%}}
+
+/* === Subtle parallax on hero === */
+.land-hero{position:relative;z-index:1}
+.land-demo{position:relative;z-index:0;will-change:transform}
+
+/* === Empty state illustrations === */
+.empty-state{text-align:center;padding:48px 24px;max-width:420px;margin:0 auto}
+.empty-state-icon{width:64px;height:64px;border-radius:16px;background:var(--ac-soft);color:var(--ac);display:grid;place-items:center;margin:0 auto 20px}
+.empty-state-icon svg{width:32px;height:32px}
+.empty-state h3{font-size:17px;font-weight:700;color:var(--fg);margin-bottom:8px}
+.empty-state p{font-size:14.5px;color:var(--fg2);line-height:1.65;margin-bottom:20px}
+
+/* === Upgrade nudge banner === */
+.upgrade-nudge{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:12px;background:linear-gradient(135deg,var(--ac-soft),rgba(35,131,226,.06));border:1px solid rgba(35,131,226,.12);margin-bottom:24px}
+.upgrade-nudge-icon{width:36px;height:36px;border-radius:10px;background:var(--ac);color:#fff;display:grid;place-items:center;flex:none}
+.upgrade-nudge-icon svg{width:18px;height:18px}
+.upgrade-nudge-text{flex:1;font-size:14px;color:var(--fg2);line-height:1.5}
+.upgrade-nudge-text b{color:var(--fg);font-weight:600}
+.upgrade-nudge .btn{flex:none;border-radius:999px;padding:8px 18px;font-size:13px}
+
+@media (prefers-reduced-motion:reduce){
+  .land-reveal,.land-reveal-left,.land-reveal-right,.land-reveal-scale{opacity:1!important;transform:none!important;transition:none!important}
+  .land-stagger .land-feat{opacity:1!important;transform:none!important;transition:none!important}
+  .auth-transition{animation:none!important}
+  .land-canvas{animation:none!important;background:#f5f5f3!important}
+  .lp-tab .lp-progress{animation:none!important}
+}
 .land{max-width:1120px;margin:0 auto;padding:0}
 .land-hero{max-width:720px;margin:0 auto;padding:80px 0 56px;text-align:center}
 .land-badge{display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:999px;background:#fff;color:var(--ac);font-size:12.5px;font-weight:600;margin-bottom:24px;box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid rgba(0,0,0,.04)}
@@ -2228,6 +2286,10 @@ function pageProps(){
     </div>`:""}
   </div>`;
 
+  if(atLimit && !isPro){
+    h+=`<div class="upgrade-nudge"><div class="upgrade-nudge-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l7 14H3z"/></svg></div><div class="upgrade-nudge-text"><b>You've reached your free property limit.</b> Upgrade to Pro for unlimited properties, SMS alerts, and custom branding.</div><button class="btn sm" onclick="page='billing';render()">Upgrade to Pro</button></div>`;
+  }
+
   if(isSample()){
     h+=`<div class="callout">
       <span><b>Sample properties</b> — these three units are generated from live iCal feeds so you can inspect how Turn Board works. View a raw feed: <a href="/sample.ics?unit=harbour">Harbour Studio .ics</a>.</span>
@@ -2329,7 +2391,7 @@ function propTable(){
   const list=activeProps();
   const writable=canWrite();
   if(!list.length){
-    return `<div class="empty-inline"><b>No properties connected yet</b>${writable?"Add your first rental above, or click <b>Try with sample iCal URL</b> to test with a live sample feed.":"No properties have been connected in this workspace yet."}</div>`;
+    return `<div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="10" width="36" height="30" rx="4"/><path d="M6 18h36M16 6v8M32 6v8M14 26h6M14 34h10"/></svg></div><b>No properties connected yet</b><p>${writable?"Add your first rental above, or click <b>Try with sample iCal URL</b> to test with a live sample feed.":"No properties have been connected in this workspace yet."}</p></div>`;
   }
   return `<div class="tbl-wrap"><table class="ntbl">
     <thead><tr>
@@ -2416,7 +2478,7 @@ function pageShare(){
   }
 
   if(!shares.length){
-    h+=`<div class="empty-inline"><b>No share links created yet</b>${writable?"Create a link above to share a live, always-current cleaning schedule.":"No share links have been created in this workspace yet."}</div>`;
+    h+=`<div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 28l-4 4a5.66 5.66 0 0 0 8 8l4-4"/><path d="M28 20l4-4a5.66 5.66 0 0 0-8-8l-4 4"/><path d="M20 28l8-8"/></svg></div><b>No share links created yet</b><p>${writable?"Create a link above to share a live, always-current cleaning schedule.":"No share links have been created in this workspace yet."}</p></div>`;
     return h;
   }
 
@@ -2608,7 +2670,7 @@ function pageNotify(){
   // Cleaners Table
   h+=`<h2 style="font-size:16px;font-weight:600;margin:24px 0 12px">Cleaner directory</h2>`;
   if(!list.length){
-    h+=`<div class="empty-inline"><b>No cleaners added yet</b>Add a cleaner with an email or phone number above to activate automated turnover alerts.</div>`;
+    h+=`<div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="16" r="8"/><path d="M8 42c0-8.84 7.16-16 16-16s16 7.16 16 16"/></svg></div><b>No cleaners added yet</b><p>Add a cleaner with an email or phone number above to activate automated turnover alerts.</p></div>`;
   }else{
     h+=`<div class="tbl-wrap" style="margin-bottom:28px"><table class="ntbl">
       <thead><tr>
@@ -2642,7 +2704,7 @@ function pageNotify(){
   const logs=st.log||[];
   h+=`<h2 style="font-size:16px;font-weight:600;margin:24px 0 12px">Recent delivery log</h2>`;
   if(!logs.length){
-    h+=`<div class="empty-inline"><b>No notifications sent yet</b>Use <b>Send test</b> on a cleaner above, or alerts will appear here automatically whenever a new booking is detected.</div>`;
+    h+=`<div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 44c2.21 0 4-1.79 4-4h-8c0 2.21 1.79 4 4 4z"/><path d="M38 32V22c0-7.73-6.27-14-14-14S10 14.27 10 22v10l-4 4h36l-4-4z"/></svg></div><b>No notifications sent yet</b><p>Use <b>Send test</b> on a cleaner above, or alerts will appear here automatically whenever a new booking is detected.</p></div>`;
   }else{
     h+=`<div class="tbl-wrap"><table class="ntbl">
       <thead><tr>
@@ -3111,7 +3173,7 @@ function landPreview(){
   if(landDemoState==="failed") return "";
   loadLandDemo();
   const tabs=`<div class="lp-tabs" role="tablist" aria-label="Turn Board preview">
-    ${LP_TABS.map((x,i)=>`<button type="button" class="lp-tab" role="tab" id="lpt${i}" aria-controls="lpp${i}" aria-selected="${landTab===i}" data-lp="${i}"><span class="n">0${i+1}</span>${esc(x.t)}</button>`).join("")}
+    ${LP_TABS.map((x,i)=>`<button type="button" class="lp-tab" role="tab" id="lpt${i}" aria-controls="lpp${i}" aria-selected="${landTab===i}" data-lp="${i}"><span class="n">0${i+1}</span>${esc(x.t)}<span class="lp-progress"></span></button>`).join("")}
   </div>`;
   if(landDemoState!=="ready"||!landDemo.jobs.length){
     return `<section class="lp" data-tab="${landTab}" aria-label="Preview">${tabs}<div class="lp-stage"><div class="lp-skel" aria-hidden="true"></div></div><p class="lp-cap">${esc(LP_TABS[landTab].c)}</p></section>`;
@@ -3258,12 +3320,12 @@ function pageLogin(){
         <div class="land-illus-float"><span class="dot"></span><span>Cleaner notified</span></div>
       </div>
 
-      <div class="land-sec-hd">
+      <div class="land-sec-hd land-reveal">
         <h2>Everything you need to manage turnovers</h2>
         <p>From calendar sync to cleaner alerts, Turn Board handles the scheduling so you can focus on your guests.</p>
       </div>
 
-      <div class="land-grid">
+      <div class="land-grid land-stagger">
         <div class="land-feat">
           <div class="land-feat-ic"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="14" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/></svg></div>
           <h3>Accurate iCal sync</h3>
@@ -3283,7 +3345,7 @@ function pageLogin(){
 
       ${landPreview()}
 
-      <div class="land-split">
+      <div class="land-split land-reveal-left">
         <div class="land-split-text">
           <h3>Rush flags keep you ahead of tight turnovers</h3>
           <p>Turn Board highlights same-day arrivals and short gaps so nothing catches you off guard.</p>
@@ -3312,7 +3374,7 @@ function pageLogin(){
         </div>
       </div>
 
-      <div class="land-split reverse">
+      <div class="land-split reverse land-reveal-right">
         <div class="land-split-text">
           <h3>Your cleaners see only what they need</h3>
           <p>Share a simple mobile view — no login required. Cleaners get their assignments, check-in times, and special instructions.</p>
@@ -3341,7 +3403,7 @@ function pageLogin(){
         </div>
       </div>
 
-      <div class="land-logos">
+      <div class="land-logos land-reveal">
         <p>Works with your existing calendars</p>
         <div class="land-logos-row">
           <span><svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" stroke="currentColor" stroke-width="1.5"/><path d="M14 7v7h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Airbnb</span>
@@ -3351,7 +3413,7 @@ function pageLogin(){
         </div>
       </div>
 
-      <div class="land-mid-cta">
+      <div class="land-mid-cta land-reveal-scale">
         <h2>Ready to simplify your turnovers?</h2>
         <p>Set up in under 2 minutes. Paste your calendar link and you're live.</p>
         <div class="land-cta">
@@ -3360,11 +3422,11 @@ function pageLogin(){
         </div>
       </div>
 
-      <div class="land-sec-hd" id="cleaners">
+      <div class="land-sec-hd land-reveal" id="cleaners">
         <h2>Run a cleaning business? It works for you too.</h2>
         <p>Cleaners use Turn Board to see every client's turnovers in one place — no host account needed.</p>
       </div>
-      <div class="land-grid">
+      <div class="land-grid land-stagger">
         <div class="land-feat">
           <div class="land-feat-ic">1</div>
           <h3>Ask for calendar links</h3>
@@ -3382,11 +3444,11 @@ function pageLogin(){
         </div>
       </div>
 
-      <div class="land-sec-hd">
+      <div class="land-sec-hd land-reveal">
         <h2>Simple, transparent pricing</h2>
         <p>Start free with one property and upgrade only when your portfolio grows.</p>
       </div>
-      <div class="plan-grid">
+      <div class="plan-grid land-stagger">
         <div class="plan-card">
           <div class="plan-card-hd"><h2>Free</h2><span class="plan-price">$0</span></div>
           <p class="plan-sub">For solo hosts running a single Airbnb or Vrbo rental.</p>
@@ -3758,6 +3820,8 @@ function wire(){
     const p=authView==="signup"?"/signup":authView==="login"?"/login":authView==="reset"?"/reset":"/";
     try{ history.replaceState(null,"",p) }catch{}
     render();
+    const wrap=el(".login-wrap")||el(".land-canvas");
+    if(wrap){wrap.classList.add("auth-transition");wrap.addEventListener("animationend",()=>wrap.classList.remove("auth-transition"),{once:true})}
     const em=el("#aEmail")||el("#rEmail")||el("#rPass"); if(em) em.focus();
   });
 
@@ -4429,6 +4493,45 @@ async function refresh(){
   if(srv){ try{ await loadServer() }catch{} }
   render();
 }
+
+/* ===== scroll-triggered reveals (IntersectionObserver) ===== */
+const revealObs=new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      e.target.classList.add("revealed");
+      if(e.target.classList.contains("land-stagger")){
+        Array.from(e.target.children).forEach((c,i)=>{c.style.transitionDelay=`${i*120}ms`;c.classList.add("revealed")});
+      }
+      revealObs.unobserve(e.target);
+    }
+  });
+},{threshold:0.15,rootMargin:"0px 0px -40px 0px"});
+function initReveals(){
+  document.querySelectorAll(".land-reveal,.land-reveal-left,.land-reveal-right,.land-reveal-scale,.land-stagger").forEach(el=>revealObs.observe(el));
+}
+
+/* ===== subtle parallax on hero demo ===== */
+let parallaxRaf=null;
+function initParallax(){
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(still) return;
+  const demo=document.querySelector(".land-demo");
+  if(!demo) return;
+  function tick(){
+    const y=window.scrollY;
+    demo.style.transform=`translateY(${y*0.08}px)`;
+    parallaxRaf=requestAnimationFrame(tick);
+  }
+  if(parallaxRaf) cancelAnimationFrame(parallaxRaf);
+  parallaxRaf=requestAnimationFrame(tick);
+}
+
+const origRender=render;
+render=function(){
+  origRender();
+  if(needLogin) { initReveals(); initParallax(); }
+  else if(parallaxRaf){ cancelAnimationFrame(parallaxRaf); parallaxRaf=null; }
+};
 
 /* ===== boot ===== */
 if(!/^https?:$/.test(location.protocol)) render();
