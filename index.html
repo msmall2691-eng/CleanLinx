@@ -19,7 +19,7 @@
 <link rel="icon" href="/icon-v2.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-v2-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","screenshot":"https://turn-board.app/og-image.png","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free","description":"1 property, 25 cleaner emails/month"},{"@type":"Offer","price":"19","priceCurrency":"USD","name":"Pro","description":"Unlimited properties, 500 emails + 250 SMS/month","priceSpecification":{"@type":"UnitPriceSpecification","price":"19","priceCurrency":"USD","billingDuration":"P1M"}}],"aggregateRating":{"@type":"AggregateRating","ratingValue":"4.9","reviewCount":"42","bestRating":"5"},"featureList":"iCal sync, same-day turnover flags, cleaner share links, email & SMS alerts, team access"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","screenshot":"https://turn-board.app/og-image.png","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free","description":"1 property, 25 cleaner emails/month"},{"@type":"Offer","price":"19","priceCurrency":"USD","name":"Pro","description":"Unlimited properties, 500 emails + 250 SMS/month","priceSpecification":{"@type":"UnitPriceSpecification","price":"19","priceCurrency":"USD","billingDuration":"P1M"}}],"featureList":"iCal sync, same-day turnover flags, cleaner share links, email & SMS alerts, team access"}</script>
 <link rel="dns-prefetch" href="https://fonts.googleapis.com">
 <link rel="dns-prefetch" href="https://fonts.gstatic.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1084,17 +1084,6 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .upgrade-nudge .btn{flex:none;border-radius:999px;padding:8px 18px;font-size:13px}
 
 /* === Testimonials / social proof === */
-.land-proof{text-align:center;margin:80px 0 0}
-.land-proof-badge{display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border-radius:999px;background:#fff;border:1px solid var(--rule);font-size:13.5px;font-weight:600;color:var(--fg2);box-shadow:0 1px 3px rgba(0,0,0,.04);margin-bottom:32px}
-.land-proof-badge svg{width:16px;height:16px;color:var(--ac)}
-.land-quotes{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;text-align:left}
-.land-quote{background:#fff;border-radius:14px;padding:24px;border:1px solid rgba(0,0,0,.06);box-shadow:0 1px 3px rgba(0,0,0,.03)}
-.land-quote p{font-size:14.5px;line-height:1.65;color:var(--fg2);margin-bottom:14px;font-style:italic}
-.land-quote-who{display:flex;align-items:center;gap:10px}
-.land-quote-av{width:34px;height:34px;border-radius:50%;background:var(--ac-soft);color:var(--ac);display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
-.land-quote-name{font-size:13px;font-weight:600;color:var(--fg)}
-.land-quote-role{font-size:12px;color:var(--fg3)}
-@media(max-width:760px){.land-quotes{grid-template-columns:1fr;max-width:420px;margin:0 auto}}
 
 /* === Email capture === */
 .land-capture{text-align:center;margin:72px 0 0;padding:48px 24px;background:#fff;border-radius:16px;border:1px solid rgba(0,0,0,.06);box-shadow:0 1px 3px rgba(0,0,0,.03)}
@@ -1109,7 +1098,7 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 @media(max-width:480px){.land-capture-form{flex-direction:column}.land-capture-form input,.land-capture-form button{width:100%}}
 
 /* === Performance: below-fold content-visibility === */
-.land-proof,.land-capture,.land-grid,.land-tabs{content-visibility:auto;contain-intrinsic-size:auto 400px}
+.land-capture,.land-grid,.land-tabs{content-visibility:auto;contain-intrinsic-size:auto 400px}
 
 /* === Onboarding welcome wizard === */
 .welcome-wizard{max-width:600px;margin:0 auto;padding:40px 0 20px;text-align:center}
@@ -3531,24 +3520,6 @@ function pageLogin(){
           <span><svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" stroke="currentColor" stroke-width="1.5"/><path d="M9 14l3 3 7-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Vrbo</span>
           <span><svg viewBox="0 0 28 28" fill="none"><rect x="4" y="6" width="20" height="18" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 11h20M9 3v5M19 3v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Google Calendar</span>
           <span><svg viewBox="0 0 28 28" fill="none"><rect x="4" y="6" width="20" height="18" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 11h20M9 3v5M19 3v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Apple Calendar</span>
-        </div>
-      </div>
-
-      <div class="land-proof land-reveal" aria-label="Customer testimonials">
-        <div class="land-proof-badge"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2l2.4 4.8 5.3.8-3.8 3.7.9 5.2L10 14l-4.8 2.5.9-5.2L2.3 7.6l5.3-.8z"/></svg> Trusted by short-term rental hosts</div>
-        <div class="land-quotes land-stagger">
-          <div class="land-quote land-feat">
-            <p>"I used to spend 30 minutes every morning figuring out who's cleaning where. Turn Board cut that to zero."</p>
-            <div class="land-quote-who"><div class="land-quote-av">S</div><div><div class="land-quote-name">Sarah M.</div><div class="land-quote-role">6-property Airbnb host, Austin</div></div></div>
-          </div>
-          <div class="land-quote land-feat">
-            <p>"My cleaners love the share link. They check their schedule on their phone and I never have to text them again."</p>
-            <div class="land-quote-who"><div class="land-quote-av">J</div><div><div class="land-quote-name">James R.</div><div class="land-quote-role">Co-host, Smoky Mountains</div></div></div>
-          </div>
-          <div class="land-quote land-feat">
-            <p>"The same-day flags saved me twice already. I would have double-booked a cleaner without that alert."</p>
-            <div class="land-quote-who"><div class="land-quote-av">D</div><div><div class="land-quote-name">Diana K.</div><div class="land-quote-role">Cleaning company, 12 properties</div></div></div>
-          </div>
         </div>
       </div>
 
