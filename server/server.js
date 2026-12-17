@@ -22,6 +22,7 @@ import { pushShifts } from './connecteam.js';
 import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
 import { safeFetchIcal } from './ssrf.js';
 import { feedDue } from './feed-backoff.js';
+import { buildCsp } from './csp.js';
 import {
   PLAN_QUOTAS,
   isValidEmail,
@@ -914,22 +915,17 @@ function checkAuthRateLimit(req) {
   return true;
 }
 
+const FIREBASE_AUTH_ORIGIN = (() => {
+  const domain = getPublicFirebaseConfig()?.authDomain;
+  return domain ? `https://${domain}` : '';
+})();
+
 const server = createServer(async (req, res) => {
   const nonce = randomBytes(16).toString('base64');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Content-Security-Policy', [
-    "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' https://js.stripe.com https://apis.google.com`,
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob:",
-    "connect-src 'self' https://api.stripe.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
-    "frame-src https://js.stripe.com https://hooks.stripe.com",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join('; '));
+  res.setHeader('Content-Security-Policy', buildCsp(nonce, FIREBASE_AUTH_ORIGIN));
   if (PUBLIC_ORIGIN && PUBLIC_ORIGIN.startsWith('https:')) {
     res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
   }
