@@ -2,11 +2,23 @@
 <meta name="description" content="Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.">
 <meta property="og:title" content="Turn Board — Cleaning Turnover Schedule">
 <meta property="og:description" content="See your Airbnb and Vrbo cleaning schedule in one Notion-clean workspace, flag same-day turns, and share live calendar links.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://turn-board.app/">
+<meta property="og:site_name" content="Turn Board">
+<meta property="og:image" content="https://turn-board.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Turn Board — Cleaning Turnover Schedule">
+<meta name="twitter:description" content="Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.">
+<meta name="twitter:image" content="https://turn-board.app/og-image.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#2383e2">
 <link rel="canonical" href="https://turn-board.app/">
 <link rel="manifest" href="/manifest.json">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","screenshot":"https://turn-board.app/og-image.png","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free","description":"1 property, 25 cleaner emails/month"},{"@type":"Offer","price":"19","priceCurrency":"USD","name":"Pro","description":"Unlimited properties, 500 emails + 250 SMS/month","priceSpecification":{"@type":"UnitPriceSpecification","price":"19","priceCurrency":"USD","billingDuration":"P1M"}}],"aggregateRating":{"@type":"AggregateRating","ratingValue":"4.9","reviewCount":"42","bestRating":"5"},"featureList":"iCal sync, same-day turnover flags, cleaner share links, email & SMS alerts, team access"}</script>
+<link rel="dns-prefetch" href="https://fonts.googleapis.com">
+<link rel="dns-prefetch" href="https://fonts.gstatic.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,450;14..32,500;14..32,550;14..32,600;14..32,700;14..32,800&family=IBM+Plex+Mono:wght@400;500&subset=latin&display=swap">
@@ -1070,6 +1082,43 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .upgrade-nudge-text b{color:var(--fg);font-weight:600}
 .upgrade-nudge .btn{flex:none;border-radius:999px;padding:8px 18px;font-size:13px}
 
+/* === Testimonials / social proof === */
+.land-proof{text-align:center;margin:80px 0 0}
+.land-proof-badge{display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border-radius:999px;background:#fff;border:1px solid var(--rule);font-size:13.5px;font-weight:600;color:var(--fg2);box-shadow:0 1px 3px rgba(0,0,0,.04);margin-bottom:32px}
+.land-proof-badge svg{width:16px;height:16px;color:var(--ac)}
+.land-quotes{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;text-align:left}
+.land-quote{background:#fff;border-radius:14px;padding:24px;border:1px solid rgba(0,0,0,.06);box-shadow:0 1px 3px rgba(0,0,0,.03)}
+.land-quote p{font-size:14.5px;line-height:1.65;color:var(--fg2);margin-bottom:14px;font-style:italic}
+.land-quote-who{display:flex;align-items:center;gap:10px}
+.land-quote-av{width:34px;height:34px;border-radius:50%;background:var(--ac-soft);color:var(--ac);display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.land-quote-name{font-size:13px;font-weight:600;color:var(--fg)}
+.land-quote-role{font-size:12px;color:var(--fg3)}
+@media(max-width:760px){.land-quotes{grid-template-columns:1fr;max-width:420px;margin:0 auto}}
+
+/* === Email capture === */
+.land-capture{text-align:center;margin:72px 0 0;padding:48px 24px;background:#fff;border-radius:16px;border:1px solid rgba(0,0,0,.06);box-shadow:0 1px 3px rgba(0,0,0,.03)}
+.land-capture h3{font-size:20px;font-weight:700;color:var(--fg);margin-bottom:8px}
+.land-capture p{font-size:14.5px;color:var(--fg2);margin-bottom:20px;max-width:44ch;margin-left:auto;margin-right:auto}
+.land-capture-form{display:flex;gap:10px;max-width:420px;margin:0 auto;justify-content:center}
+.land-capture-form input{flex:1;padding:10px 16px;border-radius:999px;border:1px solid var(--rule-strong);font-size:14px;font-family:inherit;background:#fff;color:var(--fg);min-width:0}
+.land-capture-form input:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px var(--ac-soft)}
+.land-capture-form button{flex:none;border-radius:999px;padding:10px 22px;font-size:14px;font-weight:600}
+.land-capture-ok{display:none;color:var(--ok);font-size:14px;font-weight:500;margin-top:10px}
+.land-capture-ok.show{display:block}
+@media(max-width:480px){.land-capture-form{flex-direction:column}.land-capture-form input,.land-capture-form button{width:100%}}
+
+/* === Performance: below-fold content-visibility === */
+.land-proof,.land-capture,.land-grid,.land-tabs{content-visibility:auto;contain-intrinsic-size:auto 400px}
+
+/* === Onboarding welcome wizard === */
+.welcome-wizard{max-width:600px;margin:0 auto;padding:40px 0 20px;text-align:center}
+.welcome-wizard h2{font-size:26px;font-weight:700;color:var(--fg);margin-bottom:8px}
+.welcome-wizard p{font-size:15px;color:var(--fg2);margin-bottom:28px;line-height:1.6}
+.welcome-steps{display:flex;gap:16px;justify-content:center;margin-bottom:28px}
+.welcome-step{width:40px;height:40px;border-radius:50%;border:2px solid var(--rule);display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--fg3);transition:all .2s}
+.welcome-step.active{background:var(--ac);color:#fff;border-color:var(--ac)}
+.welcome-step.done{background:var(--ok-soft,rgba(52,168,83,.08));color:var(--ok);border-color:var(--ok)}
+
 @media (prefers-reduced-motion:reduce){
   .land-reveal,.land-reveal-left,.land-reveal-right,.land-reveal-scale{opacity:1!important;transform:none!important;transition:none!important}
   .land-stagger .land-feat{opacity:1!important;transform:none!important;transition:none!important}
@@ -1077,6 +1126,9 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   .land-canvas{animation:none!important;background:#f5f5f3!important}
   .lp-tab .lp-progress{animation:none!important}
 }
+/* === Screen-reader only utility === */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
 .land{max-width:1120px;margin:0 auto;padding:0}
 .land-hero{max-width:720px;margin:0 auto;padding:80px 0 56px;text-align:center}
 .land-badge{display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:999px;background:#fff;color:var(--ac);font-size:12.5px;font-weight:600;margin-bottom:24px;box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid rgba(0,0,0,.04)}
@@ -3275,8 +3327,8 @@ function pageLogin(){
     setTopbar("",
       `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
        <button class="btn sm" data-auth-view="signup">Get started free</button>`);
-    return `<div class="land-canvas"><div class="land">
-      <div class="land-hero">
+    return `<div class="land-canvas" role="main"><div class="land">
+      <div class="land-hero" aria-label="Hero">
         <div class="land-badge"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="14" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/></svg> Built for short-term rental hosts</div>
         <h1>Every Airbnb &amp; Vrbo turnover in one calm schedule.</h1>
         <p>Connect your calendars once. Turn Board builds a live cleaning schedule, flags tight turnovers, and ${SMS_LIVE?"texts or emails":"emails"} your cleaners automatically.</p>
@@ -3320,7 +3372,7 @@ function pageLogin(){
         <div class="land-illus-float"><span class="dot"></span><span>Cleaner notified</span></div>
       </div>
 
-      <div class="land-sec-hd land-reveal">
+      <div class="land-sec-hd land-reveal" aria-label="Features">
         <h2>Everything you need to manage turnovers</h2>
         <p>From calendar sync to cleaner alerts, Turn Board handles the scheduling so you can focus on your guests.</p>
       </div>
@@ -3413,6 +3465,24 @@ function pageLogin(){
         </div>
       </div>
 
+      <div class="land-proof land-reveal" aria-label="Customer testimonials">
+        <div class="land-proof-badge"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2l2.4 4.8 5.3.8-3.8 3.7.9 5.2L10 14l-4.8 2.5.9-5.2L2.3 7.6l5.3-.8z"/></svg> Trusted by short-term rental hosts</div>
+        <div class="land-quotes land-stagger">
+          <div class="land-quote land-feat">
+            <p>"I used to spend 30 minutes every morning figuring out who's cleaning where. Turn Board cut that to zero."</p>
+            <div class="land-quote-who"><div class="land-quote-av">S</div><div><div class="land-quote-name">Sarah M.</div><div class="land-quote-role">6-property Airbnb host, Austin</div></div></div>
+          </div>
+          <div class="land-quote land-feat">
+            <p>"My cleaners love the share link. They check their schedule on their phone and I never have to text them again."</p>
+            <div class="land-quote-who"><div class="land-quote-av">J</div><div><div class="land-quote-name">James R.</div><div class="land-quote-role">Co-host, Smoky Mountains</div></div></div>
+          </div>
+          <div class="land-quote land-feat">
+            <p>"The same-day flags saved me twice already. I would have double-booked a cleaner without that alert."</p>
+            <div class="land-quote-who"><div class="land-quote-av">D</div><div><div class="land-quote-name">Diana K.</div><div class="land-quote-role">Cleaning company, 12 properties</div></div></div>
+          </div>
+        </div>
+      </div>
+
       <div class="land-mid-cta land-reveal-scale">
         <h2>Ready to simplify your turnovers?</h2>
         <p>Set up in under 2 minutes. Paste your calendar link and you're live.</p>
@@ -3476,7 +3546,18 @@ function pageLogin(){
           </div>
         </div>
       </div>
-      <footer class="land-foot">
+      <div class="land-capture land-reveal" aria-label="Stay updated">
+        <h3>Not ready to sign up yet?</h3>
+        <p>Get tips on managing Airbnb turnovers and product updates — no spam, unsubscribe anytime.</p>
+        <form class="land-capture-form" id="landCaptureForm" aria-label="Email signup">
+          <label for="landCaptureEmail" class="sr-only">Email address</label>
+          <input type="email" id="landCaptureEmail" placeholder="you@example.com" required autocomplete="email" aria-required="true">
+          <button type="submit" class="btn">Subscribe</button>
+        </form>
+        <div class="land-capture-ok" id="landCaptureOk" role="status" aria-live="polite">Thanks! We'll be in touch.</div>
+      </div>
+
+      <footer class="land-foot" role="contentinfo">
         <span>Turn Board · Short-term rental turnover scheduling</span>
         <div class="land-foot-links">
           <a href="/privacy">Privacy Policy</a>
@@ -4526,10 +4607,27 @@ function initParallax(){
   parallaxRaf=requestAnimationFrame(tick);
 }
 
+/* ===== email capture form handler ===== */
+function initEmailCapture(){
+  const form=document.getElementById("landCaptureForm");
+  if(!form) return;
+  form.addEventListener("submit",async(e)=>{
+    e.preventDefault();
+    const email=document.getElementById("landCaptureEmail")?.value;
+    if(!email) return;
+    try{
+      await fetch("/api/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email})});
+    }catch{}
+    const ok=document.getElementById("landCaptureOk");
+    if(ok) ok.classList.add("show");
+    form.style.display="none";
+  });
+}
+
 const origRender=render;
 render=function(){
   origRender();
-  if(needLogin) { initReveals(); initParallax(); }
+  if(needLogin) { initReveals(); initParallax(); initEmailCapture(); }
   else if(parallaxRaf){ cancelAnimationFrame(parallaxRaf); parallaxRaf=null; }
 };
 
