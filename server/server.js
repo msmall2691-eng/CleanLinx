@@ -873,6 +873,11 @@ const PUBLIC_STATIC_FILES = new Set([
   'icon-512.svg',
   'icon-192.png',
   'icon-512.png',
+  'icon-v2.svg',
+  'icon-v2-192.png',
+  'icon-v2-512.png',
+  'favicon-v2-32.png',
+  'apple-touch-icon-v2.png',
   'og-image.png',
 ]);
 const BUILD_STAMP = Date.now().toString(36);
