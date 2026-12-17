@@ -22,6 +22,7 @@ import { pushShifts } from './connecteam.js';
 import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
 import { safeFetchIcal } from './ssrf.js';
 import { feedDue } from './feed-backoff.js';
+import { buildCsp, withScriptNonce } from './csp.js';
 import {
   PLAN_QUOTAS,
   isValidEmail,
@@ -914,22 +915,17 @@ function checkAuthRateLimit(req) {
   return true;
 }
 
+const FIREBASE_AUTH_ORIGIN = (() => {
+  const domain = getPublicFirebaseConfig()?.authDomain;
+  return domain ? `https://${domain}` : '';
+})();
+
 const server = createServer(async (req, res) => {
   const nonce = randomBytes(16).toString('base64');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Content-Security-Policy', [
-    "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' https://js.stripe.com https://apis.google.com`,
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob:",
-    "connect-src 'self' https://api.stripe.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
-    "frame-src https://js.stripe.com https://hooks.stripe.com",
-    "base-uri 'self'",
-    "form-action 'self'",
-  ].join('; '));
+  res.setHeader('Content-Security-Policy', buildCsp(nonce, FIREBASE_AUTH_ORIGIN));
   if (PUBLIC_ORIGIN && PUBLIC_ORIGIN.startsWith('https:')) {
     res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
   }
@@ -1973,7 +1969,7 @@ const server = createServer(async (req, res) => {
       return res.end('<!doctype html><html><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         + '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}img{max-width:100%}'
-        + '[hidden]{display:none!important}</style>' + readFileSync(file, 'utf8') + '</body></html>');
+        + '[hidden]{display:none!important}</style>' + withScriptNonce(readFileSync(file, 'utf8'), nonce) + '</body></html>');
     }
     if (url.pathname.startsWith('/api/s/')) {
       const found = resolveShareToken(url.pathname.slice(7));
@@ -2034,7 +2030,7 @@ const server = createServer(async (req, res) => {
       return res.end('<!doctype html><html><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         + '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}img{max-width:100%}'
-        + '[hidden]{display:none!important}</style>' + readFileSync(file, 'utf8') + '</body></html>');
+        + '[hidden]{display:none!important}</style>' + withScriptNonce(readFileSync(file, 'utf8'), nonce) + '</body></html>');
     }
     if (url.pathname.startsWith('/api/c/')) {
       const [, , , tok, action] = url.pathname.split('/');
