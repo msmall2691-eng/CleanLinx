@@ -16,6 +16,9 @@
 <meta name="theme-color" content="#2383e2">
 <link rel="canonical" href="https://turn-board.app/">
 <link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-v2.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-v2-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","screenshot":"https://turn-board.app/og-image.png","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free","description":"1 property, 25 cleaner emails/month"},{"@type":"Offer","price":"19","priceCurrency":"USD","name":"Pro","description":"Unlimited properties, 500 emails + 250 SMS/month","priceSpecification":{"@type":"UnitPriceSpecification","price":"19","priceCurrency":"USD","billingDuration":"P1M"}}],"aggregateRating":{"@type":"AggregateRating","ratingValue":"4.9","reviewCount":"42","bestRating":"5"},"featureList":"iCal sync, same-day turnover flags, cleaner share links, email & SMS alerts, team access"}</script>
 <link rel="dns-prefetch" href="https://fonts.googleapis.com">
 <link rel="dns-prefetch" href="https://fonts.gstatic.com">
@@ -177,10 +180,8 @@ button{font:inherit;color:inherit;transition:background-color .14s var(--ease),c
 }
 .brand-mark{
   width:24px;height:24px;
-  border-radius:var(--r2);
-  background:var(--fg);
-  color:var(--bg);
-  display:grid;place-items:center;
+  border-radius:6px;
+  display:block;
   flex:0 0 auto;
 }
 .brand-text{min-width:0}
@@ -1483,12 +1484,7 @@ label.f{font-size:13px}
 <div class="shell">
   <aside class="rail" id="rail" hidden>
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="3" width="12" height="11" rx="2"/>
-          <path d="M5 1.5v3M11 1.5v3M2 7h12"/>
-        </svg>
-      </span>
+      <img class="brand-mark" src="/icon-v2.svg" alt="" width="24" height="24">
       <div class="brand-text">
         <div class="brand-name" id="brandName">Turn Board</div>
         <div class="brand-sub">Turnover schedule</div>

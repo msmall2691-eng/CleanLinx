@@ -1,5 +1,8 @@
 <title>Cleaning Schedule — Turn Board</title>
 <meta name="description" content="Live Airbnb and Vrbo cleaning turnover schedule shared via Turn Board.">
+<link rel="icon" href="/icon-v2.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-v2-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -59,10 +62,7 @@ body{
   font-size:13px;color:var(--fg2);
 }
 .topbar-brand{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--fg)}
-.topbar-mark{
-  width:20px;height:20px;border-radius:4px;background:var(--fg);color:var(--bg);
-  display:grid;place-items:center;
-}
+.topbar-mark{width:20px;height:20px;border-radius:5px;display:block;flex:0 0 auto}
 #themeBtn{
   background:transparent;border:1px solid var(--rule);border-radius:6px;
   padding:4px 10px;cursor:pointer;font-size:12.5px;font-weight:500;color:var(--fg2);
@@ -138,11 +138,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--rule);font-si
 
 <div class="topbar">
   <div class="topbar-brand">
-    <span class="topbar-mark" aria-hidden="true">
-      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="2" y="3" width="12" height="11" rx="2"/><path d="M5 1.5v3M11 1.5v3M2 7h12"/>
-      </svg>
-    </span>
+    <img class="topbar-mark" src="/icon-v2.svg" alt="" width="20" height="20">
     <span id="brandName">Turn Board</span>
   </div>
   <button id="themeBtn">System</button>
