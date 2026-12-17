@@ -2287,7 +2287,7 @@ function pageProps(){
   </div>`;
 
   if(atLimit && !isPro){
-    h+=`<div class="upgrade-nudge"><div class="upgrade-nudge-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l7 14H3z"/></svg></div><div class="upgrade-nudge-text"><b>You've reached your free property limit.</b> Upgrade to Pro for unlimited properties, SMS alerts, and custom branding.</div><button class="btn sm" onclick="page='billing';render()">Upgrade to Pro</button></div>`;
+    h+=`<div class="upgrade-nudge"><div class="upgrade-nudge-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l7 14H3z"/></svg></div><div class="upgrade-nudge-text"><b>You've reached your free property limit.</b> Upgrade to Pro for unlimited properties, SMS alerts, and custom branding.</div><button class="btn sm" data-go="billing">Upgrade to Pro</button></div>`;
   }
 
   if(isSample()){
@@ -4498,9 +4498,9 @@ async function refresh(){
 const revealObs=new IntersectionObserver((entries)=>{
   entries.forEach(e=>{
     if(e.isIntersecting){
-      e.target.classList.add("revealed");
+      e.target.classList.add("visible");
       if(e.target.classList.contains("land-stagger")){
-        Array.from(e.target.children).forEach((c,i)=>{c.style.transitionDelay=`${i*120}ms`;c.classList.add("revealed")});
+        Array.from(e.target.children).forEach((c,i)=>{c.style.transitionDelay=`${i*120}ms`;c.classList.add("visible")});
       }
       revealObs.unobserve(e.target);
     }
