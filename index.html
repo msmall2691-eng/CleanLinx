@@ -1014,50 +1014,81 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   .lp-pane{animation:none!important}.lp-skel{animation:none}.lp-tab{transition:none}
 }
 /* Public Landing Page (Notion-calm, zero pill clutter) */
-.land{max-width:960px;margin:0 auto;padding:20px 0 48px}
-.land-hero{max-width:720px;padding:36px 0 40px}
-.land-kicker{font-size:13px;font-weight:600;color:var(--fg3);margin-bottom:14px;letter-spacing:.03em;text-transform:uppercase}
-.land-hero h1{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1.1;color:var(--fg);margin-bottom:20px}
-.land-hero p{font-size:17px;color:var(--fg2);line-height:1.7;margin-bottom:32px;max-width:56ch;font-weight:400}
-.land-cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.land-meta{font-size:13px;color:var(--fg3);margin-top:14px}
+.land{max-width:1080px;margin:0 auto;padding:20px 0 0}
+.land-hero{max-width:720px;margin:0 auto;padding:56px 0 48px;text-align:center}
+.land-kicker{font-size:13px;font-weight:600;color:var(--fg3);margin-bottom:16px;letter-spacing:.03em;text-transform:uppercase}
+.land-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:var(--ac-soft);color:var(--ac);font-size:12.5px;font-weight:600;margin-bottom:20px}
+.land-badge svg{width:14px;height:14px;flex:none}
+.land-hero h1{font-size:48px;font-weight:800;letter-spacing:-.035em;line-height:1.08;color:var(--fg);margin-bottom:22px}
+.land-hero p{font-size:17px;color:var(--fg2);line-height:1.7;margin:0 auto 36px;max-width:52ch;font-weight:400}
+.land-cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center}
+.land-meta{font-size:13px;color:var(--fg3);margin-top:16px}
 .land-link{font-size:13.5px;color:var(--fg3);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .land-link:hover{color:var(--fg)}
-.land-grid{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;
-  padding:28px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);
-  margin-bottom:32px;
-}
-.land-feat{padding:4px 0}
-.land-feat-ic{width:40px;height:40px;border-radius:10px;background:var(--ac-soft);color:var(--ac);display:grid;place-items:center;margin-bottom:12px}
-.land-feat-ic svg{width:20px;height:20px}
-.land-feat h3{font-size:15px;font-weight:700;color:var(--fg);margin-bottom:6px}
-.land-feat p{font-size:14px;color:var(--fg2);line-height:1.6;max-width:38ch}
-/* Hero illustration: a floating mini calendar board */
-.land-illus{position:relative;max-width:420px;margin:0 0 8px;user-select:none}
-.land-illus-board{background:var(--glass);backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur));border:1px solid var(--glass-rule);border-radius:14px;box-shadow:var(--glass-shadow);overflow:hidden}
+
+/* Hero app demo — centered screenshot container */
+.land-demo{max-width:800px;margin:0 auto 72px;padding:16px;background:var(--sunk);border-radius:20px;position:relative}
+.land-demo-inner{background:var(--surface);border-radius:12px;border:1px solid var(--rule);box-shadow:0 20px 60px -20px rgba(0,0,0,.12);overflow:hidden}
+.land-illus-board{overflow:hidden}
 .land-illus-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--rule);background:var(--rail)}
 .land-illus-bar i{width:8px;height:8px;border-radius:50%;background:var(--rule-strong)}
 .land-illus-bar span{margin-left:8px;font-size:12px;color:var(--fg3);font-weight:500}
-.land-illus-row{display:grid;grid-template-columns:52px 1fr 1fr auto;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--rule);font-size:12.5px}
+.land-illus-row{display:grid;grid-template-columns:72px 1fr 1fr auto;gap:14px;align-items:center;padding:13px 20px;border-top:1px solid var(--rule);font-size:13.5px}
 .land-illus-row:first-of-type{border-top:0}
-.land-illus-date{font-weight:700;color:var(--fg);font-size:12px}
-.land-illus-prop{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--fg)}
-.land-illus-prop i{width:7px;height:7px;border-radius:2px;flex:none}
-.land-illus-tag{font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;white-space:nowrap}
+.land-illus-date{font-weight:700;color:var(--fg);font-size:13px}
+.land-illus-prop{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--fg)}
+.land-illus-prop i{width:8px;height:8px;border-radius:3px;flex:none}
+.land-illus-tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
 .land-illus-tag.rush{color:var(--hot);background:var(--hot-soft);border:1px solid var(--hot-rule)}
 .land-illus-tag.ok{color:var(--ok);background:var(--ok-soft,rgba(52,168,83,.08));border:1px solid rgba(52,168,83,.2)}
-.land-illus-who{color:var(--fg2);font-size:12px}
-.land-illus-float{position:absolute;right:-16px;bottom:-12px;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:8px 12px;box-shadow:0 4px 16px rgba(15,15,15,.1);font-size:12px;display:flex;align-items:center;gap:6px}
+.land-illus-who{color:var(--fg2);font-size:13px}
+.land-illus-float{position:absolute;right:32px;bottom:32px;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:8px 14px;box-shadow:0 4px 16px rgba(15,15,15,.1);font-size:12.5px;display:flex;align-items:center;gap:8px}
 .land-illus-float .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 3px var(--ok-soft,rgba(52,168,83,.12))}
 .land-illus-float span{color:var(--fg2);font-weight:500}
-@media (max-width:760px){.land-illus{max-width:100%}.land-illus-float{right:4px;bottom:-8px}}
 
-.land-sec-hd{margin-bottom:16px}
-.land-sec-hd h2{font-size:22px;font-weight:700;color:var(--fg);margin-bottom:6px;letter-spacing:-.02em}
-.land-sec-hd p{font-size:14px;color:var(--fg2);max-width:60ch;line-height:1.6}
+/* Feature card grid */
+.land-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;
+  padding:0;margin-bottom:72px;
+}
+.land-feat{padding:24px;border:1px solid var(--rule);border-radius:14px;background:var(--surface)}
+.land-feat-ic{width:44px;height:44px;border-radius:12px;background:var(--ac-soft);color:var(--ac);display:grid;place-items:center;margin-bottom:14px;font-size:22px}
+.land-feat-ic svg{width:22px;height:22px}
+.land-feat h3{font-size:16px;font-weight:700;color:var(--fg);margin-bottom:8px}
+.land-feat p{font-size:14px;color:var(--fg2);line-height:1.65}
+
+/* Section headers — centered */
+.land-sec-hd{text-align:center;margin-bottom:36px;padding-top:16px}
+.land-sec-hd h2{font-size:32px;font-weight:800;color:var(--fg);margin-bottom:10px;letter-spacing:-.025em;line-height:1.15}
+.land-sec-hd p{font-size:16px;color:var(--fg2);max-width:52ch;line-height:1.65;margin:0 auto}
+
+/* Alternating feature sections */
+.land-split{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;margin-bottom:72px}
+.land-split-text h3{font-size:24px;font-weight:700;color:var(--fg);margin-bottom:12px;letter-spacing:-.02em;line-height:1.2}
+.land-split-text p{font-size:15px;color:var(--fg2);line-height:1.7;margin-bottom:16px}
+.land-split-text ul{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}
+.land-split-text li{display:flex;align-items:flex-start;gap:10px;font-size:14px;color:var(--fg2);line-height:1.5}
+.land-split-text li::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--ac-soft);flex:none;margin-top:1px;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 20 20' fill='none' stroke='%232383e2' stroke-width='2' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M6 10l3 3 5-5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-size:16px;background-position:center;background-repeat:no-repeat}
+.land-split-visual{background:var(--sunk);border-radius:16px;padding:16px;overflow:hidden}
+.land-split-visual .land-illus-board{border-radius:10px;border:1px solid var(--rule);box-shadow:0 8px 30px -10px rgba(0,0,0,.08)}
+.land-split.reverse{direction:rtl}
+.land-split.reverse > *{direction:ltr}
+
+/* Integration logos */
+.land-logos{text-align:center;margin-bottom:72px;padding:40px 0}
+.land-logos p{font-size:13px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:24px}
+.land-logos-row{display:flex;justify-content:center;align-items:center;gap:40px;flex-wrap:wrap}
+.land-logos-row span{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--fg3);opacity:.6}
+.land-logos-row span svg{width:28px;height:28px}
+
+/* Mid-page CTA */
+.land-mid-cta{text-align:center;padding:48px 32px;margin-bottom:72px;background:var(--sunk);border-radius:20px}
+.land-mid-cta h2{font-size:28px;font-weight:800;color:var(--fg);margin-bottom:10px;letter-spacing:-.02em}
+.land-mid-cta p{font-size:15px;color:var(--fg2);margin-bottom:24px;max-width:48ch;margin-left:auto;margin-right:auto}
+.land-mid-cta .land-cta{justify-content:center}
+
 .land-foot{
-  margin-top:40px;padding-top:20px;border-top:1px solid var(--rule);
+  margin-top:0;padding:24px 0;border-top:1px solid var(--rule);
   display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;
   font-size:13px;color:var(--fg3);
 }
@@ -1069,13 +1100,23 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   border:1px solid var(--rule);background:var(--rail);font-size:13px;color:var(--fg2);line-height:1.5;
 }
 @media (max-width:760px){
-  .land{padding:16px 0 40px}
-  .land-hero{padding:28px 0 32px}
+  .land{padding:16px 0 0}
+  .land-hero{padding:36px 0 36px}
   .land-hero h1{font-size:30px;letter-spacing:-.022em;line-height:1.15}
   .land-hero p{font-size:16px;line-height:1.65;max-width:none}
-  .land-grid{grid-template-columns:1fr;gap:20px}
+  .land-demo{margin-bottom:48px;padding:10px;border-radius:14px}
+  .land-illus-float{right:16px;bottom:16px}
+  .land-grid{grid-template-columns:1fr;gap:16px;margin-bottom:48px}
   .land-feat h3{font-size:15.5px}
-  .land-feat p{font-size:14.5px;max-width:none}
+  .land-feat p{font-size:14.5px}
+  .land-split{grid-template-columns:1fr;gap:32px;margin-bottom:48px}
+  .land-split.reverse{direction:ltr}
+  .land-sec-hd h2{font-size:26px}
+  .land-sec-hd{margin-bottom:24px}
+  .land-mid-cta{padding:32px 20px;margin-bottom:48px}
+  .land-mid-cta h2{font-size:24px}
+  .land-logos{margin-bottom:48px;padding:24px 0}
+  .land-logos-row{gap:24px}
   .ws-wrap{display:none}
 }
 
@@ -3158,9 +3199,9 @@ function pageLogin(){
        <button class="btn sm" data-auth-view="signup">Get started free</button>`);
     return `<div class="land">
       <div class="land-hero">
-        <div class="land-kicker">${esc(brandTitle)} · Cleaning turnover workspace</div>
+        <div class="land-badge"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="14" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/></svg> Built for short-term rental hosts</div>
         <h1>Every Airbnb &amp; Vrbo turnover in one calm schedule.</h1>
-        <p>Connect your Airbnb or Vrbo calendars once. Turn Board builds a live cleaning schedule, flags tight turnovers, and ${SMS_LIVE?"texts or emails":"emails"} your cleaners automatically.</p>
+        <p>Connect your calendars once. Turn Board builds a live cleaning schedule, flags tight turnovers, and ${SMS_LIVE?"texts or emails":"emails"} your cleaners automatically.</p>
         <div class="land-cta">
           <button class="btn" data-auth-view="signup">Get started free</button>
           <a class="land-link" data-auth-view="login">Already have an account? Sign in</a>
@@ -3168,67 +3209,160 @@ function pageLogin(){
         <p class="land-meta">Free for 1 property · No card required</p>
       </div>
 
-      <div class="land-illus" aria-hidden="true">
-        <div class="land-illus-board">
-          <div class="land-illus-bar"><i></i><i></i><i></i><span>Turn Board</span></div>
-          <div class="land-illus-row">
-            <div class="land-illus-date">Today</div>
-            <div class="land-illus-prop"><i style="background:var(--ac)"></i>Harbour Studio</div>
-            <div class="land-illus-tag rush">Same-day</div>
-            <div class="land-illus-who">Maria L.</div>
-          </div>
-          <div class="land-illus-row">
-            <div class="land-illus-date">Today</div>
-            <div class="land-illus-prop"><i style="background:#e8a855"></i>Pine Lodge</div>
-            <div class="land-illus-tag ok">3h gap</div>
-            <div class="land-illus-who">Jake R.</div>
-          </div>
-          <div class="land-illus-row">
-            <div class="land-illus-date">Tomorrow</div>
-            <div class="land-illus-prop"><i style="background:#9b6dd7"></i>River View Apt</div>
-            <div class="land-illus-tag ok">Standard</div>
-            <div class="land-illus-who">Unassigned</div>
+      <div class="land-demo" aria-hidden="true">
+        <div class="land-demo-inner">
+          <div class="land-illus-board">
+            <div class="land-illus-bar"><i></i><i></i><i></i><span>Turn Board · Schedule</span></div>
+            <div class="land-illus-row">
+              <div class="land-illus-date">Today</div>
+              <div class="land-illus-prop"><i style="background:var(--ac)"></i>Harbour Studio</div>
+              <div class="land-illus-tag rush">Same-day</div>
+              <div class="land-illus-who">Maria L.</div>
+            </div>
+            <div class="land-illus-row">
+              <div class="land-illus-date">Today</div>
+              <div class="land-illus-prop"><i style="background:#e8a855"></i>Pine Lodge</div>
+              <div class="land-illus-tag ok">3h gap</div>
+              <div class="land-illus-who">Jake R.</div>
+            </div>
+            <div class="land-illus-row">
+              <div class="land-illus-date">Today</div>
+              <div class="land-illus-prop"><i style="background:#9b6dd7"></i>River View Apt</div>
+              <div class="land-illus-tag ok">Standard</div>
+              <div class="land-illus-who">Unassigned</div>
+            </div>
+            <div class="land-illus-row" style="opacity:.5">
+              <div class="land-illus-date">Tomorrow</div>
+              <div class="land-illus-prop"><i style="background:#4abe8f"></i>Bay Cottage</div>
+              <div class="land-illus-tag ok">Standard</div>
+              <div class="land-illus-who">Maria L.</div>
+            </div>
           </div>
         </div>
         <div class="land-illus-float"><span class="dot"></span><span>Cleaner notified</span></div>
       </div>
 
-      ${landPreview()}
+      <div class="land-sec-hd">
+        <h2>Everything you need to manage turnovers</h2>
+        <p>From calendar sync to cleaner alerts, Turn Board handles the scheduling so you can focus on your guests.</p>
+      </div>
 
       <div class="land-grid">
         <div class="land-feat">
           <div class="land-feat-ic"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="14" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/></svg></div>
-          <h3>Accurate iCal sync &amp; rush flags</h3>
-          <p>Reads exclusive <code>DTEND</code> checkout dates accurately, ignores owner blocks, and flags tight same-day guest arrivals automatically.</p>
+          <h3>Accurate iCal sync</h3>
+          <p>Reads Airbnb and Vrbo calendars accurately, ignores owner blocks, and flags tight same-day turnovers automatically.</p>
         </div>
         <div class="land-feat">
           <div class="land-feat-ic"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14z"/><path d="M6 10l3 3 5-5"/></svg></div>
-          <h3>Zero-login cleaner &amp; share links</h3>
-          <p>Give cleaners and property owners a clean mobile page plus a subscribable <code>.ics</code> calendar feed — branded with your own domain on Pro.</p>
+          <h3>Zero-login share links</h3>
+          <p>Give cleaners a mobile-friendly page and a subscribable .ics feed. Brand it with your own domain on Pro.</p>
         </div>
         <div class="land-feat">
           <div class="land-feat-ic"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12v10H4z"/><path d="M4 7h12M10 14v3M7 17h6"/></svg></div>
-          <h3>Automated alerts &amp; team roles</h3>
-          <p>${SMS_LIVE?"Send email or SMS alerts":"Send email alerts (text alerts coming soon)"} when new stays book, route replies to your inbox, and invite co-hosts or read-only owners into your workspace.</p>
+          <h3>Automated alerts</h3>
+          <p>${SMS_LIVE?"Send email or SMS alerts":"Send email alerts"} when new stays book and route replies to your inbox. Invite co-hosts and owners too.</p>
+        </div>
+      </div>
+
+      ${landPreview()}
+
+      <div class="land-split">
+        <div class="land-split-text">
+          <h3>Rush flags keep you ahead of tight turnovers</h3>
+          <p>Turn Board highlights same-day arrivals and short gaps so nothing catches you off guard.</p>
+          <ul>
+            <li>Same-day arrivals flagged in red automatically</li>
+            <li>Gap time calculated between checkout and check-in</li>
+            <li>Priority sorting puts urgent cleans at the top</li>
+          </ul>
+        </div>
+        <div class="land-split-visual">
+          <div class="land-illus-board">
+            <div class="land-illus-bar"><i></i><i></i><i></i><span>Schedule · 3 rentals</span></div>
+            <div class="land-illus-row">
+              <div class="land-illus-date">Today</div>
+              <div class="land-illus-prop"><i style="background:var(--ac)"></i>Harbour Studio</div>
+              <div class="land-illus-tag rush">Same-day</div>
+              <div class="land-illus-who">Maria L.</div>
+            </div>
+            <div class="land-illus-row">
+              <div class="land-illus-date">Today</div>
+              <div class="land-illus-prop"><i style="background:#e8a855"></i>Pine Lodge</div>
+              <div class="land-illus-tag ok">3h gap</div>
+              <div class="land-illus-who">Jake R.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="land-split reverse">
+        <div class="land-split-text">
+          <h3>Your cleaners see only what they need</h3>
+          <p>Share a simple mobile view — no login required. Cleaners get their assignments, check-in times, and special instructions.</p>
+          <ul>
+            <li>Mobile-first cleaner view with one-tap directions</li>
+            <li>Subscribable .ics calendar feed for any calendar app</li>
+            <li>Custom branding on Pro plans</li>
+          </ul>
+        </div>
+        <div class="land-split-visual">
+          <div class="land-illus-board">
+            <div class="land-illus-bar"><i></i><i></i><i></i><span>Cleaner view</span></div>
+            <div class="land-illus-row">
+              <div class="land-illus-date">Today</div>
+              <div class="land-illus-prop"><i style="background:var(--ac)"></i>Harbour Studio</div>
+              <div class="land-illus-tag rush">Same-day</div>
+              <div class="land-illus-who">2:00 PM</div>
+            </div>
+            <div class="land-illus-row">
+              <div class="land-illus-date">Tomorrow</div>
+              <div class="land-illus-prop"><i style="background:#4abe8f"></i>Bay Cottage</div>
+              <div class="land-illus-tag ok">Standard</div>
+              <div class="land-illus-who">11:00 AM</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="land-logos">
+        <p>Works with your existing calendars</p>
+        <div class="land-logos-row">
+          <span><svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" stroke="currentColor" stroke-width="1.5"/><path d="M14 7v7h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Airbnb</span>
+          <span><svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" stroke="currentColor" stroke-width="1.5"/><path d="M9 14l3 3 7-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Vrbo</span>
+          <span><svg viewBox="0 0 28 28" fill="none"><rect x="4" y="6" width="20" height="18" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 11h20M9 3v5M19 3v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Google Calendar</span>
+          <span><svg viewBox="0 0 28 28" fill="none"><rect x="4" y="6" width="20" height="18" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 11h20M9 3v5M19 3v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Apple Calendar</span>
+        </div>
+      </div>
+
+      <div class="land-mid-cta">
+        <h2>Ready to simplify your turnovers?</h2>
+        <p>Set up in under 2 minutes. Paste your calendar link and you're live.</p>
+        <div class="land-cta">
+          <button class="btn" data-auth-view="signup">Get started free</button>
+          <a class="land-link" data-auth-view="login">Already have an account? Sign in</a>
         </div>
       </div>
 
       <div class="land-sec-hd" id="cleaners">
         <h2>Run a cleaning business? It works for you too.</h2>
-        <p>Turn Board doesn't need to be the host's account. Cleaners use it to see every client's turnovers in one place.</p>
+        <p>Cleaners use Turn Board to see every client's turnovers in one place — no host account needed.</p>
       </div>
       <div class="land-grid">
         <div class="land-feat">
-          <h3>1. Ask each client for their calendar link</h3>
-          <p>Hosts can export a read-only calendar link from Airbnb or Vrbo in a minute. It shows bookings, never guest payments or messages.</p>
+          <div class="land-feat-ic">1</div>
+          <h3>Ask for calendar links</h3>
+          <p>Hosts export a read-only link from Airbnb or Vrbo in a minute. It shows bookings, never payments.</p>
         </div>
         <div class="land-feat">
-          <h3>2. Add their rentals under their name</h3>
-          <p>Paste each link as a property and tag it with the client it belongs to, then filter your schedule by client whenever you need to.</p>
+          <div class="land-feat-ic">2</div>
+          <h3>Add rentals by client</h3>
+          <p>Paste each link as a property and tag it with the client. Filter your schedule by client anytime.</p>
         </div>
         <div class="land-feat">
-          <h3>3. Get every new booking in your inbox</h3>
-          <p>Assign yourself or your crew, and Turn Board emails you as soon as a client's calendar changes. Same-day turnovers go to the top.</p>
+          <div class="land-feat-ic">3</div>
+          <h3>Get notified on new bookings</h3>
+          <p>Assign yourself or your crew, and Turn Board emails you when calendars change. Same-day turnovers go to the top.</p>
         </div>
       </div>
 
