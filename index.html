@@ -24,7 +24,7 @@
 <link rel="dns-prefetch" href="https://fonts.gstatic.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,450;14..32,500;14..32,550;14..32,600;14..32,700;14..32,800&family=IBM+Plex+Mono:wght@400;500&subset=latin&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,450;14..32,500;14..32,550;14..32,600;14..32,700;14..32,800&family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@500;600;700&subset=latin&display=swap">
 <style>
 /* Notion-inspired workspace: crisp paper canvas, calm warm-neutral sidebar,
    hairline 1px structure, unboxed inline metadata, and clear turnover urgency. */
@@ -1173,6 +1173,75 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land-demo .land-illus-row:nth-child(3){animation-delay:.2s}
 .land-demo .land-illus-row:nth-child(4){animation-delay:.3s}
 
+/* === Landing: schedule-first hero (plain, product-led) === */
+.land-canvas{animation:none!important;background:var(--bg)!important;background-size:auto!important}
+.land h1,.land h2,.land h3{font-family:"Schibsted Grotesk",Inter,system-ui,sans-serif}
+.tb-top{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;align-items:end;padding:72px 0 36px;text-align:left}
+.tb-top h1{font-size:clamp(38px,5.2vw,68px);font-weight:700;letter-spacing:-.035em;line-height:1.02;color:var(--fg);margin:0}
+.tb-top p{font-size:17px;line-height:1.6;color:var(--fg2);margin:0 0 22px;max-width:44ch}
+.tb-top .land-cta{justify-content:flex-start;margin:0}
+.tb-top .land-meta{margin-top:14px;text-align:left}
+.tb-sched-wrap{margin-bottom:88px}
+.tb-sched{border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:var(--surface)}
+.tb-sh,.tb-sr{display:grid;grid-template-columns:200px repeat(4,minmax(0,1fr))}
+.tb-sh>div{padding:12px 14px;font-size:13px;font-weight:600;color:var(--fg2);border-bottom:1px solid var(--rule);background:var(--sunk,#fafbfc)}
+.tb-sr{border-bottom:1px solid var(--rule)}
+.tb-sr:last-child{border-bottom:0}
+.tb-p{padding:14px;border-right:1px solid var(--rule)}
+.tb-p b{display:block;font-size:14.5px;font-weight:600;color:var(--fg)}
+.tb-p span{font-size:12.5px;color:var(--fg3)}
+.tb-c{padding:10px;border-right:1px solid var(--rule);min-height:64px}
+.tb-c:last-child{border-right:0}
+.tb-bar{height:100%;min-height:44px;border-radius:8px;padding:8px 10px;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:8px;align-items:center;font-size:13px;opacity:0;transform:translateY(6px);animation:tb-in .6s var(--ease) forwards;animation-delay:calc(var(--d) + 250ms)}
+.tb-bar b{font-weight:600}
+.tb-bar span{font-size:12px;grid-row:2}
+.tb-bar i{font-style:normal;grid-row:1/3;grid-column:2;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.85);display:grid;place-items:center;font-size:11px;font-weight:700}
+.tb-bar.ok{background:#e3f2ea;color:#1f6b4c}
+.tb-bar.tight{background:#fbecd2;color:#8a5407}
+.tb-bar.open{background:repeating-linear-gradient(135deg,#f1f3f5 0 6px,#fff 6px 12px);color:#5b6370;border:1px dashed #d4d8dd}
+@keyframes tb-in{to{opacity:1;transform:none}}
+.tb-legend{display:flex;gap:22px;margin-top:14px;font-size:13px;color:var(--fg2);flex-wrap:wrap}
+.tb-legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.tb-legend .l1::before{background:#e3f2ea}
+.tb-legend .l2::before{background:#fbecd2}
+.tb-legend .l3::before{background:#eef0f2;border:1px dashed #c9ced5}
+:root[data-theme="dark"] .tb-bar.ok{background:#16332a;color:#8fd6b5}
+:root[data-theme="dark"] .tb-bar.tight{background:#3a2c14;color:#f0c27a}
+:root[data-theme="dark"] .tb-bar.open{background:repeating-linear-gradient(135deg,#232323 0 6px,#1c1c1c 6px 12px);color:#a3a3a3;border-color:#3a3a3a}
+:root[data-theme="dark"] .tb-bar i{background:rgba(0,0,0,.35)}
+:root[data-theme="dark"] .tb-sh>div{background:#1f1f1f}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .tb-bar.ok{background:#16332a;color:#8fd6b5}
+  :root:not([data-theme="light"]) .tb-bar.tight{background:#3a2c14;color:#f0c27a}
+  :root:not([data-theme="light"]) .tb-bar.open{background:repeating-linear-gradient(135deg,#232323 0 6px,#1c1c1c 6px 12px);color:#a3a3a3;border-color:#3a3a3a}
+  :root:not([data-theme="light"]) .tb-bar i{background:rgba(0,0,0,.35)}
+  :root:not([data-theme="light"]) .tb-sh>div{background:#1f1f1f}
+}
+
+/* photo band */
+.lm-photo-split{display:grid;grid-template-columns:1.1fr 1fr;gap:56px;align-items:center;margin-bottom:64px}
+.lm-ph{margin:0;border-radius:16px;overflow:hidden;position:relative;height:420px;background:var(--sunk,#eee)}
+.lm-ph img{width:100%;height:100%;display:block;object-fit:cover}
+.lm-ph figcaption{position:absolute;left:14px;right:14px;bottom:14px;background:rgba(255,255,255,.94);border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.45;color:#5f5e5a}
+.lm-ph figcaption b{display:block;font-size:13.5px;color:#37352f}
+
+/* plain stats */
+.lm-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:88px}
+.lm-stats .land-feat{text-align:center}
+.lm-stats b{display:block;font-size:34px;font-weight:700;letter-spacing:-.03em;color:var(--fg);margin-bottom:4px}
+.lm-stats .land-feat>span{font-size:14px;color:var(--fg2)}
+
+@media (max-width:900px){
+  .tb-top{grid-template-columns:1fr;gap:20px;padding:44px 0 24px}
+  .tb-sched{overflow-x:auto}
+  .tb-sh,.tb-sr{grid-template-columns:130px repeat(4,140px);min-width:690px}
+  .lm-photo-split{grid-template-columns:1fr;gap:28px}
+  .lm-stats{grid-template-columns:1fr}
+  .lm-ph{height:300px}
+}
+@media (prefers-reduced-motion:reduce){
+  .tb-bar{animation:none!important;opacity:1!important;transform:none!important}
+}
 /* Bento feature grid — mixed sizes */
 .land-grid{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;
@@ -3324,48 +3393,26 @@ function pageLogin(){
       `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
        <button class="btn sm" data-auth-view="signup">Get started free</button>`);
     return `<div class="land-canvas" role="main"><div class="land">
-      <div class="land-hero" aria-label="Hero">
-        <div class="land-badge"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="14" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/></svg> Built for short-term rental hosts</div>
-        <h1>Every Airbnb &amp; Vrbo turnover in one calm schedule.</h1>
-        <p>Connect your calendars once. Turn Board builds a live cleaning schedule, flags tight turnovers, and ${SMS_LIVE?"texts or emails":"emails"} your cleaners automatically.</p>
-        <div class="land-cta">
-          <button class="btn" data-auth-view="signup">Get started free</button>
-          <button class="btn-secondary" data-auth-view="login">Sign in</button>
-        </div>
-        <p class="land-meta">Free for 1 property · No card required</p>
-      </div>
-
-      <div class="land-demo" aria-hidden="true">
-        <div class="land-demo-inner">
-          <div class="land-illus-board">
-            <div class="land-illus-bar"><i></i><i></i><i></i><span>Turn Board · Schedule</span></div>
-            <div class="land-illus-row">
-              <div class="land-illus-date">Today</div>
-              <div class="land-illus-prop"><i style="background:var(--ac)"></i>Harbour Studio</div>
-              <div class="land-illus-tag rush">Same-day</div>
-              <div class="land-illus-who">Maria L.</div>
-            </div>
-            <div class="land-illus-row">
-              <div class="land-illus-date">Today</div>
-              <div class="land-illus-prop"><i style="background:#e8a855"></i>Pine Lodge</div>
-              <div class="land-illus-tag ok">3h gap</div>
-              <div class="land-illus-who">Jake R.</div>
-            </div>
-            <div class="land-illus-row">
-              <div class="land-illus-date">Today</div>
-              <div class="land-illus-prop"><i style="background:#9b6dd7"></i>River View Apt</div>
-              <div class="land-illus-tag ok">Standard</div>
-              <div class="land-illus-who">Unassigned</div>
-            </div>
-            <div class="land-illus-row" style="opacity:.5">
-              <div class="land-illus-date">Tomorrow</div>
-              <div class="land-illus-prop"><i style="background:#4abe8f"></i>Bay Cottage</div>
-              <div class="land-illus-tag ok">Standard</div>
-              <div class="land-illus-who">Maria L.</div>
-            </div>
+      <div class="tb-top" aria-label="Hero">
+        <h1>Your bookings, turned into a cleaning schedule.</h1>
+        <div>
+          <p>Connect Airbnb, Vrbo or any calendar link. Turn Board lays out every checkout-to-check-in window, flags the tight ones and ${SMS_LIVE?"texts or emails":"emails"} your cleaners where to be.</p>
+          <div class="land-cta">
+            <button class="btn" data-auth-view="signup">Get started free</button>
+            <button class="btn-secondary" data-auth-view="login">Sign in</button>
           </div>
+          <p class="land-meta">Free for one property. No card needed.</p>
         </div>
-        <div class="land-illus-float"><span class="dot"></span><span>Cleaner notified</span></div>
+      </div>
+      <div class="tb-sched-wrap">
+        <div class="tb-sched" role="img" aria-label="Example schedule: four rentals over four days, showing each cleaning window, its length and the assigned cleaner">
+          <div class="tb-sh" aria-hidden="true"><div></div><div>Thu 18</div><div>Fri 19</div><div>Sat 20</div><div>Sun 21</div></div>
+          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Harbour Studio</b><span>Portland</span></div><div class="tb-c"><div class="tb-bar ok" style="--d:0ms"><b>11–4</b><span>5h</span><i>ML</i></div></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar tight" style="--d:120ms"><b>10–1</b><span>3h</span><i>JK</i></div></div><div class="tb-c"></div></div>
+          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>River View Apt</b><span>Saco</span></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar tight" style="--d:300ms"><b>11–2</b><span>3h</span><i>ML</i></div></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar ok" style="--d:420ms"><b>10–4</b><span>6h</span><i>ML</i></div></div></div>
+          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Pine Lodge</b><span>Bethel</span></div><div class="tb-c"><div class="tb-bar open" style="--d:480ms"><b>Out 10</b><span>open</span></div></div><div class="tb-c"></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar ok" style="--d:660ms"><b>11–5</b><span>6h</span><i>JK</i></div></div></div>
+          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Bay Cottage</b><span>Kennebunk</span></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar ok" style="--d:780ms"><b>10–3</b><span>5h</span><i>AR</i></div></div><div class="tb-c"><div class="tb-bar ok" style="--d:840ms"><b>10–4</b><span>6h</span><i>AR</i></div></div><div class="tb-c"></div></div>
+        </div>
+        <div class="tb-legend" aria-hidden="true"><span class="l1">Time to clean</span><span class="l2">Tight turn, under 4 hours</span><span class="l3">Checkout with no guest after</span></div>
       </div>
 
       <div class="land-sec-hd land-reveal" aria-label="Features">
@@ -3449,6 +3496,32 @@ function pageLogin(){
             </div>
           </div>
         </div>
+      </div>
+
+      <div class="land-sec-hd land-reveal">
+        <h2>Made for the people doing the work</h2>
+        <p>Cleaners see their turns on their phone, check off the list, and attach a photo when the place is ready.</p>
+      </div>
+      <div class="lm-photo-split land-reveal">
+        <figure class="lm-ph">
+          <img src="https://images.unsplash.com/photo-1741559935512-3b018321e35f?fm=jpg&amp;q=70&amp;w=1200&amp;auto=format&amp;fit=crop" alt="A bright, freshly made bed in a clean rental bedroom" loading="lazy" decoding="async" width="1200" height="1800">
+          <figcaption><b>Ready before check-in</b>Cleaners attach a proof photo when they finish</figcaption>
+        </figure>
+        <div class="land-split-text">
+          <h3>Know every room is ready</h3>
+          <p>Each cleaner gets their turns on their phone, works through the checklist, and marks the clean done.</p>
+          <ul>
+            <li>Done time logged on every turnover</li>
+            <li>Optional proof photo from the cleaner's phone</li>
+            <li>Checklist progress you can see at a glance</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="lm-stats land-stagger">
+        <div class="land-feat"><b>2 min</b><span>to connect your first calendar</span></div>
+        <div class="land-feat"><b>30 min</b><span>between automatic calendar checks</span></div>
+        <div class="land-feat"><b>25</b><span>free cleaner emails every month</span></div>
       </div>
 
       <div class="land-logos land-reveal">
@@ -4579,10 +4652,17 @@ const revealObs=new IntersectionObserver((entries)=>{
       if(e.target.classList.contains("land-stagger")){
         Array.from(e.target.children).forEach((c,i)=>{c.style.transitionDelay=`${i*120}ms`;c.classList.add("visible")});
       }
+      e.target.querySelectorAll("[data-count]").forEach(countUp);
       revealObs.unobserve(e.target);
     }
   });
 },{threshold:0.15,rootMargin:"0px 0px -40px 0px"});
+function countUp(el){
+  const to=+el.dataset.count||0;
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches||!to){el.textContent=to;return}
+  const t0=performance.now();
+  (function step(t){const k=Math.min(1,(t-t0)/1400);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(step)})(t0);
+}
 function initReveals(){
   document.querySelectorAll(".land-reveal,.land-reveal-left,.land-reveal-right,.land-reveal-scale,.land-stagger").forEach(el=>revealObs.observe(el));
 }
