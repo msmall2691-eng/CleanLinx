@@ -1371,7 +1371,7 @@ label.f{font-size:13px}
 <a href="#canvas" class="skip-link">Skip to main content</a>
 <div id="toastRack" class="toast-rack"></div>
 <div class="shell">
-  <aside class="rail" id="rail">
+  <aside class="rail" id="rail" hidden>
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -4431,7 +4431,7 @@ async function refresh(){
 }
 
 /* ===== boot ===== */
-render();
+if(!/^https?:$/.test(location.protocol)) render();
 (async()=>{
   try{
     if(/^https?:$/.test(location.protocol)){
