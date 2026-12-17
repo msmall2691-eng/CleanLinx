@@ -873,6 +873,7 @@ const PUBLIC_STATIC_FILES = new Set([
   'icon-512.svg',
   'icon-192.png',
   'icon-512.png',
+  'og-image.png',
 ]);
 const BUILD_STAMP = Date.now().toString(36);
 const IMMUTABLE_EXTS = new Set(['.png', '.svg', '.ico']);
@@ -937,6 +938,25 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/healthz' && req.method === 'GET') {
     return json(res, 200, { ok: true, mode: HOSTED_MODE ? 'hosted' : 'single-tenant' });
   }
+  /* ---- Email capture / subscribe endpoint ---- */
+  if (url.pathname === '/api/subscribe' && req.method === 'POST') {
+    try {
+      const b = await readBody(req);
+      const email = b?.email;
+      if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        log(`subscribe: ${email}`);
+        const subsFile = join(DATA_DIR, 'subscribers.json');
+        let subs = [];
+        try { subs = JSON.parse(readFileSync(subsFile, 'utf8')); } catch {}
+        if (!subs.find(s => s.email === email)) {
+          subs.push({ email, ts: new Date().toISOString() });
+          writeFileSync(subsFile, JSON.stringify(subs, null, 2));
+        }
+      }
+    } catch {}
+    return json(res, 200, { ok: true });
+  }
+
   if (url.pathname === '/api/client-error' && req.method === 'POST') {
     let body = '';
     req.on('data', c => { if (body.length < 2048) body += c; });
@@ -2287,7 +2307,22 @@ const server = createServer(async (req, res) => {
         }
       }
     }
-    json(res, 404, { error: 'not found', routes: ['/', '/healthz', '/api/state', 'POST /api/signup', 'POST /api/login', 'POST /api/poll'] });
+    /* ---- Branded 404 page ---- */
+    if (req.headers.accept?.includes('text/html')) {
+      const html404 = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found — Turn Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&subset=latin&display=swap">
+<style>*{margin:0;box-sizing:border-box}body{font-family:'Inter',system-ui,sans-serif;background:#f5f5f3;color:#1a1a1a;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.wrap{text-align:center;max-width:480px}.code{font-size:96px;font-weight:800;color:#2383e2;line-height:1;margin-bottom:16px;letter-spacing:-.04em}
+h1{font-size:22px;font-weight:700;margin-bottom:12px}p{font-size:15px;color:#666;line-height:1.65;margin-bottom:28px}
+a.btn{display:inline-block;padding:12px 28px;background:#2383e2;color:#fff;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px;transition:background .15s}
+a.btn:hover{background:#1b6fc0}.sub{font-size:13px;color:#999;margin-top:20px}</style></head>
+<body><div class="wrap"><div class="code">404</div><h1>This page doesn't exist</h1><p>The link you followed may be broken, or the page may have been removed. Let's get you back on track.</p>
+<a href="/" class="btn">Back to Turn Board</a><p class="sub">Turn Board · Short-term rental turnover scheduling</p></div></body></html>`;
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(html404);
+    }
+    json(res, 404, { error: 'not found' });
   } catch (e) { json(res, 500, { error: String(e.message || e) }) }
 });
 
