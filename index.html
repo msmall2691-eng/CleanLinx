@@ -4793,8 +4793,11 @@ function initEmailCapture(){
 }
 
 window.addEventListener("popstate",()=>{
+  if(!needLogin) return;
   const p=location.pathname.replace(/\/+$/,"")||"/";
-  if(!needLogin || !LAND_PAGES.some(x=>x[1]===p)) return;
+  const auth={"/login":"login","/signup":"signup","/reset":"reset"}[p];
+  if(auth){ authView=auth; authForm.password=""; delete msg.login; render(); return }
+  if(!LAND_PAGES.some(x=>x[1]===p)) return;
   landPage=landPageFor(p); authView="landing"; render(); window.scrollTo(0,0);
 });
 
