@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { sampleFeed, SAMPLE_UNITS } from './sample-feed.js';
 import { parseFeed, deriveJobs } from '../turnover-core.js';
 import { pushShifts } from './connecteam.js';
+import { hookSettings, hookPayload, deliverHook, logHook as logZapier, validateHookUrl, maskHookUrl, HOOK_EVENTS } from './zapier.js';
 import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
 import { safeFetchIcal } from './ssrf.js';
 import { feedDue } from './feed-backoff.js';
@@ -552,11 +553,14 @@ async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
     // Scheduled syncs pace links that keep failing (see feed-backoff.js);
     // a manual sync always tries.
     if (scheduled && !feedDue(ctx.store.doors[door.id])) continue;
+    const hooks = hookSettings(ctx.config);
+    const jobsBefore = hooks.on ? jobsFor(door, null, ctx) : [];
     const r = await pollDoor(door, fetchImpl, ctx);
     out.push({ door: door.name, ...r });
     if (r.changes.length) {
       ctx.store.changes ||= [];
       ctx.store.changes.unshift(...r.changes);
+      if (hooks.on) await sendChangeHooks(ctx, door, r.changes, jobsBefore, { fetchImpl });
       const added = r.changes.filter(c => c.type === 'added');
       if (added.length && notificationSettings(ctx).enabled) {
         const doorJobs = jobsFor(door, null, ctx);
@@ -577,7 +581,39 @@ async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
   ctx.store.changes = (ctx.store.changes || []).slice(0, 200);
   ctx.store.lastPoll = new Date().toISOString();
   ctx.saveStore();
+  // Hosted accounts that turned on "send automatically" get new cleanings pushed
+  // to Connecteam after each scheduled check. (Self-hosted keeps its own timer.)
+  const ct = ctx.config.connecteam || {};
+  if (HOSTED_MODE && scheduled && ct.autoSync && ct.apiKey && ct.schedulerId) {
+    try { await syncConnecteam({ ctx, fetchImpl, dryRun: DRY }); }
+    catch (e) { log('connecteam auto-sync error:', e.message); }
+  }
   return out;
+}
+
+/* One webhook per new or cancelled booking, for upcoming cleanings only. */
+async function sendChangeHooks(ctx, door, changes, jobsBefore, { fetchImpl = fetch } = {}) {
+  const z = ctx.config.zapier || {};
+  const hooks = hookSettings(ctx.config);
+  const wanted = new Set(hooks.events);
+  const workspace = brandingFor(ctx).workspaceName;
+  const jobsNow = jobsFor(door, null, ctx);
+  const now = today();
+  let sent = 0;
+  for (const ch of changes) {
+    const event = ch.type === 'added' ? 'cleaning.added' : ch.type === 'removed' ? 'cleaning.cancelled' : null;
+    if (!event || !wanted.has(event)) continue;
+    const job = (ch.type === 'added' ? jobsNow : jobsBefore).find(j => j.uid === ch.uid && j.date >= now);
+    if (!job) continue;
+    if (++sent > 25) break; // a feed that suddenly lists everything shouldn't flood the Zap
+    const payload = hookPayload(event, { job, change: ch, workspace, origin: PUBLIC_ORIGIN });
+    const res = await deliverHook(z, payload, { fetchImpl, timeoutMs: 5000 });
+    logZapier(ctx.store, { event, property: door.name, date: job.date, ok: res.ok, status: res.status, error: res.error || null });
+    if (!res.ok) log(`webhook ${event} ${door.name} ${job.date}: ${res.error}`);
+    // An app that can't be reached at all won't answer the next one either, and every
+    // account's calendar check waits on this loop. Try again on the next booking change.
+    if (!res.ok && !res.status) break;
+  }
 }
 
 async function pollAll(fetchImpl = fetch, opts = {}) {
@@ -605,13 +641,40 @@ async function syncConnecteam({ dryRun = DRY, fetchImpl = fetch, ctx = singleCtx
   const pushedKey = ctx.store.pushed ||= {};
   const fresh = due.filter(j => !pushedKey[j.id]);
   const res = await pushShifts(fresh, ct, { dryRun, fetchImpl });
-  if (res.ok && !dryRun) {
-    for (const j of fresh) pushedKey[j.id] = new Date().toISOString();
+  if (!dryRun) {
+    if (res.ok) for (const j of fresh) pushedKey[j.id] = new Date().toISOString();
+    ctx.store.connecteamLast = { at: new Date().toISOString(), ok: !!res.ok, sent: res.ok ? fresh.length : 0,
+      problem: res.ok ? null : String((res.problems || [])[0] || 'failed').slice(0, 300) };
     ctx.saveStore();
   }
   log(`connecteam sync: ${res.ok ? 'ok' : 'FAILED'} — ${fresh.length} new of ${due.length} due`
     + (dryRun ? ' (dry run)' : '') + (res.problems.length ? ` — ${res.problems[0]}` : ''));
   return { ...res, due: due.length, attempted: fresh.length };
+}
+
+function integrationsState(ctx, { revealSecret = false } = {}) {
+  const ct = ctx.config.connecteam || {};
+  const z = ctx.config.zapier || {};
+  const hooks = hookSettings(ctx.config);
+  return {
+    connecteam: {
+      schedulerId: ct.schedulerId || null,
+      hasKey: !!ct.apiKey,
+      autoSync: !!ct.autoSync,
+      userIdByDoor: ct.userIdByDoor || {},
+      sentCount: Object.keys(ctx.store.pushed || {}).length,
+      lastSync: ctx.store.connecteamLast || null,
+    },
+    zapier: {
+      on: hooks.on,
+      saved: !!z.url,
+      urlHint: z.url ? maskHookUrl(z.url) : '',
+      events: hooks.events,
+      secret: revealSecret ? (z.secret || null) : null,
+      log: (ctx.store.zapierLog || []).slice(0, 10),
+    },
+    properties: (ctx.config.doors || []).map(d => ({ id: d.id, name: d.name, cleaner: d.cleaner || d.who || '' })),
+  };
 }
 
 /* ---------- http helpers ---------- */
@@ -1963,11 +2026,58 @@ const server = createServer(async (req, res) => {
         if (b.schedulerId !== undefined) ctx.config.connecteam.schedulerId = +b.schedulerId || 0;
         if (b.apiKey) ctx.config.connecteam.apiKey = String(b.apiKey);
         if (b.clearKey) delete ctx.config.connecteam.apiKey;
-        if (b.userIdByDoor) ctx.config.connecteam.userIdByDoor = b.userIdByDoor;
+        if (b.userIdByDoor && typeof b.userIdByDoor === 'object') {
+          const doorIds = new Set((ctx.config.doors || []).map(d => d.id));
+          const clean = {};
+          for (const [k, v] of Object.entries(b.userIdByDoor)) {
+            if (!doorIds.has(k)) continue;
+            const ids = (Array.isArray(v) ? v : String(v).split(/[\s,]+/))
+              .map(x => Number(String(x).trim())).filter(n => Number.isInteger(n) && n > 0).slice(0, 20);
+            if (ids.length) clean[k] = ids;
+          }
+          ctx.config.connecteam.userIdByDoor = clean;
+        }
+        if (b.autoSync !== undefined) ctx.config.connecteam.autoSync = !!b.autoSync;
         ctx.config.connecteam.timezone ||= ctx.config.timezone;
         ctx.saveConfig();
-        return json(res, 200, { ok: true, schedulerId: ctx.config.connecteam.schedulerId || null,
-          hasKey: !!ctx.config.connecteam.apiKey });
+        return json(res, 200, { ok: true, integrations: integrationsState(ctx) });
+      }
+      if (part === 'integrations' && req.method === 'GET') {
+        return json(res, 200, integrationsState(ctx));
+      }
+      if (part === 'zapier' && req.method === 'POST') {
+        const b = await readBody(req);
+        ctx.config.zapier ||= {};
+        if (b.remove) { ctx.config.zapier = {}; delete ctx.store.zapierLog; ctx.saveStore(); }
+        else {
+          if (b.url !== undefined && String(b.url).trim()) {
+            const v = await validateHookUrl(b.url);
+            if (!v.ok) return json(res, 400, { error: v.error });
+            ctx.config.zapier.url = v.url;
+          }
+          if (!ctx.config.zapier.url) return json(res, 400, { error: 'Paste the webhook link from Zapier first.' });
+          if (b.on !== undefined) ctx.config.zapier.on = !!b.on;
+          if (Array.isArray(b.events)) {
+            const ev = b.events.filter(e => HOOK_EVENTS.includes(e));
+            ctx.config.zapier.events = ev.length ? ev : HOOK_EVENTS.slice();
+          }
+          if (!ctx.config.zapier.secret || b.regenerate) ctx.config.zapier.secret = newSecret();
+        }
+        ctx.saveConfig();
+        return json(res, 200, { ok: true, integrations: integrationsState(ctx, { revealSecret: !b.remove }) });
+      }
+      if (part === 'zapier/test' && req.method === 'POST') {
+        const z = ctx.config.zapier || {};
+        if (!z.url) return json(res, 400, { error: 'Save a webhook link first.' });
+        const sample = allJobs(ctx).find(j => j.date >= today()) || null;
+        const payload = hookPayload('test', { job: sample || {
+          door: 'Sample property', doorId: 'sample', who: 'Sample cleaner', date: today(), from: '11:00', to: '15:00', kind: 'standard',
+        }, workspace: brandingFor(ctx).workspaceName, origin: originOf(req) });
+        const r = await deliverHook(z, payload);
+        logZapier(ctx.store, { event: 'test', property: payload.property, date: payload.date, ok: r.ok, status: r.status, error: r.error || null });
+        ctx.saveStore();
+        if (!r.ok) return json(res, 400, { error: `The test didn't go through: ${r.error}`, integrations: integrationsState(ctx) });
+        return json(res, 200, { ok: true, integrations: integrationsState(ctx) });
       }
       if (part === 'general' && req.method === 'POST') {
         const b = await readBody(req);

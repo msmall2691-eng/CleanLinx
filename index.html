@@ -751,7 +751,7 @@ details.ntoggle .t-body{margin-top:10px;padding-left:16px;display:flex;flex-dire
 label.f{
   display:block;font-size:12.5px;font-weight:600;color:var(--fg2);margin-bottom:5px;
 }
-input[type=text],input[type=number],input[type=password],select,textarea{
+input[type=text],input[type=number],input[type=password],input[type=url],select,textarea{
   width:100%;font-family:inherit;font-size:14.5px;
   background:var(--rail);color:var(--fg);
   border:1px solid var(--rule);border-radius:var(--r2);
@@ -933,6 +933,13 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   border:1px solid var(--rule-strong);background:var(--rail);cursor:pointer;flex:0 0 auto;
 }
 .inline-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* Integrations */
+.integ-map{display:flex;flex-direction:column;border:1px solid var(--rule);border-radius:var(--r2);overflow:hidden}
+.integ-map-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-top:1px solid var(--rule);font-size:14px}
+.integ-map-row:first-child{border-top:0}
+.integ-map-row input{max-width:200px}
+.integ-secret{word-break:break-all;user-select:all}
+@media (max-width:640px){.integ-map-row{flex-direction:column;align-items:stretch}.integ-map-row input{max-width:none}}
 .inline-form input{flex:1;min-width:220px}
 .role-sel{width:auto;min-width:110px;padding:4px 8px;font-size:12.5px}
 
@@ -1543,7 +1550,7 @@ label.f{font-size:13px}
   .panel{padding:20px 18px;margin-bottom:24px}
   .panel h2{font-size:15.5px}
   .form-grid{grid-template-columns:1fr;gap:12px}
-  input[type=text],input[type=number],input[type=password],select,textarea{
+  input[type=text],input[type=number],input[type=password],input[type=url],select,textarea{
     font-size:16px;padding:12px 14px;
   }
   label.f{font-size:13px;margin-bottom:6px}
@@ -1652,6 +1659,10 @@ label.f{font-size:13px}
         <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1.5 4.5-1.5 4.5h12s-1.5-1.5-1.5-4.5A4.5 4.5 0 0 0 10 3z"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0"/></svg>
         <span>Notifications</span>
         <span class="nav-ct" id="ctNotify"></span>
+      </button>
+      <button data-p="integrations">
+        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3v3.5M12.5 3v3.5"/><path d="M5.5 6.5h9v3a4.5 4.5 0 0 1-9 0v-3z"/><path d="M10 14v3"/></svg>
+        <span>Integrations</span>
       </button>
       <button data-p="team" id="navTeam" hidden>
         <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.6"/><path d="M3 16a4.5 4.5 0 0 1 9 0"/><circle cx="13.8" cy="7.8" r="2.1"/><path d="M13.5 11.8a3.8 3.8 0 0 1 3.5 4.2"/></svg>
@@ -1785,6 +1796,7 @@ let DB=null, props=[], sampleProps=[], shares=[], cleaners=[], sampleCleaners=[]
     completions={}, firebaseCfg=null, verifyResult=null,
     preflight=null, preflightTesting=false, photoModal=null,
     backupsList=null, backupsLoading=false,
+    integ=null, integLoading=false, integError="", integSecret="",
     dismissedSetup=false,
     notifyState={enabled:true,sameDayOnly:false,includeLinenNotes:true,replyTo:"",usage:null,providers:{},log:[],notified:{}},
     sampleNotify={enabled:true,sameDayOnly:false,includeLinenNotes:true,replyTo:"",usage:null,providers:{},log:[],notified:{}},
@@ -1985,6 +1997,7 @@ function byUrgency(a,b){
 
 /* ===== SVG icons ===== */
 const IC={
+  plug:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3v3.5M12.5 3v3.5"/><path d="M5.5 6.5h9v3a4.5 4.5 0 0 1-9 0v-3z"/><path d="M10 14v3"/></svg>`,
   cal:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M7 2.5v3M13 2.5v3M3 8.5h14"/></svg>`,
   list:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5.5h10M7 10h10M7 14.5h10"/><circle cx="4" cy="5.5" r=".9" fill="currentColor" stroke="none"/><circle cx="4" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="4" cy="14.5" r=".9" fill="currentColor" stroke="none"/></svg>`,
   table:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="1.8"/><path d="M3 8.5h14M8 8.5V16"/></svg>`,
@@ -2925,6 +2938,148 @@ function pageNotify(){
 }
 
 /* ===== How It Works Page (Notion Doc) ===== */
+function pageIntegrations(){
+  setTopbar("Integrations", "");
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  let h=`<div class="page-hd">
+    <div class="page-hd-top">
+      <span class="page-ic" aria-hidden="true">${IC.plug}</span>
+      <h1>Integrations</h1>
+    </div>
+    <p class="page-desc">Send your cleanings to Connecteam, or to any other app through Zapier.</p>
+  </div>`;
+  if(isSample()){
+    return h+`<div class="panel"><h2>Connect your own apps</h2>
+      <p class="lead" style="margin:0">Integrations use your own account. Sign up or log in to connect Connecteam or Zapier to your cleanings.</p></div>`;
+  }
+  if(!srv){
+    return h+`<div class="panel"><h2>Integrations need the Turn Board server</h2>
+      <p class="lead" style="margin:0">Start Turn Board with <code>npm start</code> so it can send cleanings to other apps.</p></div>`;
+  }
+  if(!integ){
+    return h+`<div class="panel"><p class="lead" style="margin:0">${integLoading?"Loading your integrations…":(integError?esc(integError):"Loading your integrations…")}</p>
+      ${!integLoading&&integError?`<div class="row" style="margin-top:12px"><button class="btn subtle" id="integRetry">Try again</button></div>`:""}</div>`;
+  }
+  const writable=canWrite();
+  const dis=writable?"":"disabled";
+  const ct=integ.connecteam||{}, z=integ.zapier||{};
+  const last=ct.lastSync;
+  const lastTxt=last?(last.ok?`Last sent ${fmtTimeShort(last.at)} · ${last.sent} new shift${last.sent===1?"":"s"}`:`Last try ${fmtTimeShort(last.at)} didn't go through`):"Nothing sent yet";
+
+  h+=`<div class="metrics">
+    <div class="metric">
+      <div class="metric-k">Connecteam</div>
+      <div class="metric-v">${ct.schedulerId&&ct.hasKey?(ct.autoSync?"Automatic":"Connected"):"Not set up"}</div>
+      <div class="metric-sub">${esc(lastTxt)}</div>
+    </div>
+    <div class="metric">
+      <div class="metric-k">Zapier</div>
+      <div class="metric-v">${z.saved?(z.on?"On":"Paused"):"Not set up"}</div>
+      <div class="metric-sub">${z.saved?esc(z.urlHint):"Paste a Zapier webhook link below"}</div>
+    </div>
+  </div>`;
+
+  // Connecteam
+  const propsList=integ.properties||[];
+  h+=`<div class="panel" id="integCt">
+    <h2>Connecteam</h2>
+    <p class="lead">Each upcoming cleaning becomes a shift in your Connecteam schedule, for the next 30 days. A cleaning is sent once, so Connecteam stays the place to change it after that.</p>
+    <div class="form-grid">
+      <div>
+        <label class="f" for="fCtScheduler">Schedule ID</label>
+        <input type="text" inputmode="numeric" id="fCtScheduler" value="${esc(ct.schedulerId||"")}" placeholder="For example 1234567" autocomplete="off" ${dis}>
+      </div>
+      <div>
+        <label class="f" for="fCtKey">API key</label>
+        <input type="password" id="fCtKey" value="" placeholder="${ct.hasKey?"Saved. Paste a new key to replace it":"Paste your Connecteam API key"}" autocomplete="off" ${dis}>
+      </div>
+    </div>
+    ${propsList.length?`<div style="margin-top:16px">
+      <div class="rule-title">Who gets each property's shifts</div>
+      <p class="lead" style="margin:2px 0 10px">Add the Connecteam user ID for each property. Shifts with nobody added go to Connecteam as drafts for you to assign there.</p>
+      <div class="integ-map">
+        ${propsList.map(p=>`<label class="integ-map-row">
+          <span><b>${esc(p.name)}</b>${p.cleaner?`<span class="muted"> · ${esc(p.cleaner)}</span>`:""}</span>
+          <input type="text" inputmode="numeric" data-ct-door="${esc(p.id)}" value="${esc(((ct.userIdByDoor||{})[p.id]||[]).join(", "))}" placeholder="User ID" ${dis}>
+        </label>`).join("")}
+      </div>
+    </div>`:""}
+    <label class="rule-row" style="margin-top:12px">
+      <div class="rule-info">
+        <div class="rule-title">Send new cleanings automatically</div>
+        <div class="rule-desc">After each calendar check, any new upcoming cleaning goes to Connecteam on its own.</div>
+      </div>
+      <input type="checkbox" id="fCtAuto" ${ct.autoSync?"checked":""} ${dis}>
+    </label>
+    ${writable?`<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="saveCt">Save Connecteam</button>
+      <button class="btn subtle" id="checkCt" ${ct.schedulerId?"":"disabled"}>Check without sending</button>
+      <button class="btn subtle" id="sendCt" ${ct.schedulerId&&ct.hasKey?"":"disabled"}>Send now</button>
+      ${ct.hasKey?`<button class="btn ghost sm" id="clearCtKey">Remove key</button>`:""}
+    </div>`:`<p class="lead" style="margin:12px 0 0">Viewers can see these settings but can't change them.</p>`}
+    ${M("ct")}
+    ${last&&!last.ok&&last.problem?`<p class="err">${esc(last.problem)}</p>`:""}
+    <details class="ntoggle" style="margin-top:16px;margin-bottom:0">
+      <summary>Where to find these in Connecteam</summary>
+      <div class="t-body">
+        <div><b>API key:</b> in Connecteam, open Settings, then API Keys, and add a key. Connecteam's API is part of its paid plans.</div>
+        <div><b>Schedule ID:</b> open the Job Scheduling page you want. The number in its web address is the schedule ID.</div>
+        <div><b>User ID:</b> open a team member in Users. The number in their web address is their user ID. Separate more than one with commas.</div>
+        <div>Turn Board sends each cleaning once. If a booking is cancelled later, remove that shift in Connecteam.</div>
+      </div>
+    </details>
+  </div>`;
+
+  // Zapier
+  const ev=new Set(z.events||[]);
+  const zlog=z.log||[];
+  h+=`<div class="panel" id="integZap">
+    <h2>Zapier and other apps</h2>
+    <p class="lead">When a booking adds or cancels a cleaning, Turn Board sends it to a webhook link. In Zapier, start a Zap with <b>Webhooks by Zapier</b> and <b>Catch Hook</b>, then paste its link here. Make.com and other webhook apps work the same way.</p>
+    <label class="f" for="fZapUrl">Webhook link</label>
+    <div class="inline-form">
+      <input type="url" id="fZapUrl" value="" placeholder="${z.saved?esc("Saved: "+z.urlHint+". Paste a new link to replace it"):"https://hooks.zapier.com/hooks/catch/…"}" autocomplete="off" ${dis}>
+    </div>
+    <div class="rule-list" style="margin-top:10px">
+      <label class="rule-row">
+        <div class="rule-info"><div class="rule-title">New cleaning</div><div class="rule-desc">A new booking adds an upcoming cleaning.</div></div>
+        <input type="checkbox" data-zap-ev="cleaning.added" ${ev.has("cleaning.added")||!z.saved?"checked":""} ${dis}>
+      </label>
+      <label class="rule-row">
+        <div class="rule-info"><div class="rule-title">Cancelled cleaning</div><div class="rule-desc">A booking is removed from the calendar, so its cleaning is off.</div></div>
+        <input type="checkbox" data-zap-ev="cleaning.cancelled" ${ev.has("cleaning.cancelled")||!z.saved?"checked":""} ${dis}>
+      </label>
+      ${z.saved?`<label class="rule-row">
+        <div class="rule-info"><div class="rule-title">Sending is on</div><div class="rule-desc">Turn this off to pause without removing the link.</div></div>
+        <input type="checkbox" id="fZapOn" ${z.on?"checked":""} ${dis}>
+      </label>`:""}
+    </div>
+    ${writable?`<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="saveZap">${z.saved?"Save changes":"Save link"}</button>
+      ${z.saved?`<button class="btn subtle" id="testZap">Send a test</button>
+      <button class="btn ghost sm" id="newZapSecret">New signing key</button>
+      <button class="btn danger sm" id="removeZap">Remove</button>`:""}
+    </div>`:`<p class="lead" style="margin:12px 0 0">Viewers can see these settings but can't change them.</p>`}
+    ${M("zap")}
+    ${integSecret?`<div class="callout" style="margin-top:14px"><span><b>Signing key, shown once:</b> <code class="integ-secret">${esc(integSecret)}</code><br>Each delivery carries an <code>X-TurnBoard-Signature</code> header made with this key, so a developer can check that it came from Turn Board. Zapier users can ignore it.</span></div>`:""}
+    ${zlog.length?`<div class="tbl-wrap" style="margin-top:16px"><table class="ntbl">
+      <thead><tr><th>When</th><th>Event</th><th>Cleaning</th><th>Result</th></tr></thead>
+      <tbody>${zlog.map(l=>`<tr>
+        <td class="num">${esc(fmtTimeShort(l.at))}</td>
+        <td>${esc(l.event==="cleaning.added"?"New":l.event==="cleaning.cancelled"?"Cancelled":"Test")}</td>
+        <td>${esc(l.property||"")}${l.date?` · <span class="num">${esc(l.date)}</span>`:""}</td>
+        <td>${l.ok?`<span class="st-sent">Sent</span>`:`<span class="st-failed" title="${esc(l.error||"")}">Failed</span>`}</td>
+      </tr>`).join("")}</tbody></table></div>`:""}
+    <details class="ntoggle" style="margin-top:16px;margin-bottom:0">
+      <summary>What Turn Board sends</summary>
+      <div class="t-body">
+        <div>Each delivery has the property, cleaner, date, cleaning window, whether it's a same-day turn, the next check-in, and a link back to Turn Board.</div>
+        <div>Only upcoming cleanings are sent. Ideas for a Zap: add each cleaning to Google Calendar, post it in Slack, or add a row to Google Sheets.</div>
+      </div>
+    </details>
+  </div>`;
+  return h;
+}
 function pageGuide(){
   setTopbar("How it works", !DEMO?`<button class="btn sm" data-go="props">${IC.plus}<span>Add property</span></button>`:"");
   return `<div class="page-hd">
@@ -3923,7 +4078,7 @@ function pageLogin(){
 /* ===== Render ===== */
 function render(){
   applyBranding();
-  const pages={schedule:pageSchedule,props:pageProps,share:pageShare,notify:pageNotify,team:pageTeam,billing:pageBilling,account:pageAccount,guide:pageGuide};
+  const pages={schedule:pageSchedule,props:pageProps,share:pageShare,notify:pageNotify,integrations:pageIntegrations,team:pageTeam,billing:pageBilling,account:pageAccount,guide:pageGuide};
   const page=needLogin?pageLogin:(pages[S.page]||pageSchedule);
   const sampleBanner=isSample() && !needLogin
     ? `<div class="callout">
@@ -4020,6 +4175,17 @@ async function loadServer(){
     if(!msg.nrule && s.notifications) form.replyTo=s.notifications.replyTo||"";
   }
   return s;
+}
+async function loadIntegrations(){
+  if(!srv || isSample() || needLogin) return;
+  integLoading=true; integError=""; render();
+  try{
+    const r=await fetch("/api/setup/integrations",{cache:"no-store",headers:authHeaders()});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.error||"Couldn't load your integrations.");
+    integ=j;
+  }catch(e){ integError=e.message||"Couldn't load your integrations." }
+  integLoading=false; render();
 }
 async function loadBackups(){
   if(!hostedMode || !isOwner() || needLogin || DEMO) return;
@@ -4190,7 +4356,7 @@ function wire(){
   on("#signout",async()=>{
     try{await api("/api/logout")}catch{}
     authToken=null; currentUser=null; workspaceInfo=null; workspacesList=[]; teamState={members:[],invites:[]};
-    props=[]; shares=[]; cleaners=[]; srvChanges=[];
+    props=[]; shares=[]; cleaners=[]; srvChanges=[]; integ=null; integSecret="";
     needLogin=true; previewSample=false; authView="landing"; msg={}; lastInviteLink="";
     try{ history.replaceState(null,"","/") }catch{}
     render();
@@ -4202,8 +4368,9 @@ function wire(){
       ws.disabled=true; msg={}; lastInviteLink="";
       try{
         await api("/api/team/switch",{workspaceId:ws.value});
-        S.off.clear();
+        S.off.clear(); integ=null; integSecret="";
         await refresh();
+        if(S.page==="integrations") loadIntegrations();
       }catch(e){ ws.disabled=false }
     });
   }
@@ -4250,12 +4417,96 @@ function wire(){
   });
 
   on("#nav button",n=>{
-    S.page=n.dataset.p; msg={}; render();
+    S.page=n.dataset.p; msg={}; integSecret=""; render();
     if(S.page==="account" && hostedMode && isOwner() && backupsList===null) loadBackups();
+    if(S.page==="integrations") loadIntegrations();
   });
   on("[data-go]",n=>{
-    S.page=n.dataset.go; msg={}; render();
+    S.page=n.dataset.go; msg={}; integSecret=""; render();
     if(S.page==="account" && hostedMode && isOwner() && backupsList===null) loadBackups();
+    if(S.page==="integrations") loadIntegrations();
+  });
+  on("#integRetry",()=>loadIntegrations());
+  const ctBody=()=>{
+    const body={schedulerId:(document.getElementById("fCtScheduler")?.value||"").trim(),
+      autoSync:!!document.getElementById("fCtAuto")?.checked, userIdByDoor:{}};
+    const key=(document.getElementById("fCtKey")?.value||"").trim();
+    if(key) body.apiKey=key;
+    for(const i of document.querySelectorAll("[data-ct-door]")) body.userIdByDoor[i.dataset.ctDoor]=i.value;
+    return body;
+  };
+  on("#saveCt",async n=>{
+    n.disabled=true; delete msg.ct;
+    try{
+      const body=ctBody();
+      if(body.schedulerId && !/^\d+$/.test(body.schedulerId)) throw new Error("The schedule ID is a number. Check the web address of your schedule in Connecteam.");
+      const r=await api("/api/setup/connecteam",body,0);
+      integ=r.integrations||integ;
+      msg.ct={text:body.autoSync&&integ.connecteam.hasKey&&integ.connecteam.schedulerId?"Saved. New cleanings will go to Connecteam after each calendar check.":"Saved."};
+    }catch(e){ msg.ct={text:e.message,bad:true} }
+    render();
+  });
+  const runCt=async(n,dryRun)=>{
+    const prev=n.textContent; n.disabled=true; n.textContent=dryRun?"Checking…":"Sending…"; delete msg.ct;
+    try{
+      const r=await api("/api/sync",{dryRun},0);
+      if(!r.ok) msg.ct={text:(r.problems&&r.problems[0])||"Connecteam didn't accept the shifts.",bad:true};
+      else if(!r.attempted) msg.ct={text:dryRun?"Everything is ready. There are no new cleanings to send right now.":"There were no new cleanings to send."};
+      else msg.ct={text:dryRun?`Ready to send ${r.attempted} cleaning${r.attempted===1?"":"s"}. Nothing was sent.`:`Sent ${r.attempted} cleaning${r.attempted===1?"":"s"} to Connecteam.`};
+    }catch(e){ msg.ct={text:e.message,bad:true} }
+    n.textContent=prev;
+    await loadIntegrations();
+  };
+  on("#checkCt",n=>runCt(n,true));
+  on("#sendCt",n=>runCt(n,false));
+  on("#clearCtKey",async n=>{
+    if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm remove";
+      setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Remove key"}},3500);return}
+    n.disabled=true; delete msg.ct;
+    try{ const r=await api("/api/setup/connecteam",{clearKey:true,autoSync:false},0); integ=r.integrations||integ; msg.ct={text:"API key removed. Automatic sending is off."} }
+    catch(e){ msg.ct={text:e.message,bad:true} }
+    render();
+  });
+  const zapEvents=()=>[...document.querySelectorAll("[data-zap-ev]")].filter(i=>i.checked).map(i=>i.dataset.zapEv);
+  on("#saveZap",async n=>{
+    n.disabled=true; delete msg.zap;
+    try{
+      const url=(document.getElementById("fZapUrl")?.value||"").trim();
+      const events=zapEvents();
+      if(!events.length) throw new Error("Pick at least one event to send.");
+      const body={events};
+      if(url) body.url=url;
+      const onBox=document.getElementById("fZapOn");
+      body.on=onBox?onBox.checked:true;
+      const hadSecret=!!(integ&&integ.zapier&&integ.zapier.saved);
+      const r=await api("/api/setup/zapier",body,0);
+      integ=r.integrations||integ;
+      if(!hadSecret && integ.zapier.secret) integSecret=integ.zapier.secret;
+      msg.zap={text:hadSecret?"Saved.":"Saved. Send a test to see it arrive in Zapier."};
+    }catch(e){ msg.zap={text:e.message,bad:true} }
+    render();
+  });
+  on("#testZap",async n=>{
+    n.disabled=true; n.textContent="Sending…"; delete msg.zap;
+    try{ const r=await api("/api/setup/zapier/test",{},0); integ=r.integrations||integ; msg.zap={text:"Test sent. In Zapier, use it to set up the next step of your Zap."} }
+    catch(e){ msg.zap={text:e.message,bad:true}; await loadIntegrations(); return }
+    render();
+  });
+  on("#newZapSecret",async n=>{
+    if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm new key";
+      setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="New signing key"}},3500);return}
+    n.disabled=true; delete msg.zap;
+    try{ const r=await api("/api/setup/zapier",{regenerate:true},0); integ=r.integrations||integ; integSecret=integ.zapier.secret||""; msg.zap={text:"New signing key made. The old one stops working now."} }
+    catch(e){ msg.zap={text:e.message,bad:true} }
+    render();
+  });
+  on("#removeZap",async n=>{
+    if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm remove";
+      setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Remove"}},3500);return}
+    n.disabled=true; delete msg.zap;
+    try{ const r=await api("/api/setup/zapier",{remove:true},0); integ=r.integrations||integ; integSecret=""; msg.zap={text:"Webhook link removed."} }
+    catch(e){ msg.zap={text:e.message,bad:true} }
+    render();
   });
   on("#dismissSetup",()=>{
     dismissedSetup=true;
@@ -4756,7 +5007,7 @@ function wire(){
     try{
       await api("/api/account/delete",{password,confirmText});
       authToken=null; currentUser=null; workspaceInfo=null; workspacesList=[]; teamState={members:[],invites:[]};
-      props=[]; shares=[]; cleaners=[]; completions={}; backupsList=null;
+      props=[]; shares=[]; cleaners=[]; completions={}; backupsList=null; integ=null; integSecret="";
       form.delPw=""; form.delConfirm="";
       needLogin=true; authView="landing"; msg={};
       try{ history.replaceState(null,"","/") }catch{}
