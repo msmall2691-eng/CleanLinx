@@ -1841,6 +1841,19 @@ label.f{font-size:13px}
   .shell .unassigned-line{margin:-6px 0 16px;flex-wrap:wrap}
 }
 @media (max-width:420px){.shell .metric-k{font-size:10.5px!important}}
+/* Cleaners list on a phone: one card per cleaner instead of a wide table. */
+@media (max-width:760px){
+  .shell .crew-wrap{overflow:visible;border:0!important;background:transparent;box-shadow:none}
+  .shell .crew-tbl,.shell .crew-tbl tbody,.shell .crew-tbl tr,.shell .crew-tbl td{display:block;width:100%}
+  .shell .crew-tbl thead{display:none}
+  .shell .crew-tbl tr{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+  .shell .crew-tbl tbody tr td,.shell .crew-tbl tbody tr:hover td,.shell .crew-tbl tbody tr:nth-child(even) td{background:transparent;border:0;padding:3px 0}
+  .shell .crew-tbl .crew-name{font-size:14.5px;padding-bottom:6px}
+  .shell .crew-tbl td[data-label]{display:flex;gap:10px;font-size:13px}
+  .shell .crew-tbl td[data-label]::before{content:attr(data-label);flex:0 0 76px;color:var(--fg3);font-family:var(--fb);font-size:12px}
+  .shell .crew-tbl td.num{white-space:normal;overflow-wrap:anywhere}
+  .shell .crew-tbl .crew-acts{text-align:left!important;white-space:normal!important;display:flex;flex-wrap:wrap;gap:8px;padding-top:10px}
+}
 @media print{.shell .canvas::before,.shell .nav{display:none}}
 </style>
 
@@ -3074,7 +3087,7 @@ function pageCleaners(){
   if(!list.length){
     h+=`<div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="16" r="8"/><path d="M8 42c0-8.84 7.16-16 16-16s16 7.16 16 16"/></svg></div><b>No cleaners added yet</b><p>Add a cleaner with an email or phone number above, and they start getting cleaning alerts.</p></div>`;
   }else{
-    h+=`<div class="tbl-wrap" style="margin-bottom:28px"><table class="ntbl">
+    h+=`<div class="tbl-wrap crew-wrap" style="margin-bottom:28px"><table class="ntbl crew-tbl">
       <thead><tr>
         <th>Cleaner</th>
         <th>Contact</th>
@@ -3088,11 +3101,11 @@ function pageCleaners(){
         const matched=activeProps().filter(p=>p.who.toLowerCase()===c.name.toLowerCase()).map(p=>p.name);
         const canTest=(c.channels||[]).some(ch=>(ch==="email"&&c.email)||(ch==="sms"&&c.phone));
         return `<tr>
-          <td><b>${esc(c.name)}</b></td>
-          <td class="num">${esc(contact)}</td>
-          <td>${c.notifyEnabled===false?`<span class="st-muted">Paused</span>`:(c.smsOptedOut?`${esc(chs)} <span class="st-failed">Opted out</span>`:esc(chs))}</td>
-          <td>${matched.length?esc(matched.join(", ")):`<span class="muted">None matched</span>`}</td>
-          ${writable?`<td style="text-align:right;white-space:nowrap">
+          <td class="crew-name"><b>${esc(c.name)}</b></td>
+          <td class="num" data-label="Contact">${esc(contact)}</td>
+          <td data-label="Alerts">${c.notifyEnabled===false?`<span class="st-muted">Paused</span>`:(c.smsOptedOut?`${esc(chs)} <span class="st-failed">Opted out</span>`:esc(chs))}</td>
+          <td data-label="Properties">${matched.length?esc(matched.join(", ")):`<span class="muted">None matched</span>`}</td>
+          ${writable?`<td class="crew-acts" style="text-align:right;white-space:nowrap">
             ${canTest?`<button class="btn subtle sm" data-test-cleaner="${esc(c.name)}">Send test</button>`:""}
             <button class="btn ghost sm" data-edit-cleaner="${esc(c.name)}">Edit</button>
             <button class="btn danger sm" data-del-cleaner="${esc(c.name)}">Remove</button>
