@@ -5179,27 +5179,33 @@ if(!/^https?:$/.test(location.protocol)) render();
         if(fcJson.enabled && fcJson.config) firebaseCfg=fcJson.config;
       }catch{}
       if(firebaseCfg){
+        let fbMods;
         try{
-          const [{initializeApp,getApps,getApp},{getAuth,getRedirectResult}]=await Promise.all([
+          fbMods=await Promise.all([
             import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js"),
             import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js"),
           ]);
-          const fbApp=getApps().length?getApp():initializeApp(firebaseCfg);
-          const cred=await getRedirectResult(getAuth(fbApp));
-          if(cred && cred.user){
-            const idToken=await cred.user.getIdToken();
-            const payload={idToken};
-            if(inviteToken) payload.inviteToken=inviteToken;
-            const r=await api("/api/auth/google",payload);
-            authToken=r.token||null;
-            currentUser=r.user||null;
-            inviteToken=""; pendingInvite=null;
-            needLogin=false;
-            S.page="schedule";
-            try{history.replaceState(null,"","/")}catch{}
-          }
         }catch{
           firebaseCfg=null;
+        }
+        if(fbMods){
+          try{
+            const [{initializeApp,getApps,getApp},{getAuth,getRedirectResult}]=fbMods;
+            const fbApp=getApps().length?getApp():initializeApp(firebaseCfg);
+            const cred=await getRedirectResult(getAuth(fbApp));
+            if(cred && cred.user){
+              const idToken=await cred.user.getIdToken();
+              const payload={idToken};
+              if(inviteToken) payload.inviteToken=inviteToken;
+              const r=await api("/api/auth/google",payload);
+              authToken=r.token||null;
+              currentUser=r.user||null;
+              inviteToken=""; pendingInvite=null;
+              needLogin=false;
+              S.page="schedule";
+              try{history.replaceState(null,"","/")}catch{}
+            }
+          }catch{}
         }
       }
       if(CLEAN_PATH==="/verify" && resetToken){
