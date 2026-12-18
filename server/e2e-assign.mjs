@@ -67,6 +67,19 @@ try {
   r = await post('/api/setup/turnover/assign', { jobId: 'alpha:nope', who: 'Jen K.' });
   t('an unknown turnover is refused', r.s === 404);
 
+  console.log('\n=== The picked cleaner can finish that turnover ===');
+  let page = await (await fetch(B + '/api/c/tok-jen')).json();
+  t('Jen sees the turnover on her phone', (page.jobs || []).some(j => j.id === first.id), JSON.stringify((page.jobs||[]).map(j=>j.id)));
+  t('Jen sees that property for linen', (page.doors || []).some(x => x.id === 'alpha'));
+  r = await post('/api/c/tok-jen/complete', { doorId: 'alpha', jobId: first.id, checklist: [] });
+  t('Jen can mark the picked turnover done', r.s === 200 && r.j.completion && r.j.completion.cleanerName === 'Jen K.', JSON.stringify(r.j));
+  r = await post('/api/c/tok-jen/complete', { doorId: 'alpha', jobId: second.id, checklist: [] });
+  t('Jen cannot mark a turnover she was not picked for', r.s === 403);
+  r = await post('/api/c/tok-jen/linen', { doorId: 'alpha', status: 'onsite' });
+  t('Jen can report linen at that property', r.s === 200, JSON.stringify(r.j));
+  r = await post('/api/c/tok-jen/linen', { doorId: 'beta', status: 'onsite' });
+  t('Jen cannot report linen at a property she has no turnover at', r.s === 403);
+
   r = await post('/api/setup/turnover/assign', { jobId: second.id, who: '' });
   s = await state();
   t('a turnover can be left with no cleaner', r.s === 200 && who(s, second.id) === '');

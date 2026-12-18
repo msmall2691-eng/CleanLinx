@@ -710,6 +710,17 @@ function jobsForCleaner(ctx, name, days = 3) {
   const until = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
   return allJobs(ctx).filter(j => j.who === name && j.date >= today() && j.date <= until);
 }
+/* A cleaner may act on a property they clean as its usual cleaner, or on one
+   where they were picked for a turnover (Assign on the schedule). */
+function cleanerOwnsTurnover(ctx, name, door, jobId) {
+  if (door.cleaner === name) return true;
+  const picked = ctx.config.assignments || {};
+  if (!jobId || picked[jobId] !== name) return false;
+  return jobsFor(door, null, ctx).some(j => j.id === jobId);
+}
+function cleanerHasDoor(ctx, name, door, days = 4) {
+  return door.cleaner === name || jobsForCleaner(ctx, name, days).some(j => j.doorId === door.id);
+}
 
 /* ---------- auth & request context ---------- */
 function isLocal(req) {
@@ -1855,7 +1866,8 @@ const server = createServer(async (req, res) => {
         const picked = { ...(ctx.config.assignments || {}) };
         if (who === usual) delete picked[jobId]; else picked[jobId] = who;
         // Forget picks for turnovers that have left the calendars.
-        const live = new Set(allJobs(ctx).map(j => j.id));
+        // Paused properties keep their picks, so they come back intact.
+        const live = new Set((ctx.config.doors || []).flatMap(d => jobsFor(d, null, ctx)).map(j => j.id));
         for (const id of Object.keys(picked)) if (!live.has(id)) delete picked[id];
         ctx.config.assignments = picked;
         ctx.saveConfig();
@@ -2128,7 +2140,7 @@ const server = createServer(async (req, res) => {
         return json(res, 200, { cleaner: { name: c.name }, today: today(), sms,
           branding: { workspaceName: b.workspaceName, accentColor: b.accentColor },
           jobs,
-          doors: (ctx.config.doors || []).filter(d => d.cleaner === c.name && !pausedDoorIds(ctx).has(d.id))
+          doors: (ctx.config.doors || []).filter(d => (d.cleaner === c.name || jobs.some(j => j.doorId === d.id)) && !pausedDoorIds(ctx).has(d.id))
             .map(d => ({
               id: d.id,
               name: d.name,
@@ -2189,7 +2201,7 @@ const server = createServer(async (req, res) => {
         const b = await readBody(req);
         const door = resolveDoor(ctx, b.doorId);
         if (!door) return json(res, 404, { error: 'unknown door' });
-        if (door.cleaner !== c.name) return json(res, 403, { error: 'not your door' });
+        if (!cleanerHasDoor(ctx, c.name, door)) return json(res, 403, { error: 'not your door' });
         const status = normaliseStatus(b.status);
         if (!status) return json(res, 400, { error: 'bad status', accepted: LINEN_STATUSES });
         return json(res, 200, { ok: true, linen: setLinen(ctx, door, { ...b, status, by: c.name, via: 'phone' }) });
@@ -2198,8 +2210,8 @@ const server = createServer(async (req, res) => {
         const b = await readBody(req);
         const door = resolveDoor(ctx, b.doorId);
         if (!door) return json(res, 404, { error: 'unknown door' });
-        if (door.cleaner !== c.name) return json(res, 403, { error: 'not your door' });
         const jobId = String(b.jobId || '').trim().slice(0, 120);
+        if (!cleanerOwnsTurnover(ctx, c.name, door, jobId)) return json(res, 403, { error: 'not your door' });
         if (!jobId) return json(res, 400, { error: 'Missing turnover job ID.' });
         ctx.store.completions ||= {};
         if (b.completed === false) {
