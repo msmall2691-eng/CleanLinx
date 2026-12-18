@@ -2313,11 +2313,11 @@ const server = createServer(async (req, res) => {
         const b = brandingFor(ctx);
         const completions = ctx.store.completions || {};
         const doorMap = new Map((ctx.config.doors || []).map(d => [d.id, d]));
-        const jobs = jobsForCleaner(ctx, c.name, 4).map(j => ({
+        const jobs = jobsForCleaner(ctx, c.name, 13).map(j => ({
           ...j,
           checklist: normalizeChecklist(doorMap.get(j.doorId)?.checklist),
           // Kept whole: the cleaner page edits completions in place and must
-          // resubmit the existing photo. This list is only the next few jobs.
+          // resubmit the existing photo. This list covers today plus the next 13 days.
           completion: completions[j.id] || null,
         }));
         const phone = normalizePhone(c.phone || '');
