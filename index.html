@@ -949,6 +949,9 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .cell-client,.job-client{display:block;font-size:12px;color:var(--fg3);font-weight:400;line-height:1.3}
 .job-prop .job-client{margin-left:auto;padding-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
 .client-in{width:100%;min-width:140px;max-width:200px;padding:5px 8px;font-size:13px}
+.who-pick{font:inherit;font-size:13px;color:var(--fg);background:transparent;border:1px solid var(--rule-strong);border-radius:6px;padding:2px 22px 2px 6px;max-width:170px;cursor:pointer}
+.who-pick.empty{color:var(--hot);font-weight:600;border-color:currentColor}
+.who-pick:disabled{opacity:.6}
 .client-filter{height:32px;padding:0 8px;font-size:13px;max-width:150px}
 
 /* Landing preview: a short look at the three things Turn Board does, built
@@ -1701,7 +1704,7 @@ function deriveJobs(p,events){
 const CLEAN_PATH=location.pathname.replace(/\/+$/,"")||"/";
 const URL_PARAMS=new URLSearchParams(location.search);
 let DB=null, props=[], sampleProps=[], shares=[], cleaners=[], sampleCleaners=[],
-    completions={}, firebaseCfg=null, verifyResult=null,
+    completions={}, assignments={}, firebaseCfg=null, verifyResult=null,
     preflight=null, preflightTesting=false, photoModal=null,
     backupsList=null, backupsLoading=false,
     dismissedSetup=false,
@@ -1776,7 +1779,9 @@ function applyBranding(){
 }
 const clientList=()=>[...new Set(activeProps().map(p=>(p.client||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
 const cleanerByName=(nm)=>!nm?null:activeCleaners().find(c=>c.name.toLowerCase()===nm.trim().toLowerCase())||null;
-const jobsAll=()=>activeProps().filter(p=>!p.paused).flatMap(p=>deriveJobs(p,parseFeed(p.ics)).map(j=>({...j,client:p.client||""})))
+/* A cleaner picked for one turnover wins over the property's usual cleaner. */
+const pickedWho=j=>!isSample()&&Object.prototype.hasOwnProperty.call(assignments,j.id)?assignments[j.id]:j.who;
+const jobsAll=()=>activeProps().filter(p=>!p.paused).flatMap(p=>deriveJobs(p,parseFeed(p.ics)).map(j=>({...j,who:pickedWho(j),client:p.client||""})))
   .sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));
 const jobsShown=()=>{
   const q=S.q.trim().toLowerCase();
@@ -2260,7 +2265,7 @@ function pageSchedule(){
           <td><div class="cell-prop" style="--sw:${swatchFor(j.doorId)}"><i class="sw">${initials(j.door)}</i><span>${esc(j.door)}${j.client?`<span class="cell-client">${esc(j.client)}</span>`:""}</span></div></td>
           <td>${urg}</td>
           <td class="num">${esc(whenTxt(j))}</td>
-          <td>${j.who?esc(j.who):`<span class="muted">Unassigned</span>`}</td>
+          <td>${canAssign(j)?assignPicker(j):(j.who?esc(j.who):`<span class="muted">Unassigned</span>`)}</td>
           <td class="num">${esc(dur(j.minutes))}</td>
           <td>${linenCell}</td>
           ${!isSample()&&srv?`<td style="text-align:right">${notifyActionCell(j)}</td>`:""}
@@ -2320,6 +2325,26 @@ function pageSchedule(){
   return h;
 }
 
+/* Cleaner dropdown. Lists saved cleaners; a name that isn't saved yet (typed
+   before the dropdown existed) stays listed so nothing silently changes. */
+function cleanerOptions(current,noneLabel){
+  const list=activeCleaners();
+  const cur=(current||"").trim();
+  const known=list.some(c=>c.name===cur);
+  return `<option value=""${cur?"":" selected"}>${esc(noneLabel)}</option>`
+    +list.map(c=>`<option value="${esc(c.name)}"${c.name===cur?" selected":""}>${esc(c.name)}</option>`).join("")
+    +(cur&&!known?`<option value="${esc(cur)}" selected>${esc(cur)} (no contact saved)</option>`:"");
+}
+/* Assign on a turnover: shown to people who can edit, for cleans not yet done. */
+function canAssign(j){
+  return canWrite()&&srv&&!isSample()&&j.date>=TODAY&&!completions[j.id];
+}
+function assignPicker(j){
+  if(!activeCleaners().length)
+    return j.who?esc(j.who):`<button type="button" class="link-btn job-unassigned" data-go="notify">Add a cleaner to assign</button>`;
+  return `<select class="who-pick${j.who?"":" empty"}" data-assign-job="${esc(j.id)}" draggable="false" aria-label="Cleaner for ${esc(j.door)} on ${esc(md(j.date))}">${cleanerOptions(j.who,"Assign cleaner")}</select>`;
+}
+
 function notifyActionCell(j){
   if(!canWrite()||!srv||j.date<TODAY) return "";
   const cl=cleanerByName(j.who);
@@ -2354,7 +2379,7 @@ function jobRow(j){
     : "";
   const act=notifyActionCell(j);
   /* Two lines: what and when on top, the details underneath. */
-  const who=j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`;
+  const who=canAssign(j)?assignPicker(j):(j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`);
   return `<div class="job-row r2" draggable="true" data-job-id="${esc(j.id)}" style="--sw:${swatchFor(j.doorId)}">
     <div class="job-l1">
       <span class="job-prop"><i class="sw">${initials(j.door)}</i><span class="nm">${esc(j.door)}</span></span>
@@ -2439,9 +2464,10 @@ function pageProps(){
       <div><label class="f" for="fName">Property name</label><input type="text" id="fName" data-f="name" value="${esc(form.name)}" placeholder="Harbour Studio" ${atLimit?"disabled":""}></div>
       <div><label class="f" for="fClient">Client <span class="muted">(optional)</span></label><input type="text" id="fClient" data-f="client" value="${esc(form.client)}" placeholder="e.g. Smith family" list="clientNameList" autocomplete="off" maxlength="80" ${atLimit?"disabled":""}>
         <datalist id="clientNameList">${clientList().map(c=>`<option value="${esc(c)}"></option>`).join("")}</datalist></div>
-      <div><label class="f" for="fWho">Assigned cleaner</label><input type="text" id="fWho" data-f="who" value="${esc(form.who)}" placeholder="${esc((cleaners[0]&&cleaners[0].name)||"Rosa M.")}" list="cleanerNameList" autocomplete="off" ${atLimit?"disabled":""}>
-        <datalist id="cleanerNameList">${(cleaners||[]).map(c=>`<option value="${esc(c.name)}"></option>`).join("")}</datalist>
-        ${form.who && cleaners.length && !cleaners.some(c=>c.name===form.who.trim())?`<span class="muted" style="font-size:12px">No cleaner contact named "${esc(form.who.trim())}" yet, so no alerts will go out. Pick one from the list or add them under Notifications.</span>`:""}</div>
+      <div><label class="f" for="fWho">Usual cleaner</label>${cleaners.length
+        ?`<select id="fWho" data-f="who" ${atLimit?"disabled":""}>${cleanerOptions(form.who,"No cleaner yet")}</select>`
+        :`<input type="text" id="fWho" data-f="who" value="${esc(form.who)}" placeholder="Rosa M." autocomplete="off" ${atLimit?"disabled":""}>
+          <span class="muted" style="font-size:12px">Add cleaners under <button type="button" class="link-btn" data-go="notify">Notifications</button> to pick them from a list.</span>`}</div>
       <div><label class="f" for="fMin">How long does the clean take?</label><select id="fMin" data-f="minutes" ${atLimit?"disabled":""}>
         ${[["","Pick a duration"],["60","1 hour"],["90","1.5 hours"],["120","2 hours"],["150","2.5 hours"],["180","3 hours"],["240","4 hours"],["300","5 hours"],["360","6 hours"]].map(([v,l])=>`<option value="${v}"${String(form.minutes)===v?" selected":""}>${l}</option>`).join("")}
       </select></div>
@@ -2522,7 +2548,9 @@ function propTable(){
         <td>${writable&&srv&&!isSample()
           ?`<input type="text" class="client-in" data-client-for="${esc(p.id)}" value="${esc(p.client||"")}" placeholder="Add client" list="clientNameList" maxlength="80" aria-label="Client for ${esc(p.name)}">`
           :(p.client?esc(p.client):`<span class="muted">—</span>`)}</td>
-        <td>${p.who?esc(p.who):`<span class="muted">Unassigned</span>`}</td>
+        <td>${writable&&srv&&!isSample()&&cleaners.length
+          ?`<select class="client-in" data-cleaner-for="${esc(p.id)}" aria-label="Usual cleaner for ${esc(p.name)}">${cleanerOptions(p.who,"No cleaner")}</select>`
+          :(p.who?esc(p.who):`<span class="muted">Unassigned</span>`)}</td>
         <td class="num">Out ${esc(clk(p.checkoutTime||"11:00"))} · In ${esc(clk(p.checkinTime||"15:00"))}</td>
         <td class="num">${esc(dur(+p.minutes||120))}</td>
         <td class="num">${up.length} clean${up.length===1?"":"s"}</td>
@@ -3865,6 +3893,7 @@ async function loadServer(){
     props=mapped;
     cleaners=s.cleaners||[];
     completions=s.completions||{};
+    assignments=s.assignments||{};
     notifyState=s.notifications||notifyState;
     if(!msg.nrule && s.notifications) form.replyTo=s.notifications.replyTo||"";
   }
@@ -4242,6 +4271,31 @@ function wire(){
       p.client=client;
       if(S.client && !clientList().includes(S.client)) S.client="";
       msg.add={text:client?`${p.name} is now filed under ${client}.`:`Client removed from ${p.name}.`};
+    }catch(e){ msg.add={text:e.message,bad:true} }
+    await refresh();
+  },"change");
+
+  on("[data-assign-job]",async n=>{
+    const jobId=n.dataset.assignJob, who=n.value;
+    n.disabled=true;
+    try{
+      await api("/api/setup/turnover/assign",{jobId,who});
+      const j=jobsAll().find(x=>x.id===jobId);
+      const usual=j?(props.find(p=>p.id===j.doorId)?.who||""):"";
+      if(who===usual) delete assignments[jobId]; else assignments[jobId]=who;
+      toast(who?`${who} is on ${j?j.door:"this clean"}${j?" "+md(j.date):""}`:"Cleaner removed from this clean");
+    }catch(e){ toast(e.message||"Couldn't save that") }
+    await refresh();
+  },"change");
+  on("[data-cleaner-for]",async n=>{
+    const id=n.dataset.cleanerFor, cleaner=n.value;
+    const p=props.find(x=>x.id===id);
+    if(!p || (p.who||"")===cleaner) return;
+    n.disabled=true;
+    try{
+      await api("/api/setup/property/cleaner",{id,cleaner});
+      p.who=cleaner;
+      msg.add={text:cleaner?`${cleaner} is now the usual cleaner for ${p.name}.`:`${p.name} has no usual cleaner now.`};
     }catch(e){ msg.add={text:e.message,bad:true} }
     await refresh();
   },"change");
