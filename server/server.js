@@ -40,6 +40,8 @@ import {
   isSmsStopMessage,
   isSmsStartMessage,
   verifyTwilioWebhookSignature,
+  formatHostDoneEmail,
+  formatLateCleanEmail,
 } from './notify.js';
 import {
   createTenantManager,
@@ -136,6 +138,15 @@ function saveJson(p, obj) {
 let tenantMgr = null;
 let licenseStore = null;
 let singleCtx = null;
+
+/* Sample workspace only: addresses, door notes and one proof photo (a drawing, not
+   a real home) so the sample shows every part of a property and a finished clean. */
+const SAMPLE_PLACES = {
+  harbour: { address: '100 Sample Way, Unit 3', access: 'Lockbox on the railing, code is in the welcome email. Park in spot 3.' },
+  cedar: { address: '200 Sample Way', access: 'Side door keypad. Supply closet is past the laundry room.' },
+  lakeview: { address: '300 Sample Way, Loft B', access: 'Key in the gray box by the garage. Take the outside stairs.' },
+};
+const SAMPLE_PHOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 220'%3E%3Crect width='320' height='220' fill='#e9eef6'/%3E%3Crect y='150' width='320' height='70' fill='#cdd6e3'/%3E%3Crect x='212' y='40' width='70' height='60' rx='4' fill='#bcd3f2'/%3E%3Crect x='215' y='43' width='64' height='54' fill='#dbe8fa'/%3E%3Crect x='40' y='110' width='170' height='55' rx='8' fill='#ffffff'/%3E%3Crect x='40' y='96' width='170' height='22' rx='8' fill='#f4f6fa'/%3E%3Crect x='52' y='86' width='54' height='22' rx='9' fill='#ffffff' stroke='#d5dbe5'/%3E%3Crect x='116' y='86' width='54' height='22' rx='9' fill='#ffffff' stroke='#d5dbe5'/%3E%3Crect x='40' y='128' width='170' height='10' fill='#3b82f6' opacity='.55'/%3E%3Crect x='34' y='70' width='8' height='100' rx='3' fill='#94a3b8'/%3E%3Crect x='232' y='120' width='40' height='45' rx='4' fill='#94a3b8'/%3E%3Ccircle cx='252' cy='112' r='10' fill='#fde68a'/%3E%3C/svg%3E";
 
 const DEFAULT_CHECKLIST = [
   'Strip and remake all beds',
@@ -424,7 +435,77 @@ function notificationSettings(ctx) {
     sameDayOnly: !!n.sameDayOnly,
     includeLinenNotes: n.includeLinenNotes !== false,
     replyTo: String(n.replyTo || '').trim(),
+    hostDone: n.hostDone !== false,
+    hostLate: n.hostLate !== false,
   };
+}
+function cleanText(v, max) {
+  return String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+}
+function ownerEmailOf(ctx) {
+  return ctx.workspaceOwner?.email || (HOSTED_MODE && tenantMgr && ctx.workspaceId ? tenantMgr.getUserById(ctx.workspaceId)?.email : '')
+    || ctx.config.notifications?.hostEmail || ctx.config.notifications?.replyTo || '';
+}
+function appUrlFor(ctx, origin = '') {
+  const b = brandingFor(ctx);
+  const base = String((b.customDomain ? `https://${b.customDomain}` : '') || origin || process.env.PUBLIC_APP_URL || '').replace(/\/+$/, '');
+  return base ? `${base}/app` : '';
+}
+/* Tell the host, by email, that a clean was marked done. Only the first time
+   a job is marked done, not when the cleaner edits it later. Host notes don't
+   count against the cleaner alert quota. */
+async function notifyHostDone(ctx, comp, { origin = '', fetchImpl = fetch } = {}) {
+  const settings = notificationSettings(ctx);
+  if (!settings.hostDone) return { ok: false, skipped: true, reason: 'Host done notes are off' };
+  const to = ownerEmailOf(ctx);
+  if (!isValidEmail(to)) return { ok: false, skipped: true, reason: 'No host email on file' };
+  const brand = brandingFor(ctx);
+  const msg = formatHostDoneEmail(comp, { workspaceName: brand.workspaceName, appUrl: appUrlFor(ctx, origin) });
+  const r = await sendEmail({ to, ...msg }, { fetchImpl, dryRun: DRY }).catch(e => ({ ok: false, status: 'failed', error: e.message }));
+  logNotification(ctx, { trigger: 'host-done', jobId: comp.jobId, door: comp.doorName, date: comp.date, kind: 'done',
+    cleaner: comp.cleanerName, channel: 'email', to, status: r.status, provider: r.provider || null,
+    summary: msg.subject, error: r.error || r.note || '' });
+  ctx.saveStore();
+  return r;
+}
+function nowMinutesIn(tz) {
+  try {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+    return (+p.find(x => x.type === 'hour').value) * 60 + (+p.find(x => x.type === 'minute').value);
+  } catch { return null; }
+}
+/* Two hours before check-in, warn the host once about a same-day clean that
+   isn't marked done yet. Runs after each scheduled calendar check. */
+const LATE_WARN_MINUTES = 120;
+async function checkLateCleans(ctx, { fetchImpl = fetch } = {}) {
+  const settings = notificationSettings(ctx);
+  if (!settings.hostLate) return [];
+  const to = ownerEmailOf(ctx);
+  if (!isValidEmail(to)) return [];
+  const day = today(ctx);
+  const now = nowMinutesIn(tzOf(ctx));
+  if (now === null) return [];
+  const done = ctx.store.completions || {};
+  ctx.store.lateWarned ||= {};
+  const out = [];
+  for (const j of allJobs(ctx)) {
+    if (j.date !== day || j.kind !== 'sameday' || done[j.id] || ctx.store.lateWarned[j.id]) continue;
+    const [h, m] = String(j.to || '').split(':').map(Number);
+    if (!Number.isFinite(h)) continue;
+    const checkin = h * 60 + (m || 0);
+    if (now < checkin - LATE_WARN_MINUTES || now >= checkin) continue;
+    const msg = formatLateCleanEmail(j, { workspaceName: brandingFor(ctx).workspaceName, appUrl: appUrlFor(ctx) });
+    const r = await sendEmail({ to, ...msg }, { fetchImpl, dryRun: DRY }).catch(e => ({ ok: false, status: 'failed', error: e.message }));
+    ctx.store.lateWarned[j.id] = new Date().toISOString();
+    logNotification(ctx, { trigger: 'host-late', jobId: j.id, door: j.door, date: j.date, kind: 'late',
+      cleaner: j.who, channel: 'email', to, status: r.status, provider: r.provider || null,
+      summary: msg.subject, error: r.error || r.note || '' });
+    out.push({ jobId: j.id, status: r.status });
+  }
+  const keys = Object.keys(ctx.store.lateWarned);
+  if (keys.length > 200) for (const k of keys.slice(0, keys.length - 200)) delete ctx.store.lateWarned[k];
+  if (out.length) ctx.saveStore();
+  return out;
 }
 function currentMonthKey() {
   return new Date().toISOString().slice(0, 7);
@@ -702,6 +783,10 @@ async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
   ctx.store.changes = (ctx.store.changes || []).slice(0, 200);
   ctx.store.lastPoll = new Date().toISOString();
   ctx.saveStore();
+  if (scheduled) {
+    try { await checkLateCleans(ctx, { fetchImpl }); }
+    catch (e) { log('late clean check error:', e.message); }
+  }
   // Hosted accounts that turned on "send automatically" get new cleanings pushed
   // to Connecteam after each scheduled check. (Self-hosted keeps its own timer.)
   const ct = ctx.config.connecteam || {};
@@ -882,6 +967,34 @@ function shareIcs(ctx, sh) {
       `DESCRIPTION:${esc(
         (j.kind === 'sameday' ? `SAME-DAY — next guest arrives ${j.next}` : 'No rush — nobody arriving that day')
         + (j.who ? `\nCleaner: ${j.who}` : ''))}`,
+      'END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return L.join('\r\n');
+}
+/* The cleaner's own calendar feed: their cleanings for the next two months,
+   with the address as the location. Door codes and access notes stay on the
+   cleaner page only, not in a calendar that syncs to other services. */
+function cleanerIcs(ctx, c, pageUrl = '') {
+  const esc = v => String(v).replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const tz = tzOf(ctx);
+  const doors = new Map((ctx.config.doors || []).map(d => [d.id, d]));
+  const brand = brandingFor(ctx).workspaceName || 'Turn Board';
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Turn Board//EN', 'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH', 'X-WR-CALNAME:' + esc(`${brand} cleanings`),
+    'X-PUBLISHED-TTL:PT1H', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H'];
+  for (const j of jobsForCleaner(ctx, c.name, 60)) {
+    const d = j.date.replace(/-/g, '');
+    const addr = doors.get(j.doorId)?.address || '';
+    L.push('BEGIN:VEVENT', `UID:${esc(j.id)}@turnboard-c`, `DTSTAMP:${stamp}`,
+      `DTSTART;TZID=${tz}:${d}T${j.from.replace(':', '')}00`,
+      `DTEND;TZID=${tz}:${d}T${j.to.replace(':', '')}00`,
+      `SUMMARY:${esc('Clean ' + j.door + (j.kind === 'sameday' ? ' (same-day)' : ''))}`,
+      `LOCATION:${esc(addr || j.door)}`,
+      `DESCRIPTION:${esc(
+        (j.kind === 'sameday' ? `Same-day: next guest arrives ${j.to}` : 'No guest arriving that day')
+        + (pageUrl ? `\nChecklist and details: ${pageUrl}` : ''))}`,
       'END:VEVENT');
   }
   L.push('END:VCALENDAR');
@@ -1631,15 +1744,27 @@ const server = createServer(async (req, res) => {
           : null;
         const st = { ics, linen, failures: 0, lastOk: now, seenUids: null };
         const door = { id: key, name: u.name, who: u.who, cleaner: u.cleaner,
-          minutes: u.minutes, checkout: u.checkout, checkin: u.checkin };
+          minutes: u.minutes, checkout: u.checkout, checkin: u.checkin,
+          address: SAMPLE_PLACES[key]?.address || '', access: SAMPLE_PLACES[key]?.access || '' };
         doors.push({ ...door, ics, events: parseFeed(ics).length, failures: 0, lastOk: now, linen, checklist: [...DEFAULT_CHECKLIST] });
         jobs.push(...jobsFor(door, st, null));
       }
       jobs.sort((a, b) => a.date.localeCompare(b.date));
       const sampleCleaners = [
-        { name: 'Rosa M.', email: 'rosa@example.com', phone: '+15550101234', channels: ['email', 'sms'], notifyEnabled: true, link: '' },
-        { name: 'Ade K.', email: 'ade@example.com', phone: '', channels: ['email'], notifyEnabled: true, link: '' },
+        { name: 'Rosa M.', email: 'rosa@example.com', phone: '+15550101234', channels: ['email', 'sms'], notifyEnabled: true, link: '',
+          firstSeenAt: now, lastSeenAt: now },
+        { name: 'Ade K.', email: 'ade@example.com', phone: '', channels: ['email'], notifyEnabled: true, link: '',
+          firstSeenAt: null, lastSeenAt: null },
       ];
+      /* One finished clean, so the sample shows what a done turnover looks like. */
+      const sampleDone = {};
+      const doneJob = jobs.find(j => j.doorId === 'lakeview') || null;
+      if (doneJob) {
+        sampleDone[doneJob.id] = { jobId: doneJob.id, doorId: 'lakeview', doorName: doneJob.door, date: doneJob.date,
+          cleanerName: 'Ade K.', checklist: DEFAULT_CHECKLIST.map(label => ({ label, done: true })),
+          note: 'Left two spare towels in the hall closet.', photoDataUrl: SAMPLE_PHOTO, hasPhoto: true,
+          completedAt: now };
+      }
       const firstHarbour = jobs.find(j => j.doorId === 'harbour' && j.kind === 'sameday') || jobs[0];
       const sampleLog = firstHarbour ? [
         { id: 'sm1', at: now, trigger: 'auto', door: firstHarbour.door, date: firstHarbour.date, kind: firstHarbour.kind,
@@ -1650,7 +1775,7 @@ const server = createServer(async (req, res) => {
           summary: `[Same-Day Turn] ${firstHarbour.door} — ${firstHarbour.date} (${firstHarbour.from}–${firstHarbour.to})` },
       ] : [];
       return json(res, 200, { demo: true, hostedMode: HOSTED_MODE, lastPoll: now, doors, jobs,
-        completions: {},
+        completions: sampleDone,
         changes: [], cleaners: sampleCleaners, shares: [],
         notifications: { enabled: true, sameDayOnly: false, includeLinenNotes: true,
           providers: providerStatus(), log: sampleLog, notified: {} },
@@ -1712,6 +1837,8 @@ const server = createServer(async (req, res) => {
           smsConsent: Boolean(c.smsConsent),
           smsOptedOut: Boolean(c.smsOptOut || smsOptOutStore.isOptedOut(c.phone)),
           smsCleanerOptedIn: cleanerSmsOptedIn(c),
+          firstSeenAt: c.firstSeenAt || null,
+          lastSeenAt: c.lastSeenAt || null,
         })),
         shares: (ctx.config.shares || []).map(s => ({ id: s.id, name: s.name, link: `/s/${s.token}`,
           properties: s.properties || [], note: s.note || '' })),
@@ -1954,7 +2081,9 @@ const server = createServer(async (req, res) => {
             email: c.email || '', phone: c.phone || '', channels: normalizeChannels(c.channels),
             smsConsent: Boolean(c.smsConsent),
             smsCleanerOptedIn: cleanerSmsOptedIn(c),
-            smsOptedOut: Boolean(c.smsOptOut || smsOptOutStore.isOptedOut(c.phone)) })),
+            smsOptedOut: Boolean(c.smsOptOut || smsOptOutStore.isOptedOut(c.phone)),
+            notifyEnabled: c.notifyEnabled !== false,
+            firstSeenAt: c.firstSeenAt || null, lastSeenAt: c.lastSeenAt || null })),
           webhook: { on: !!(ctx.config.webhook && ctx.config.webhook.secret),
             path: ctx.config.webhook?.secret ? `/hooks/linen/${ctx.config.webhook.secret}` : null,
             signed: !!ctx.config.webhook?.hmacSecret },
@@ -2002,6 +2131,8 @@ const server = createServer(async (req, res) => {
         const fields = { name, ical: b.ical, client: cleanClient(b.client !== undefined ? b.client : door?.client), who: pick.name, cleaner: pick.name,
           minutes: Math.max(15, +b.minutes || 120), checkout: b.checkout || '11:00',
           checkin: b.checkin || '15:00', externalId: b.externalId || undefined,
+          address: cleanText(b.address !== undefined ? b.address : door?.address, 200).replace(/,?\s*\n\s*/g, ', '),
+          access: cleanText(b.access !== undefined ? b.access : door?.access, 600),
           checklist: b.checklist !== undefined ? normalizeChecklist(b.checklist) : (door?.checklist ? normalizeChecklist(door.checklist) : [...DEFAULT_CHECKLIST]) };
         if (door) Object.assign(door, fields);
         else { door = { id: freeId(ctx, slug(name)), ...fields }; ctx.config.doors.push(door); }
@@ -2149,6 +2280,8 @@ const server = createServer(async (req, res) => {
         if (b.enabled !== undefined) ctx.config.notifications.enabled = !!b.enabled;
         if (b.sameDayOnly !== undefined) ctx.config.notifications.sameDayOnly = !!b.sameDayOnly;
         if (b.includeLinenNotes !== undefined) ctx.config.notifications.includeLinenNotes = !!b.includeLinenNotes;
+        if (b.hostDone !== undefined) ctx.config.notifications.hostDone = !!b.hostDone;
+        if (b.hostLate !== undefined) ctx.config.notifications.hostLate = !!b.hostLate;
         if (b.replyTo !== undefined) {
           const rt = String(b.replyTo || '').trim();
           if (rt && !isValidEmail(rt)) {
@@ -2327,8 +2460,19 @@ const server = createServer(async (req, res) => {
 
     /* ---- Cleaner phone view (capability URL) ---- */
     if (url.pathname.startsWith('/c/')) {
-      const found = resolveCleanerToken(url.pathname.slice(3).replace(/\/$/, ''));
-      if (!found) return sendLinkNotFound(res, 'cleaner');
+      let ctok = url.pathname.slice(3).replace(/\/$/, '');
+      const wantsIcs = ctok.endsWith('.ics');
+      if (wantsIcs) ctok = ctok.slice(0, -4);
+      const found = resolveCleanerToken(ctok);
+      if (!found) {
+        if (wantsIcs) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('That link is not recognised.') }
+        return sendLinkNotFound(res, 'cleaner');
+      }
+      if (wantsIcs) {
+        res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8',
+          'Content-Disposition': 'inline; filename="my-cleanings.ics"', 'Cache-Control': 'no-cache' });
+        return res.end(cleanerIcs(found.ctx, found.cleaner, `${originOf(req)}/c/${ctok}`));
+      }
       const file = join(HERE, '..', 'cleaner.html');
       if (!existsSync(file)) { res.writeHead(500); return res.end('cleaner.html missing') }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -2346,8 +2490,14 @@ const server = createServer(async (req, res) => {
         const b = brandingFor(ctx);
         const completions = ctx.store.completions || {};
         const doorMap = new Map((ctx.config.doors || []).map(d => [d.id, d]));
+        /* The host's Cleaners page shows whether this link was ever opened. */
+        const nowIso = new Date().toISOString();
+        if (!c.firstSeenAt) { c.firstSeenAt = nowIso; c.lastSeenAt = nowIso; ctx.saveConfig(); }
+        else if (Date.now() - Date.parse(c.lastSeenAt || 0) > 60 * 60 * 1000) { c.lastSeenAt = nowIso; ctx.saveConfig(); }
         const jobs = jobsForCleaner(ctx, c.name, 13).map(j => ({
           ...j,
+          address: doorMap.get(j.doorId)?.address || '',
+          access: doorMap.get(j.doorId)?.access || '',
           checklist: normalizeChecklist(doorMap.get(j.doorId)?.checklist),
           // Kept whole: the cleaner page edits completions in place and must
           // resubmit the existing photo. This list covers today plus the next 13 days.
@@ -2365,13 +2515,14 @@ const server = createServer(async (req, res) => {
           consentText: SMS_CONSENT_TEXT,
           programUrl: '/sms',
         };
-        return json(res, 200, { cleaner: { name: c.name }, today: today(ctx), sms,
+        return json(res, 200, { cleaner: { name: c.name }, today: today(ctx), sms, calendarPath: `/c/${c.token}.ics`,
           branding: { workspaceName: b.workspaceName, accentColor: b.accentColor },
           jobs,
           doors: (ctx.config.doors || []).filter(d => sameName(d.cleaner || d.who, c.name) && !pausedDoorIds(ctx).has(d.id))
             .map(d => ({
               id: d.id,
               name: d.name,
+              address: d.address || '',
               checklist: normalizeChecklist(d.checklist),
               linen: (ctx.store.doors[d.id] || {}).linen || null,
             })) });
@@ -2473,11 +2624,13 @@ const server = createServer(async (req, res) => {
           photoDataUrl: rawPhoto,
           completedAt: new Date().toISOString(),
         };
+        const firstTime = !ctx.store.completions[jobId];
         ctx.store.completions[jobId] = completion;
         ctx.saveStore();
         recordCompletionBestEffort(ctx, completion);
         log(`completion: ${door.name} (${completion.date}) marked done by ${c.name}`);
-        return json(res, 200, { ok: true, completion });
+        const hostNote = firstTime ? await notifyHostDone(ctx, completion, { origin: originOf(req) }).catch(e => ({ ok: false, error: e.message })) : null;
+        return json(res, 200, { ok: true, completion, hostNotified: !!(hostNote && hostNote.ok) });
       }
       return json(res, 404, { error: 'not found' });
     }
@@ -2690,4 +2843,4 @@ if (has('--once')) {
   }
 }
 
-export { pollAll, pollDoor, allJobs, syncConnecteam, notifyForJob };
+export { pollAll, pollDoor, allJobs, syncConnecteam, notifyForJob, checkLateCleans };

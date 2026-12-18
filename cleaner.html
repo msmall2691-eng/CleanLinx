@@ -222,6 +222,35 @@ input[type=text]{border-radius:12px}
 .pick,.stuck{border-radius:12px}
 .done-thumb{border-radius:10px}
 footer{border-top:0}
+
+/* ===== Today first: one card per clean, everything for that clean inside it ===== */
+.day-lead{font-size:14.5px;color:var(--fg-2);margin:-4px 0 4px}
+.job.today{border-color:color-mix(in srgb,var(--ac) 35%,var(--rule));box-shadow:0 0 0 3px var(--ac-soft),var(--shadow)}
+.place{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--fg-2)}
+.place .addr{min-width:0;flex:1;overflow-wrap:anywhere}
+.dir{flex:0 0 auto;display:inline-flex;align-items:center;min-height:38px;padding:7px 12px;border-radius:999px;
+  border:1px solid var(--rule);background:var(--card);color:var(--ac);font-size:13.5px;font-weight:600;text-decoration:none}
+.dir:hover{background:var(--hover)}
+details.getin{margin-top:10px;border:1px solid var(--rule);border-radius:12px;background:var(--rail)}
+details.getin summary{cursor:pointer;list-style:none;padding:10px 13px;font-size:14px;font-weight:600;min-height:42px;display:flex;align-items:center}
+details.getin summary::-webkit-details-marker{display:none}
+details.getin summary::after{content:"Show";margin-left:auto;font-size:12.5px;font-weight:500;color:var(--fg-3)}
+details.getin[open] summary::after{content:"Hide"}
+details.getin .gi{padding:0 13px 12px;font-size:14px;line-height:1.5;white-space:pre-line;color:var(--fg)}
+.linrow{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--rule);font-size:14px;color:var(--fg-2)}
+.linrow b{color:var(--fg);font-weight:600}
+.linrow .btn-ghost{margin-left:auto;min-height:38px;padding:6px 12px}
+.lin-edit{margin-top:10px}
+.later{margin-top:12px;padding-top:10px;border-top:1px solid var(--rule);font-size:13.5px;color:var(--fg-3)}
+.chk-hd{font-size:13px;font-weight:600;color:var(--fg-2);margin:0 0 8px}
+.cal-card{border:1px solid var(--rule);border-radius:16px;padding:14px 16px;margin:28px 0 18px;background:var(--card);box-shadow:var(--shadow)}
+.cal-card h3{margin:0 0 4px;font-size:15px}
+.cal-card p{margin:0 0 12px;font-size:13.5px;color:var(--fg-2);line-height:1.5}
+.cal-acts{display:flex;gap:8px;flex-wrap:wrap}
+.cal-acts a,.cal-acts button{display:inline-flex;align-items:center;min-height:42px;padding:8px 14px;border-radius:10px;border:1px solid var(--rule);
+  background:var(--rail);color:var(--fg);font-size:14px;font-weight:500;text-decoration:none;cursor:pointer}
+.cal-acts a.primary{background:var(--ac);border-color:var(--ac);color:var(--ac-ink);font-weight:600}
+.sms-card{margin-top:0}
 </style>
 
 <div class="topbar">
@@ -408,6 +437,113 @@ async function setSms(optIn){
   smsBusy = false; render();
 }
 
+const mapsUrl = a => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(a);
+let linOpen = {}, calMsg = null;
+
+function compBlock(j){
+  const comp = j.completion, cd = initCompDraft(j), isOpen = !!compOpen[j.id];
+  const said = compMsg[j.id] ? `<div class="said ${compMsg[j.id].bad?"bad":""}">${esc(compMsg[j.id].text)}</div>` : "";
+  if(comp && !isOpen){
+    const doneCnt = (comp.checklist || []).filter(x => x.done).length, totCnt = (comp.checklist || []).length;
+    return `<div class="done-box">
+      <div class="done-hd">
+        <span class="done-stat">Done at ${esc(fmtClock(comp.completedAt))}</span>
+        <div style="display:flex;gap:6px">
+          <button class="btn-ghost" data-comp-toggle="${esc(j.id)}">Edit</button>
+          <button class="btn-ghost" data-comp-undo="${esc(j.id)}" data-door="${esc(j.doorId)}">Undo</button>
+        </div>
+      </div>
+      ${totCnt?`<div class="done-meta">Checklist: ${doneCnt} of ${totCnt} ticked</div>`:""}
+      ${comp.note?`<div class="done-meta">Note: ${esc(comp.note)}</div>`:""}
+      ${comp.photoDataUrl?`<img class="done-thumb" src="${esc(comp.photoDataUrl)}" alt="Your photo">`:""}
+      ${said}
+    </div>`;
+  }
+  // The checklist opens on the day of the clean, right inside today's card.
+  if(j.date > data.today && !comp) return `<div class="later">The checklist opens on the day.</div>`;
+  return `<div class="chk-panel">
+    <p class="chk-hd">Checklist</p>
+    <div class="chk-list">
+      ${cd.checklist.map((item, idx) => `<label class="chk-item ${item.done?"checked":""}">
+        <input type="checkbox" data-chk-job="${esc(j.id)}" data-chk-idx="${idx}" ${item.done?"checked":""}>
+        <span>${esc(item.label)}</span>
+      </label>`).join("")}
+    </div>
+    <input type="text" data-comp-note="${esc(j.id)}" value="${esc(cd.note)}"
+      placeholder="Note for your host (optional)" autocomplete="off">
+    <div class="photo-row">
+      <label class="photo-lbl">
+        ${cd.photoDataUrl ? "Change photo" : "Add a photo (optional)"}
+        <input type="file" accept="image/*" capture="environment" data-comp-photo="${esc(j.id)}">
+      </label>
+      ${cd.photoDataUrl ? `<button class="btn-ghost" type="button" data-comp-rmphoto="${esc(j.id)}">Remove photo</button>` : ""}
+    </div>
+    ${cd.photoDataUrl ? `<img class="done-thumb" src="${esc(cd.photoDataUrl)}" alt="Photo preview">` : ""}
+    <div class="act-row">
+      <button class="save" style="flex:1;margin-top:0" data-comp-submit="${esc(j.id)}" data-door="${esc(j.doorId)}" data-date="${esc(j.date)}">Mark clean done</button>
+      ${comp?`<button class="btn-ghost" type="button" data-comp-toggle="${esc(j.id)}">Cancel</button>`:""}
+    </div>
+    ${said}
+  </div>`;
+}
+
+function linenBlock(d, key){
+  if(!d) return "";
+  const L = d.linen || {}, dr = draft[d.id], cur = OPTS.find(o => o.s === L.status);
+  const open = !!linOpen[key];
+  const said = msg[d.id] ? `<div class="said ${msg[d.id].bad?"bad":""}">${esc(msg[d.id].text)}</div>` : "";
+  let h = `<div class="linrow"><span>Linen: ${cur ? `<b>${esc(cur.t)}</b>${L.where?` (${esc(L.where)})`:""}` : "no update yet"}</span>
+    <button class="btn-ghost" type="button" data-lin-toggle="${esc(key)}">${open ? "Close" : "Update"}</button></div>`;
+  if(open){
+    h += `<div class="lin-edit"><div class="opts">
+        ${OPTS.map(o=>`<button class="opt" data-door="${esc(d.id)}" data-s="${o.s}"
+          aria-pressed="${dr.status===o.s}"><span class="ic"></span>
+          <span>${esc(o.t)}<br><span style="font-size:13px;font-weight:400;color:var(--fg-2)">${esc(o.h)}</span></span>
+        </button>`).join("")}
+      </div>
+      ${dr.status==="offsite"||dr.status==="dirtyout"
+        ? `<input type="text" data-where="${esc(d.id)}" value="${esc(dr.where)}"
+             placeholder="Which laundromat or place?" autocomplete="off">
+           <input type="text" data-note="${esc(d.id)}" value="${esc(dr.note)}"
+             placeholder="Ticket number or how many sets (optional)" autocomplete="off">` : ""}
+      <button class="save" data-save="${esc(d.id)}" data-key="${esc(key)}" ${dr.status?"":"disabled"}>Save linen update</button></div>`;
+  }
+  return h + said;
+}
+
+function jobCard(j){
+  const door = (data.doors || []).find(d => d.id === j.doorId);
+  const address = j.address || door?.address || "";
+  const isToday = j.date === data.today;
+  return `<div class="job${isToday?" today":""}"><div class="top"><span class="nm">${esc(j.door)}</span>
+      <span class="when">${esc(whenTxt(j))}</span></div>
+    <div class="sub">Takes about ${esc(dur(j.minutes))}</div>
+    <div class="${j.kind==="sameday"?"urg-hot":"urg-calm"}">${esc(nextTxt(j))}</div>
+    ${address?`<div class="place"><span class="addr">${esc(address)}</span><a class="dir" href="${esc(mapsUrl(address))}" target="_blank" rel="noopener">Directions</a></div>`:""}
+    ${j.access?`<details class="getin"${isToday?" open":""}><summary>Getting in</summary><div class="gi">${esc(j.access)}</div></details>`:""}
+    ${j.linenPick?`<div class="pick"><b>Collect clean linen first</b>${esc(j.linenPick)}</div>`:""}
+    ${j.linenStuck?`<div class="stuck"><b>No clean linen staged</b>Dirty went out and clean isn't back. Check before you go.</div>`:""}
+    ${compBlock(j)}
+    ${linenBlock(door, j.id)}
+  </div>`;
+}
+
+function calCard(){
+  if(!data.calendarPath) return "";
+  const https = location.origin + data.calendarPath;
+  const webcal = https.replace(/^https?:/, "webcal:");
+  const google = "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(webcal);
+  return `<div class="cal-card"><h3>Add your cleanings to your calendar</h3>
+    <p>Your phone's calendar shows each clean and keeps itself up to date when bookings change.</p>
+    <div class="cal-acts">
+      <a class="primary" href="${esc(webcal)}">iPhone or Mac calendar</a>
+      <a href="${esc(google)}" target="_blank" rel="noopener">Google Calendar</a>
+      <button type="button" id="calCopy">Copy link</button>
+    </div>
+    ${calMsg?`<div class="said ${calMsg.bad?"bad":""}">${esc(calMsg.text)}</div>`:""}
+  </div>`;
+}
+
 function render(){
   if(data.branding){
     if(data.branding.workspaceName){
@@ -420,106 +556,43 @@ function render(){
     }
   }
   el("#who").textContent = data.cleaner.name;
-  el("#when").textContent = dowS(data.today) + ", " + md(data.today) + " · Your next two weeks";
+  const jobs = data.jobs || [];
+  const todays = jobs.filter(j => j.date <= data.today);
+  const later = jobs.filter(j => j.date > data.today);
+  el("#when").textContent = dowS(data.today) + ", " + md(data.today) + " · " +
+    (jobs.length ? `${jobs.length} cleaning${jobs.length===1?"":"s"} in the next two weeks` : "Your next two weeks");
 
-  const by = {};
-  for(const j of data.jobs) (by[j.date] = by[j.date] || []).push(j);
-  const dates = Object.keys(by).sort();
-
-  let h = smsCard();
-  if(!dates.length){
-    h += `<div class="none">Nothing booked in the next two weeks.</div>`;
-  } else for(const date of dates){
-    h += `<h2 class="sec">${esc(dayLabel(date))}</h2>`;
-    for(const j of by[date]){
-      const comp = j.completion;
-      const cd = initCompDraft(j);
-      const isOpen = !!compOpen[j.id];
-      const doneCnt = (comp?.checklist || []).filter(x => x.done).length;
-      const totCnt = (comp?.checklist || []).length;
-      let compHtml = "";
-      if(comp && !isOpen){
-        compHtml = `<div class="done-box">
-          <div class="done-hd">
-            <span class="done-stat">Done · ${esc(fmtClock(comp.completedAt))}</span>
-            <div style="display:flex;gap:6px">
-              <button class="btn-ghost" data-comp-toggle="${esc(j.id)}">Edit</button>
-              <button class="btn-ghost" data-comp-undo="${esc(j.id)}" data-door="${esc(j.doorId)}">Undo</button>
-            </div>
-          </div>
-          ${totCnt?`<div class="done-meta">Checklist: ${doneCnt}/${totCnt} completed</div>`:""}
-          ${comp.note?`<div class="done-meta">Note: ${esc(comp.note)}</div>`:""}
-          ${comp.photoDataUrl?`<img class="done-thumb" src="${esc(comp.photoDataUrl)}" alt="Proof photo">`:""}
-          ${compMsg[j.id]?`<div class="said ${compMsg[j.id].bad?"bad":""}">${esc(compMsg[j.id].text)}</div>`:""}
-        </div>`;
-      } else if(!isOpen){
-        compHtml = `<div class="done-box">
-          <div class="act-row">
-            <button class="btn-ghost" data-comp-toggle="${esc(j.id)}" style="width:100%;font-weight:600;color:var(--fg)">Open checklist &amp; mark clean complete</button>
-          </div>
-          ${compMsg[j.id]?`<div class="said ${compMsg[j.id].bad?"bad":""}">${esc(compMsg[j.id].text)}</div>`:""}
-        </div>`;
-      } else {
-        compHtml = `<div class="chk-panel">
-          <div class="chk-list">
-            ${cd.checklist.map((item, idx) => `<label class="chk-item ${item.done?"checked":""}">
-              <input type="checkbox" data-chk-job="${esc(j.id)}" data-chk-idx="${idx}" ${item.done?"checked":""}>
-              <span>${esc(item.label)}</span>
-            </label>`).join("")}
-          </div>
-          <input type="text" data-comp-note="${esc(j.id)}" value="${esc(cd.note)}"
-            placeholder="Optional note for host (e.g. broken glass, low detergent)" autocomplete="off">
-          <div class="photo-row">
-            <label class="photo-lbl">
-              ${cd.photoDataUrl ? "Change proof photo" : "Attach proof photo (optional)"}
-              <input type="file" accept="image/*" capture="environment" data-comp-photo="${esc(j.id)}">
-            </label>
-            ${cd.photoDataUrl ? `<button class="btn-ghost" type="button" data-comp-rmphoto="${esc(j.id)}">Remove photo</button>` : ""}
-          </div>
-          ${cd.photoDataUrl ? `<img class="done-thumb" src="${esc(cd.photoDataUrl)}" alt="Proof photo preview">` : ""}
-          <div class="act-row">
-            <button class="save" style="flex:1;margin-top:0" data-comp-submit="${esc(j.id)}" data-door="${esc(j.doorId)}" data-date="${esc(j.date)}">Mark clean complete</button>
-            <button class="btn-ghost" type="button" data-comp-toggle="${esc(j.id)}">Cancel</button>
-          </div>
-          ${compMsg[j.id]?`<div class="said ${compMsg[j.id].bad?"bad":""}">${esc(compMsg[j.id].text)}</div>`:""}
-        </div>`;
-      }
-      h += `<div class="job"><div class="top"><span class="nm">${esc(j.door)}</span>
-        <span class="when">${esc(whenTxt(j))}</span></div>
-        <div class="sub">Takes about ${esc(dur(j.minutes))}</div>
-        <div class="${j.kind==="sameday"?"urg-hot":"urg-calm"}">${esc(nextTxt(j))}</div>
-        ${j.linenPick?`<div class="pick"><b>Collect clean linen first</b>${esc(j.linenPick)}</div>`:""}
-        ${j.linenStuck?`<div class="stuck"><b>No clean linen staged</b>Dirty went out and clean isn't back. Check before you go.</div>`:""}
-        ${compHtml}
-      </div>`;
+  let h = `<h2 class="sec">Today</h2>`;
+  if(todays.length){
+    for(const j of todays) h += jobCard(j);
+  }else{
+    const nx = later[0];
+    h += `<div class="none">Nothing to clean today.${nx?`<br>Next: ${esc(dayLabel(nx.date))}, ${esc(nx.door)}.`:""}</div>`;
+  }
+  if(later.length){
+    const by = {};
+    for(const j of later) (by[j.date] = by[j.date] || []).push(j);
+    for(const date of Object.keys(by).sort()){
+      h += `<h2 class="sec">${esc(dayLabel(date))}</h2>`;
+      for(const j of by[date]) h += jobCard(j);
     }
+  }else if(!todays.length){
+    h = `<div class="none">Nothing booked in the next two weeks.</div>`;
   }
 
-  h += `<h2 class="sec">Linen handoff</h2>`;
-  for(const d of data.doors){
-    const L = d.linen || {}, dr = draft[d.id];
-    const cur = OPTS.find(o => o.s === L.status);
-    h += `<div class="lin"><div class="nm">${esc(d.name)}</div>
-      <div class="now">${cur ? `Current status: <em>${esc(cur.t)}</em>${L.where?` — ${esc(L.where)}`:""}${L.at?` · ${esc(L.at.slice(0,10))}`:""}`
-        : "No linen update recorded yet."}</div>
-      <div class="opts">
-        ${OPTS.map(o=>`<button class="opt" data-door="${esc(d.id)}" data-s="${o.s}"
-          aria-pressed="${dr.status===o.s}"><span class="ic"></span>
-          <span>${esc(o.t)}<br><span style="font-size:13px;font-weight:400;color:var(--fg-2)">${esc(o.h)}</span></span>
-        </button>`).join("")}
-      </div>
-      ${dr.status==="offsite"||dr.status==="dirtyout"
-        ? `<input type="text" data-where="${esc(d.id)}" value="${esc(dr.where)}"
-             placeholder="Which laundromat or location?" autocomplete="off">
-           <input type="text" data-note="${esc(d.id)}" value="${esc(dr.note)}"
-             placeholder="Ticket number, number of sets (optional)" autocomplete="off">` : ""}
-      <button class="save" data-save="${esc(d.id)}" ${dr.status?"":"disabled"}>Save update</button>
-      ${msg[d.id]?`<div class="said ${msg[d.id].bad?"bad":""}">${esc(msg[d.id].text)}</div>`:""}
-    </div>`;
+  // Linen for a property with no clean in the next two weeks still needs a place to report it.
+  const withJobs = new Set(jobs.map(j => j.doorId));
+  const idle = (data.doors || []).filter(d => !withJobs.has(d.id));
+  if(idle.length){
+    h += `<h2 class="sec">Linen at your other properties</h2>`;
+    for(const d of idle) h += `<div class="lin"><div class="nm">${esc(d.name)}</div>${linenBlock(d, "door:"+d.id)}</div>`;
   }
+
+  h += calCard();
+  h += smsCard();
   el("#app").innerHTML = h;
   applyTheme();
-  el("#foot").textContent = "Saved straight to the schedule so whoever cleans next sees it immediately.";
+  el("#foot").textContent = "Your host sees this as soon as you save.";
   wire();
 }
 
@@ -528,6 +601,15 @@ function wire(){
   const sa=document.getElementById("smsAgree"); if(sa) sa.onchange=()=>{ smsAgree=sa.checked; render(); };
   const so=document.getElementById("smsOn"); if(so) so.onclick=()=>setSms(true);
   const sf=document.getElementById("smsOff"); if(sf) sf.onclick=()=>setSms(false);
+  document.querySelectorAll("[data-lin-toggle]").forEach(b => b.onclick = () => {
+    const k = b.dataset.linToggle; linOpen[k] = !linOpen[k]; render();
+  });
+  const cc=document.getElementById("calCopy"); if(cc) cc.onclick = async () => {
+    const url = location.origin + data.calendarPath;
+    try{ await navigator.clipboard.writeText(url); calMsg = { text:"Link copied. Paste it into your calendar app's \"Add by URL\" option." }; }
+    catch{ calMsg = { text: url }; }
+    render();
+  };
   document.querySelectorAll("[data-comp-toggle]").forEach(b => b.onclick = () => {
     const id = b.dataset.compToggle;
     compOpen[id] = !compOpen[id];
@@ -571,11 +653,12 @@ function wire(){
         method:"POST", headers:{"Content-Type":"application/json"},
         body: JSON.stringify({ jobId:id, doorId, date, completed:true, checklist:cd.checklist, note:cd.note, photoDataUrl:cd.photoDataUrl })
       });
-      if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error || ("HTTP "+r.status));
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.error || ("HTTP "+r.status));
       compOpen[id] = false;
       delete compDraft[id];
       await load();
-      compMsg[id] = { text:"Marked done. Your host sees it in Turn Board." };
+      compMsg[id] = { text: d.hostNotified ? "Marked done. Your host has been told." : "Marked done. Your host sees it in Turn Board." };
     }catch(e){
       compMsg[id] = { text:"Couldn't save: "+e.message, bad:true };
     }
@@ -593,7 +676,7 @@ function wire(){
       if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error || ("HTTP "+r.status));
       delete compDraft[id];
       await load();
-      compMsg[id] = { text:"Marked incomplete" };
+      compMsg[id] = { text:"Marked not done." };
     }catch(e){
       compMsg[id] = { text:"Couldn't undo: "+e.message, bad:true };
     }
@@ -616,7 +699,8 @@ function wire(){
         body: JSON.stringify({ doorId:id, status:dr.status, where:dr.where, note:dr.note }) });
       if(!r.ok) throw new Error((await r.json().catch(()=>({}))).error || ("HTTP "+r.status));
       await load();
-      msg[id] = { text:"Saved — thank you" };
+      if(b.dataset.key) linOpen[b.dataset.key] = false;
+      msg[id] = { text:"Saved. Thank you." };
     }catch(e){ msg[id] = { text:"Didn't save: "+e.message, bad:true } }
     render();
     setTimeout(()=>{ delete msg[id]; if(data) render() }, 4000);

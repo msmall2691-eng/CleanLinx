@@ -111,7 +111,8 @@ export const SAMPLE_UNITS = {
     checkin: '15:00',
     /* A second cleaner, so the board has more than one person's day to weigh. */
     events: (b) => [
-      stay('ll-1', -2, 3, b),
+      stay('ll-0', -3, 3, b),     // out today: the sample's one finished clean
+      stay('ll-1', 1, 2, b),
       stay('ll-2', 4, 3, b),
       stay('ll-3', 8, 2, b),      // out day 10
       stay('ll-4', 10, 4, b),     // in day 10  -> same-day turn
