@@ -74,6 +74,36 @@ import {
   storeJsonForSql,
 } from './pg-store.js';
 
+// A styled page for cleaner (/c/) and shared schedule (/s/) links that no longer
+// work, usually because the host made a new link. Matches the Blue glow look.
+function sendLinkNotFound(res, kind) {
+  const what = kind === 'cleaner' ? 'cleaning schedule' : 'shared schedule';
+  res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  return res.end('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+    + '<meta name="robots" content="noindex"><title>Link not active · Turn Board</title>'
+    + '<link rel="icon" href="/favicon-v2-32.png" type="image/png">'
+    + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">'
+    + '<style>:root{color-scheme:light}*{box-sizing:border-box}'
+    + 'body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;'
+    + 'font:15px/1.55 "Geist",system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f172a;'
+    + 'background:#f6f7f9 radial-gradient(60rem 30rem at 50% -10%,rgba(37,99,235,.10),transparent 70%)}'
+    + '.card{width:100%;max-width:420px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;'
+    + 'padding:28px 26px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 32px -12px rgba(37,99,235,.18)}'
+    + '.mark{width:40px;height:40px;border-radius:11px;background:#2563eb;display:grid;place-items:center;margin-bottom:18px}'
+    + 'h1{font-size:20px;line-height:1.3;font-weight:600;letter-spacing:-.01em;margin:0 0 8px}'
+    + 'p{margin:0 0 10px;color:#475569}p.small{font-size:13px;color:#64748b;margin:16px 0 0}'
+    + 'a{color:#2563eb;text-decoration:none;font-weight:500}a:hover{text-decoration:underline}</style></head>'
+    + '<body><main class="card">'
+    + '<div class="mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>'
+    + '<h1>This link isn\'t active anymore</h1>'
+    + `<p>This ${what} link may have been replaced with a new one.</p>`
+    + '<p>Ask the host who sent it for the latest link.</p>'
+    + '<p class="small"><a href="/">Turn Board</a> · turnover schedules for short-term rentals</p>'
+    + '</main></body></html>');
+}
+
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > -1 ? process.argv[i + 1] : d };
 const has = k => process.argv.includes(k);
@@ -2228,7 +2258,10 @@ const server = createServer(async (req, res) => {
       const wantsIcs = tok.endsWith('.ics');
       if (wantsIcs) tok = tok.slice(0, -4);
       const found = resolveShareToken(tok);
-      if (!found) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('That link is not recognised.') }
+      if (!found) {
+        if (wantsIcs) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('That link is not recognised.') }
+        return sendLinkNotFound(res, 'share');
+      }
       if (wantsIcs) {
         res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8',
           'Content-Disposition': `inline; filename="${(found.share.name || 'cleaning').replace(/[^a-z0-9]+/gi, '-')}.ics"`,
@@ -2295,7 +2328,7 @@ const server = createServer(async (req, res) => {
     /* ---- Cleaner phone view (capability URL) ---- */
     if (url.pathname.startsWith('/c/')) {
       const found = resolveCleanerToken(url.pathname.slice(3).replace(/\/$/, ''));
-      if (!found) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('unknown link') }
+      if (!found) return sendLinkNotFound(res, 'cleaner');
       const file = join(HERE, '..', 'cleaner.html');
       if (!existsSync(file)) { res.writeHead(500); return res.end('cleaner.html missing') }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
