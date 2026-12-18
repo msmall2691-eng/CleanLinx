@@ -24,7 +24,7 @@
 <link rel="dns-prefetch" href="https://fonts.gstatic.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,450;14..32,500;14..32,550;14..32,600;14..32,700;14..32,800&family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@500;600;700&subset=latin&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,450;14..32,500;14..32,550;14..32,600;14..32,700;14..32,800&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500..800&subset=latin&display=swap">
 <style>
 /* Notion-inspired workspace: crisp paper canvas, calm warm-neutral sidebar,
    hairline 1px structure, unboxed inline metadata, and clear turnover urgency. */
@@ -1164,7 +1164,7 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 
 /* === Landing: schedule-first hero (plain, product-led) === */
 .land-canvas{animation:none!important;background:var(--bg)!important;background-size:auto!important}
-.land h1,.land h2,.land h3{font-family:"Schibsted Grotesk",Inter,system-ui,sans-serif}
+.land h1,.land h2,.land h3{font-family:"Plus Jakarta Sans",Inter,system-ui,sans-serif}
 .tb-top{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;align-items:end;padding:72px 0 36px;text-align:left}
 .tb-top h1{font-size:clamp(38px,5.2vw,68px);font-weight:700;letter-spacing:-.035em;line-height:1.02;color:var(--fg);margin:0}
 .tb-top p{font-size:17px;line-height:1.6;color:var(--fg2);margin:0 0 22px;max-width:44ch}
@@ -1198,6 +1198,48 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 :root[data-theme="dark"] .tb-bar.tight{background:#3a2c14;color:#f0c27a}
 :root[data-theme="dark"] .tb-bar.open{background:repeating-linear-gradient(135deg,#232323 0 6px,#1c1c1c 6px 12px);color:#a3a3a3;border-color:#3a3a3a}
 :root[data-theme="dark"] .tb-bar i{background:rgba(0,0,0,.35)}
+/* === Landing: heading weights, soft hero background, app video, site pages (Dec 18) === */
+.tb-top h1{font-weight:750;letter-spacing:-.04em;line-height:1.0}
+.land-sec-hd h2,.land-page-hd h1{font-weight:750;letter-spacing:-.035em}
+/* Soft hero background: faint grid that fades out, and a light accent glow. No movement. */
+.tb-hero{position:relative;isolation:isolate}
+.tb-hero::before{content:"";position:absolute;inset:-40px -60px 0;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(var(--rule) 1px,transparent 1px),linear-gradient(90deg,var(--rule) 1px,transparent 1px);
+  background-size:44px 44px;
+  -webkit-mask-image:radial-gradient(ellipse 70% 60% at 50% 20%,#000 0%,transparent 75%);
+          mask-image:radial-gradient(ellipse 70% 60% at 50% 20%,#000 0%,transparent 75%);opacity:.7}
+.tb-hero::after{content:"";position:absolute;z-index:-1;pointer-events:none;top:-80px;right:-40px;width:560px;height:420px;max-width:100%;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--ac) 16%,transparent),transparent);filter:blur(8px)}
+/* App video in a simple browser frame */
+.land-video{margin-bottom:88px}
+.land-video-frame{max-width:960px;margin:0 auto;border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:var(--surface);
+  box-shadow:0 1px 2px rgba(15,23,42,.05),0 24px 60px -28px rgba(15,23,42,.28)}
+.land-video-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--rule);background:var(--sunk)}
+.land-video-bar i{width:9px;height:9px;border-radius:50%;background:var(--rule-strong)}
+.land-video-bar span{margin-left:10px;font-size:12px;color:var(--fg3)}
+.land-video-frame video,.land-video-frame img{display:block;width:100%;height:auto;aspect-ratio:1200/750;background:var(--sunk);object-fit:cover}
+.land-video-frame img{display:none}
+@media (prefers-reduced-motion:reduce){.land-video-frame video{display:none}.land-video-frame img{display:block}}
+/* Site pages: Home, How it works, Pricing, FAQ */
+.land-nav{display:flex;gap:4px;padding:14px 0 10px;border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none}
+.land-nav::-webkit-scrollbar{display:none}
+.land-nav a{flex:none;font-size:14px;color:var(--fg2);text-decoration:none;padding:7px 12px;border-radius:8px;white-space:nowrap}
+.land-nav a:hover{background:var(--hover);color:var(--fg)}
+.land-nav a[aria-current="page"]{color:var(--fg);font-weight:600;background:var(--sunk)}
+.land-nav a:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.land-page-hd{padding-top:56px}
+.land-page-hd h1{font-size:clamp(32px,4.2vw,44px);color:var(--fg);margin:0 0 12px;line-height:1.1}
+.land h1[tabindex="-1"]:focus{outline:none}
+/* FAQ */
+.land-faq{max-width:720px;margin:0 auto 88px;display:grid;gap:10px}
+.land-faq details{border:1px solid var(--rule);border-radius:12px;background:var(--surface);padding:0 18px}
+.land-faq summary{cursor:pointer;list-style:none;padding:16px 0;font-weight:600;color:var(--fg);display:flex;justify-content:space-between;gap:12px}
+.land-faq summary::-webkit-details-marker{display:none}
+.land-faq summary::after{content:"+";color:var(--fg3);font-weight:400;font-size:18px;line-height:1}
+.land-faq details[open] summary::after{content:"–"}
+.land-faq summary:focus-visible{outline:2px solid var(--ac);outline-offset:4px;border-radius:6px}
+.land-faq p{margin:0 0 16px;color:var(--fg2);line-height:1.65}
+@media (max-width:760px){.tb-hero::after{width:300px;height:260px}.land-page-hd{padding-top:36px}.land-video,.land-faq{margin-bottom:56px}}
 :root[data-theme="dark"] .tb-sh>div{background:#1f1f1f}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]) .tb-bar.ok{background:#16332a;color:#8fd6b5}
@@ -1719,6 +1761,11 @@ try{ dismissedSetup = localStorage.getItem("tb-setup-dismissed")==="1" }catch{}
 const authForm={name:"",email:"",password:""};
 const resetForm={email:"",password:"",token:resetToken};
 const DEMO=CLEAN_PATH==="/demo";
+/* Public site pages shown before sign-in: [key, path, label] */
+const LAND_PAGES=[["home","/","Home"],["how","/how-it-works","How it works"],["pricing","/pricing","Pricing"],["faq","/faq","FAQ"]];
+const landPageFor=p=>(LAND_PAGES.find(x=>x[1]===p)||LAND_PAGES[0])[0];
+const BASE_TITLE=document.title;
+let landPage=landPageFor(CLEAN_PATH);
 let previewSample=false;
 const TODAY=new Date().toISOString().slice(0,10);
 const TOMORROW=new Date(noon(TODAY)+864e5).toISOString().slice(0,10);
@@ -3377,11 +3424,29 @@ function pageLogin(){
   const brandTitle=domainBrand?.workspaceName || "Turn Board";
   const priceLabel=billingState?.priceLabel || "$19/mo";
 
+  const landLabel=(LAND_PAGES.find(x=>x[0]===landPage)||[])[2];
+  document.title=hostedMode && authView==="landing" && landPage!=="home" && landLabel ? `${landLabel} · Turn Board` : BASE_TITLE;
   if(hostedMode && authView==="landing"){
     setTopbar("",
       `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
        <button class="btn sm" data-auth-view="signup">Get started free</button>`);
-    return `<div class="land-canvas" role="main"><div class="land">
+    const navHtml=`<nav class="land-nav" aria-label="Site pages">${LAND_PAGES.map(([k,p,t])=>`<a href="${p}" data-land-go="${k}"${landPage===k?' aria-current="page"':""}>${t}</a>`).join("")}</nav>`;
+    const footHtml=`
+      <footer class="land-foot" role="contentinfo">
+        <span>Turn Board · Short-term rental turnover scheduling</span>
+        <div class="land-foot-links">
+          <a href="/how-it-works" data-land-go="how">How it works</a>
+          <a href="/pricing" data-land-go="pricing">Pricing</a>
+          <a href="/faq" data-land-go="faq">FAQ</a>
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Service</a>
+          <a href="/login">Sign in</a>
+        </div>
+      </footer>
+`;
+    const pages={
+      home:`
+      <div class="tb-hero">
       <div class="tb-top" aria-label="Hero">
         <h1>Your bookings, turned into a cleaning schedule.</h1>
         <div>
@@ -3404,6 +3469,7 @@ function pageLogin(){
         <div class="tb-legend" aria-hidden="true"><span class="l1">Time to clean</span><span class="l2">Tight turn, under 4 hours</span><span class="l3">Checkout with no guest after</span></div>
       </div>
 
+      </div>
       <div class="land-sec-hd land-reveal" aria-label="Features">
         <h2>Everything you need to manage turnovers</h2>
         <p>From calendar sync to cleaner alerts, Turn Board handles the scheduling so you can focus on your guests.</p>
@@ -3427,7 +3493,50 @@ function pageLogin(){
         </div>
       </div>
 
-      ${landPreview()}
+      <section class="land-video land-reveal" aria-label="See Turn Board in action">
+        <div class="land-sec-hd">
+          <h2>See it in action</h2>
+          <p>A short look at the real app with sample rentals.</p>
+        </div>
+        <div class="land-video-frame">
+          <div class="land-video-bar" aria-hidden="true"><i></i><i></i><i></i><span>turn-board.app</span></div>
+          <video src="/app-tour.mp4" poster="/app-tour-poster.jpg" autoplay muted loop playsinline preload="metadata" width="1200" height="750" aria-label="Short silent recording of the Turn Board app: the schedule, the list of cleanings, properties and cleaner alerts"></video>
+          <img src="/app-tour-poster.jpg" alt="The Turn Board schedule with sample rentals" width="1200" height="750" loading="lazy" decoding="async">
+        </div>
+      </section>
+
+      <div class="lm-stats land-stagger">
+        <div class="land-feat"><b>2 min</b><span>to connect your first calendar</span></div>
+        <div class="land-feat"><b>30 min</b><span>between automatic calendar checks</span></div>
+        <div class="land-feat"><b>25</b><span>free cleaner emails every month</span></div>
+      </div>
+
+      <div class="land-mid-cta land-reveal-scale">
+        <h2>Ready to simplify your turnovers?</h2>
+        <p>Set up in under 2 minutes. Paste your calendar link and you're live.</p>
+        <div class="land-cta">
+          <button class="btn" data-auth-view="signup">Get started free</button>
+          <button class="btn-secondary" data-auth-view="login">Sign in</button>
+        </div>
+      </div>
+
+      <div class="land-capture land-reveal" aria-label="Stay updated">
+        <h3>Not ready to sign up yet?</h3>
+        <p>Get tips on managing Airbnb turnovers and product updates — no spam, unsubscribe anytime.</p>
+        <form class="land-capture-form" id="landCaptureForm" aria-label="Email signup">
+          <label for="landCaptureEmail" class="sr-only">Email address</label>
+          <input type="email" id="landCaptureEmail" placeholder="you@example.com" required autocomplete="email" aria-required="true">
+          <button type="submit" class="btn">Subscribe</button>
+        </form>
+        <div class="land-capture-ok" id="landCaptureOk" role="status" aria-live="polite">Thanks! We'll be in touch.</div>
+      </div>
+
+`,
+      how:`
+      <div class="land-sec-hd land-page-hd">
+        <h1>How Turn Board works</h1>
+        <p>From calendar link to a cleaner who knows where to be.</p>
+      </div>
 
       <div class="land-split land-reveal-left">
         <div class="land-split-text">
@@ -3507,31 +3616,6 @@ function pageLogin(){
         </div>
       </div>
 
-      <div class="lm-stats land-stagger">
-        <div class="land-feat"><b>2 min</b><span>to connect your first calendar</span></div>
-        <div class="land-feat"><b>30 min</b><span>between automatic calendar checks</span></div>
-        <div class="land-feat"><b>25</b><span>free cleaner emails every month</span></div>
-      </div>
-
-      <div class="land-logos land-reveal">
-        <p>Works with your existing calendars</p>
-        <div class="land-logos-row">
-          <span><svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" stroke="currentColor" stroke-width="1.5"/><path d="M14 7v7h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Airbnb</span>
-          <span><svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" stroke="currentColor" stroke-width="1.5"/><path d="M9 14l3 3 7-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Vrbo</span>
-          <span><svg viewBox="0 0 28 28" fill="none"><rect x="4" y="6" width="20" height="18" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 11h20M9 3v5M19 3v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Google Calendar</span>
-          <span><svg viewBox="0 0 28 28" fill="none"><rect x="4" y="6" width="20" height="18" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 11h20M9 3v5M19 3v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Apple Calendar</span>
-        </div>
-      </div>
-
-      <div class="land-mid-cta land-reveal-scale">
-        <h2>Ready to simplify your turnovers?</h2>
-        <p>Set up in under 2 minutes. Paste your calendar link and you're live.</p>
-        <div class="land-cta">
-          <button class="btn" data-auth-view="signup">Get started free</button>
-          <button class="btn-secondary" data-auth-view="login">Sign in</button>
-        </div>
-      </div>
-
       <div class="land-sec-hd land-reveal" id="cleaners">
         <h2>Run a cleaning business? It works for you too.</h2>
         <p>Cleaners use Turn Board to see every client's turnovers in one place — no host account needed.</p>
@@ -3554,8 +3638,29 @@ function pageLogin(){
         </div>
       </div>
 
-      <div class="land-sec-hd land-reveal">
-        <h2>Simple, transparent pricing</h2>
+      <div class="land-logos land-reveal">
+        <p>Works with your existing calendars</p>
+        <div class="land-logos-row">
+          <span><svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" stroke="currentColor" stroke-width="1.5"/><path d="M14 7v7h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Airbnb</span>
+          <span><svg viewBox="0 0 28 28" fill="none"><circle cx="14" cy="14" r="13" stroke="currentColor" stroke-width="1.5"/><path d="M9 14l3 3 7-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Vrbo</span>
+          <span><svg viewBox="0 0 28 28" fill="none"><rect x="4" y="6" width="20" height="18" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 11h20M9 3v5M19 3v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Google Calendar</span>
+          <span><svg viewBox="0 0 28 28" fill="none"><rect x="4" y="6" width="20" height="18" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 11h20M9 3v5M19 3v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg> Apple Calendar</span>
+        </div>
+      </div>
+
+      <div class="land-mid-cta land-reveal-scale">
+        <h2>Ready to simplify your turnovers?</h2>
+        <p>Set up in under 2 minutes. Paste your calendar link and you're live.</p>
+        <div class="land-cta">
+          <button class="btn" data-auth-view="signup">Get started free</button>
+          <button class="btn-secondary" data-auth-view="login">Sign in</button>
+        </div>
+      </div>
+
+`,
+      pricing:`
+      <div class="land-sec-hd land-page-hd">
+        <h1>Simple, transparent pricing</h1>
         <p>Start free with one property and upgrade only when your portfolio grows.</p>
       </div>
       <div class="plan-grid land-stagger">
@@ -3586,26 +3691,33 @@ function pageLogin(){
           </div>
         </div>
       </div>
-      <div class="land-capture land-reveal" aria-label="Stay updated">
-        <h3>Not ready to sign up yet?</h3>
-        <p>Get tips on managing Airbnb turnovers and product updates — no spam, unsubscribe anytime.</p>
-        <form class="land-capture-form" id="landCaptureForm" aria-label="Email signup">
-          <label for="landCaptureEmail" class="sr-only">Email address</label>
-          <input type="email" id="landCaptureEmail" placeholder="you@example.com" required autocomplete="email" aria-required="true">
-          <button type="submit" class="btn">Subscribe</button>
-        </form>
-        <div class="land-capture-ok" id="landCaptureOk" role="status" aria-live="polite">Thanks! We'll be in touch.</div>
+`,
+      faq:`
+      <div class="land-sec-hd land-page-hd">
+        <h1>Questions and answers</h1>
+        <p>Quick answers about how Turn Board works.</p>
+      </div>
+      <div class="land-faq">
+        <details open><summary>Which calendars does Turn Board work with?</summary><p>Airbnb, Vrbo, or any calendar that gives you an iCal link. Paste the link as a property and the schedule fills in.</p></details>
+        <details><summary>Does Turn Board see guest payments?</summary><p>No. The calendar link is read-only. It shows bookings, never payments.</p></details>
+        <details><summary>How often does it check for new bookings?</summary><p>It checks each calendar automatically every 30 minutes.</p></details>
+        <details><summary>Do my cleaners need an account?</summary><p>No. You share a simple mobile page with them, and they can add a calendar feed to any calendar app.</p></details>
+        <details><summary>What does the free plan include?</summary><p>One rental property, live calendar checks, 25 cleaner emails a month, and unlimited share links.</p></details>
+        <details><summary>I run a cleaning business. Can I use it?</summary><p>Yes. Ask each host for their calendar link, add the rentals by client, and filter your schedule by client.</p></details>
       </div>
 
-      <footer class="land-foot" role="contentinfo">
-        <span>Turn Board · Short-term rental turnover scheduling</span>
-        <div class="land-foot-links">
-          <a href="/privacy">Privacy Policy</a>
-          <a href="/terms">Terms of Service</a>
-          <a href="/login">Sign in</a>
+      <div class="land-mid-cta land-reveal-scale">
+        <h2>Ready to simplify your turnovers?</h2>
+        <p>Set up in under 2 minutes. Paste your calendar link and you're live.</p>
+        <div class="land-cta">
+          <button class="btn" data-auth-view="signup">Get started free</button>
+          <button class="btn-secondary" data-auth-view="login">Sign in</button>
         </div>
-      </footer>
-    </div></div>`;
+      </div>
+
+`
+    };
+    return `<div class="land-canvas" role="main"><div class="land">${navHtml}${pages[landPage]||pages.home}${footHtml}</div></div>`;
   }
 
   if(hostedMode && authView==="forgot"){
@@ -3934,11 +4046,20 @@ function wire(){
     });
   });
 
+  on("[data-land-go]",(n,e)=>{
+    if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button) return;
+    e.preventDefault();
+    const pg=LAND_PAGES.find(x=>x[0]===n.dataset.landGo); if(!pg) return;
+    if(pg[0]!==landPage){ landPage=pg[0]; try{ history.pushState(null,"",pg[1]) }catch{} render() }
+    window.scrollTo(0,0);
+    const h=el(".land h1"); if(h){ h.setAttribute("tabindex","-1"); h.focus({preventScroll:true}) }
+  });
+
   on("[data-auth-view]",n=>{
     authView=n.dataset.authView;
     authForm.password="";
     delete msg.login;
-    const p=authView==="signup"?"/signup":authView==="login"?"/login":authView==="reset"?"/reset":"/";
+    const p=authView==="signup"?"/signup":authView==="login"?"/login":authView==="reset"?"/reset":(LAND_PAGES.find(x=>x[0]===landPage)||LAND_PAGES[0])[1];
     try{ history.replaceState(null,"",p) }catch{}
     render();
     const wrap=el(".login-wrap")||el(".land-canvas");
@@ -4670,6 +4791,12 @@ function initEmailCapture(){
     form.style.display="none";
   });
 }
+
+window.addEventListener("popstate",()=>{
+  const p=location.pathname.replace(/\/+$/,"")||"/";
+  if(!needLogin || !LAND_PAGES.some(x=>x[1]===p)) return;
+  landPage=landPageFor(p); authView="landing"; render(); window.scrollTo(0,0);
+});
 
 const origRender=render;
 render=function(){

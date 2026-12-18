@@ -879,7 +879,11 @@ const PUBLIC_STATIC_FILES = new Set([
   'favicon-v2-32.png',
   'apple-touch-icon-v2.png',
   'og-image.png',
+  'app-tour.mp4',
+  'app-tour-poster.jpg',
 ]);
+// Public site pages (Home lives at /); each one serves the app shell, which picks the page.
+const SITE_PAGE_PATHS = new Set(['/how-it-works', '/pricing', '/faq']);
 const BUILD_STAMP = Date.now().toString(36);
 const IMMUTABLE_EXTS = new Set(['.png', '.svg', '.ico']);
 const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
@@ -2268,7 +2272,7 @@ const server = createServer(async (req, res) => {
     /* ---- sitemap.xml & robots.txt ---- */
     if (url.pathname === '/sitemap.xml' && req.method === 'GET') {
       const origin = originOf(req);
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${origin}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n  <url><loc>${origin}/privacy</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>\n  <url><loc>${origin}/terms</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>\n</urlset>`;
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${origin}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n  <url><loc>${origin}/how-it-works</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>\n  <url><loc>${origin}/pricing</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>\n  <url><loc>${origin}/faq</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>\n  <url><loc>${origin}/privacy</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>\n  <url><loc>${origin}/terms</loc><changefreq>monthly</changefreq><priority>0.3</priority></url>\n</urlset>`;
       res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
       return res.end(xml);
     }
@@ -2281,6 +2285,7 @@ const server = createServer(async (req, res) => {
     /* ---- UI files (strict explicit allowlist — never serve server/, data, or dotfiles) ---- */
     if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {
       const isSpaRoute = url.pathname === '/' || url.pathname === '/demo' || url.pathname === '/demo/'
+        || SITE_PAGE_PATHS.has(url.pathname.replace(/\/+$/, ''))
         || url.pathname === '/login' || url.pathname === '/signup' || url.pathname === '/reset'
         || url.pathname === '/verify' || url.pathname.startsWith('/invite/');
       const rel = isSpaRoute ? 'index.html' : url.pathname.replace(/^\/+/, '');
@@ -2288,7 +2293,7 @@ const server = createServer(async (req, res) => {
         const file = join(HERE, '..', rel);
         if (existsSync(file) && statSync(file).isFile()) {
           const ext = file.slice(file.lastIndexOf('.'));
-          const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.ico': 'image/x-icon', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' }[ext] || 'application/octet-stream';
+          const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.ico': 'image/x-icon', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' }[ext] || 'application/octet-stream';
           let body = readFileSync(file);
           if (rel === 'sw.js') {
             body = Buffer.from(body.toString('utf8').replace('__BUILD__', BUILD_STAMP));
@@ -2307,6 +2312,25 @@ const server = createServer(async (req, res) => {
           }
           const cache = IMMUTABLE_EXTS.has(ext) ? 'public, max-age=31536000, immutable'
             : (rel === 'manifest.json' ? 'public, max-age=86400' : 'public, max-age=3600');
+          if (ext === '.mp4') {
+            // Safari only plays video when the server answers byte-range requests.
+            const size = body.length;
+            const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+            if (m && (m[1] || m[2])) {
+              let start = m[1] ? +m[1] : Math.max(0, size - +m[2]);
+              const end = m[1] && m[2] ? Math.min(+m[2], size - 1) : size - 1;
+              if (!m[1] && !+m[2]) start = size;
+              if (start > end || start >= size) {
+                res.writeHead(416, { 'Content-Range': `bytes */${size}`, 'Accept-Ranges': 'bytes' });
+                return res.end();
+              }
+              res.writeHead(206, { 'Content-Type': type, 'Cache-Control': cache, 'Accept-Ranges': 'bytes',
+                'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
+              return res.end(body.subarray(start, end + 1));
+            }
+            res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache, 'Accept-Ranges': 'bytes', 'Content-Length': size });
+            return res.end(body);
+          }
           res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache });
           return res.end(body);
         }

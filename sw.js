@@ -21,6 +21,8 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
+  // Let the browser fetch video byte ranges itself; the cache can't store partial responses.
+  if (e.request.headers.has('range')) return;
   if (url.pathname.startsWith('/api/')) {
     e.respondWith(
       fetch(e.request).catch(() => caches.match(e.request))
