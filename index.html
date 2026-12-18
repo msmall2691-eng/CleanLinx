@@ -24,7 +24,7 @@
 <link rel="dns-prefetch" href="https://fonts.gstatic.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,450;14..32,500;14..32,550;14..32,600;14..32,700;14..32,800&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500..800&subset=latin&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,450;14..32,500;14..32,550;14..32,600;14..32,700;14..32,800&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500..800&family=Geist:wght@400;500;600;700&subset=latin&display=swap">
 <style>
 /* Notion-inspired workspace: crisp paper canvas, calm warm-neutral sidebar,
    hairline 1px structure, unboxed inline metadata, and clear turnover urgency. */
@@ -1689,6 +1689,104 @@ label.f{font-size:13px}
 
 @media print{.job-row.r2,.metrics .metric,.tbl-wrap,.btn{box-shadow:none!important}}
 @media (prefers-reduced-motion:reduce){.btn,.btn:hover,.land-cta .btn-secondary:hover,.land-feat:hover{transform:none}}
+
+/* ===== Blue glow (Dec 18) =====
+   Inside the app only (the landing page keeps its look): a neutral white and
+   soft graphite base, one calm blue used sparingly, Geist for everything,
+   and a soft blue glow behind each page title. On phones the sideways menu
+   becomes a bottom tab bar with a More sheet. */
+:root:has(#rail:not([hidden])){
+  --bg:#f6f7f9; --rail:rgba(255,255,255,.66); --surface:#ffffff; --sunk:#eef0f3;
+  --hover:#eceef2; --rule:#e5e7eb; --rule-strong:#d3d7de;
+  --fg:#0e1116; --fg2:#5b6270; --fg3:#8a909c;
+  --ac:#2563eb; --ac-hover:#1d4ed8; --ac-ink:#ffffff; --ac-soft:#eaf0fe;
+  --glass:rgba(255,255,255,.72); --glass-rule:rgba(15,23,42,.07);
+  --glass-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 32px -16px rgba(15,23,42,.14);
+  --glow-a:rgba(37,99,235,.16); --glow-b:rgba(124,156,255,.14);
+  --fh:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fb:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):has(#rail:not([hidden])){
+  --bg:#0a0b0d; --rail:rgba(17,19,23,.72); --surface:#121418; --sunk:#17191e;
+  --hover:#1b1e24; --rule:#22252c; --rule-strong:#2e323a;
+  --fg:#eceef2; --fg2:#a3a9b5; --fg3:#6e7480;
+  --ac:#5b8cff; --ac-hover:#7aa2ff; --ac-ink:#06101f; --ac-soft:#142038;
+  --glass:rgba(14,16,20,.74); --glass-rule:rgba(255,255,255,.06);
+  --glass-shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px -16px rgba(0,0,0,.6);
+  --glow-a:rgba(91,140,255,.20); --glow-b:rgba(56,189,248,.10);
+}}
+:root[data-theme="dark"]:has(#rail:not([hidden])){
+  --bg:#0a0b0d; --rail:rgba(17,19,23,.72); --surface:#121418; --sunk:#17191e;
+  --hover:#1b1e24; --rule:#22252c; --rule-strong:#2e323a;
+  --fg:#eceef2; --fg2:#a3a9b5; --fg3:#6e7480;
+  --ac:#5b8cff; --ac-hover:#7aa2ff; --ac-ink:#06101f; --ac-soft:#142038;
+  --glass:rgba(14,16,20,.74); --glass-rule:rgba(255,255,255,.06);
+  --glass-shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px -16px rgba(0,0,0,.6);
+  --glow-a:rgba(91,140,255,.20); --glow-b:rgba(56,189,248,.10);
+}
+:root:has(#rail:not([hidden])) body{font-family:var(--fb);letter-spacing:-.003em}
+.shell .page-hd h1,.shell h2,.shell h3{font-family:var(--fh);letter-spacing:-.025em}
+.shell .page-hd h1{font-weight:650}
+.shell .rail{background:var(--rail)}
+.shell .nav button[aria-current="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(15,23,42,.06),inset 0 0 0 1px var(--rule)}
+.shell .nav button[aria-current="true"] .ic-svg{color:var(--ac)}
+.shell .brand-mark{border-radius:7px}
+.shell .canvas{position:relative;isolation:isolate}
+.shell .canvas::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  left:-40px;right:-40px;top:-36px;height:300px;
+  background:radial-gradient(420px 200px at 14% 20%,var(--glow-a),transparent 72%),
+             radial-gradient(360px 180px at 46% 0%,var(--glow-b),transparent 72%);
+}
+.shell .metrics .metric,.shell .job-row.r2,.shell .tbl-wrap,.shell .panel{border-color:var(--rule)}
+.shell .metrics .metric-btn.on{background:var(--ac-soft)}
+.rail-more{display:none}
+.nav-more{display:none}
+.more-scrim{display:none}
+
+@media (max-width:760px){
+  /* top bar keeps the brand; the menu moves to a bottom tab bar */
+  .shell .rail{position:sticky;top:0;z-index:30;padding:10px 16px;overflow:visible;background:var(--glass);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%)}
+  .shell .rail::after{display:none}
+  .shell .nav{
+    position:fixed;z-index:40;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px;
+    border-radius:20px;background:var(--glass);border:1px solid var(--glass-rule);box-shadow:var(--glass-shadow);
+    backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
+  }
+  .shell .nav button{flex-direction:column;justify-content:center;gap:3px;min-height:50px;padding:4px 2px;border-radius:14px;font-size:11px;font-weight:500;text-align:center;white-space:nowrap}
+  .shell .nav button span:not(.nav-ct){overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .shell .nav button .ic-svg{width:20px;height:20px}
+  .shell .nav button[data-p="integrations"],.shell .nav button[data-p="team"],.shell .nav button[data-p="billing"],
+  .shell .nav button[data-p="account"],.shell .nav button[data-p="guide"]{display:none}
+  .shell .nav .nav-more{display:flex}
+  .shell .canvas{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
+  /* More sheet: the pages that don't fit, plus Appearance and Sign out */
+  .shell .rail-foot{display:none}
+  html.more-open .shell .rail-foot{
+    display:flex;position:fixed;z-index:41;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));
+    margin:0;padding:8px;border:1px solid var(--glass-rule);border-radius:18px;
+    background:var(--surface);box-shadow:var(--glass-shadow);max-height:70vh;overflow-y:auto;
+  }
+  html.more-open .more-scrim{display:block;position:fixed;inset:0;z-index:39;background:rgba(10,11,13,.28)}
+  .shell .rail-more{display:flex;flex-direction:column;gap:2px;padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid var(--rule)}
+  .shell .rail-foot .rail-act{min-height:44px;font-size:14.5px}
+  .shell .rail-user{display:none}
+  /* summary boxes: one compact row so the cleanings show sooner */
+  .shell .metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:18px}
+  .shell .metrics .metric{padding:10px 8px!important;border-top:1px solid var(--rule)!important}
+  .shell .metric-k{font-size:11px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .shell .metric-v{font-size:18px!important}
+  .shell .metric-sub{display:none}
+  /* names wrap instead of being cut off */
+  .shell .job-prop .nm,.shell .pk .nm{white-space:normal;overflow:visible;text-overflow:clip}
+  .shell .job-l1{align-items:flex-start}
+  /* wide tables scroll inside their card, never the whole page */
+  .shell .tbl-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .shell .canvas{overflow-x:clip}
+}
+@media (max-width:420px){.shell .metric-k{font-size:10.5px!important}}
+@media print{.shell .canvas::before,.shell .nav{display:none}}
 </style>
 
 <a href="#canvas" class="skip-link">Skip to main content</a>
@@ -1748,7 +1846,12 @@ label.f{font-size:13px}
         <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v14H5.5A1.5 1.5 0 0 1 4 15.5v-11z"/><path d="M7.5 7h5M7.5 10h5M7.5 13h3"/></svg>
         <span>How it works</span>
       </button>
+      <button type="button" class="nav-more" id="navMore" aria-expanded="false" aria-controls="railFoot">
+        <svg class="ic-svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="10" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="15" cy="10" r="1.5"/></svg>
+        <span>More</span>
+      </button>
     </nav>
+    <div class="more-scrim" id="moreScrim"></div>
 
     <div class="rail-sec" id="railProps" hidden></div>
 
@@ -2162,6 +2265,15 @@ function renderRail(){
 
   const foot=el("#railFoot");
   let fh="";
+  /* Phone More sheet: the pages the bottom bar has no room for. */
+  const moreBtns=["integrations","team","billing","account","guide"].map(pg=>{
+    const b=document.querySelector(`#nav button[data-p="${pg}"]`);
+    if(!b || b.hidden) return "";
+    const ic=b.querySelector("svg")?.outerHTML||"";
+    const nm=b.querySelector("span")?.textContent||pg;
+    return `<button class="rail-act" data-go="${pg}"${S.page===pg?' aria-current="true"':""}>${ic}<span>${esc(nm)}</span></button>`;
+  }).join("");
+  if(moreBtns) fh+=`<div class="rail-more">${moreBtns}</div>`;
   if(hostedMode && currentUser && !needLogin && !DEMO){
     const wPlan=workspaceInfo?.plan || currentUser.plan;
     const roleTag=workspaceInfo && workspaceInfo.role!=="owner" ? ` · ${ROLE_LABEL[workspaceInfo.role]||workspaceInfo.role}` : "";
@@ -4547,7 +4659,19 @@ function wire(){
     }
   });
 
-  on("#nav button",n=>{
+  if(!window.__moreWired){
+    window.__moreWired=true;
+    document.addEventListener("click",e=>{
+      const t=e.target.closest?.("#navMore");
+      const html=document.documentElement;
+      if(t){ const open=!html.classList.contains("more-open"); html.classList.toggle("more-open",open); t.setAttribute("aria-expanded",String(open)); return }
+      if(html.classList.contains("more-open") && (e.target.closest?.("#moreScrim,[data-go],#nav button[data-p],#signout,#toggleSample"))){
+        html.classList.remove("more-open"); el("#navMore")?.setAttribute("aria-expanded","false");
+      }
+    });
+    document.addEventListener("keydown",e=>{ if(e.key==="Escape" && document.documentElement.classList.contains("more-open")){ document.documentElement.classList.remove("more-open"); el("#navMore")?.setAttribute("aria-expanded","false") } });
+  }
+  on("#nav button[data-p]",n=>{
     S.page=n.dataset.p; msg={}; integSecret=""; render();
     if(S.page==="account" && hostedMode && isOwner() && backupsList===null) loadBackups();
     if(S.page==="integrations") loadIntegrations();
