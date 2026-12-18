@@ -1734,12 +1734,13 @@ label.f{font-size:13px}
 .shell .canvas{position:relative;isolation:isolate}
 .shell .canvas::before{
   content:"";position:absolute;z-index:-1;pointer-events:none;
-  left:-40px;right:-40px;top:-36px;height:300px;
+  left:0;right:0;top:-36px;height:300px; /* starts at the canvas edge so no glow shows through the sidebar */
   background:radial-gradient(420px 200px at 14% 20%,var(--glow-a),transparent 72%),
              radial-gradient(360px 180px at 46% 0%,var(--glow-b),transparent 72%);
 }
 .shell .metrics .metric,.shell .job-row.r2,.shell .tbl-wrap,.shell .panel{border-color:var(--rule)}
 .shell .metrics .metric-btn.on{background:var(--ac-soft)}
+@media (min-width:761px){.shell .metrics{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}
 .rail-more{display:none}
 .nav .nav-more{display:none}
 .more-scrim{display:none}
@@ -1775,7 +1776,10 @@ label.f{font-size:13px}
   .shell .rail-foot .rail-act{min-height:44px;font-size:14.5px}
   .shell .rail-user{display:none}
   /* summary boxes: one compact row so the cleanings show sooner */
-  .shell .metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:18px}
+  .shell .metrics{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(92px,1fr);gap:6px;margin-bottom:18px;
+    overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .shell .metrics::-webkit-scrollbar{display:none}
+  .shell .metrics .metric{scroll-snap-align:start}
   .shell .metrics .metric{padding:10px 8px!important;border-top:1px solid var(--rule)!important}
   .shell .metric-k{font-size:11px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .shell .metric-v{font-size:18px!important}
