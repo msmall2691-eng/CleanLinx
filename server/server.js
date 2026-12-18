@@ -339,8 +339,12 @@ function jobsFor(door, stIn, ctx = singleCtx) {
   const linenPick = L && L.status === 'offsite' ? (L.where || 'the laundromat') : null;
   const linenStuck = !!(L && L.status === 'dirtyout');
   const tz = door.timezone || ctx?.config?.timezone || 'America/New_York';
+  /* A cleaner picked for one turnover (Assign on the schedule) wins over the
+     property's usual cleaner. "" there means that turnover has no cleaner. */
+  const picked = ctx?.config?.assignments || {};
   return jobs.map(j => ({
-    id: j.id, doorId: door.id, door: door.name, client: door.client || '', who: door.cleaner || door.who || '',
+    id: j.id, doorId: door.id, door: door.name, client: door.client || '',
+    who: Object.prototype.hasOwnProperty.call(picked, j.id) ? picked[j.id] : (door.cleaner || door.who || ''),
     date: j.date, kind: j.kind, slack: j.slackDays, next: j.nextArrival, blocked: j.blockedAfter,
     minutes: j.minutes, from: j.windowStart, to: j.windowEnd, uid: j.uid,
     linen: L, linenPick, linenStuck, timezone: tz,
@@ -1506,6 +1510,7 @@ const server = createServer(async (req, res) => {
             failures: st.failures || 0, lastOk: st.lastOk || null, linen: st.linen || null };
         }),
         jobs: allJobs(ctx).filter(j => j.date >= today()),
+        assignments: ctx.config.assignments || {},
         completions: withoutPhotos(ctx.store.completions),
         changes: (ctx.store.changes || []).slice(0, 50),
         cleaners: (ctx.config.cleaners || []).map(c => ({
@@ -1820,6 +1825,41 @@ const server = createServer(async (req, res) => {
         door.client = cleanClient(b.client);
         ctx.saveConfig();
         return json(res, 200, { ok: true, property: { id: door.id, client: door.client } });
+      }
+      /* The usual cleaner for a property, picked from the saved cleaners. */
+      if (part === 'property/cleaner' && req.method === 'POST') {
+        const b = await readBody(req);
+        const door = (ctx.config.doors || []).find(d => d.id === b.id);
+        if (!door) return json(res, 404, { error: 'No such property.' });
+        const name = String(b.cleaner || '').trim();
+        const match = name ? (ctx.config.cleaners || []).find(c => c.name.toLowerCase() === name.toLowerCase()) : null;
+        if (name && !match) return json(res, 400, { error: 'Pick a cleaner from your list, or add them under Notifications first.' });
+        door.who = match ? match.name : '';
+        door.cleaner = door.who;
+        ctx.saveConfig();
+        return json(res, 200, { ok: true, property: { id: door.id, who: door.who } });
+      }
+      /* One turnover's cleaner, picked on the schedule. Picking the property's
+         usual cleaner clears the one-off choice. */
+      if (part === 'turnover/assign' && req.method === 'POST') {
+        const b = await readBody(req);
+        const jobId = String(b.jobId || '');
+        const job = allJobs(ctx).find(j => j.id === jobId);
+        if (!job) return json(res, 404, { error: 'That turnover is no longer on the schedule.' });
+        const door = (ctx.config.doors || []).find(d => d.id === job.doorId);
+        const name = String(b.who || '').trim();
+        const match = name ? (ctx.config.cleaners || []).find(c => c.name.toLowerCase() === name.toLowerCase()) : null;
+        if (name && !match) return json(res, 400, { error: 'Pick a cleaner from your list, or add them under Notifications first.' });
+        const who = match ? match.name : '';
+        const usual = door ? (door.cleaner || door.who || '') : '';
+        const picked = { ...(ctx.config.assignments || {}) };
+        if (who === usual) delete picked[jobId]; else picked[jobId] = who;
+        // Forget picks for turnovers that have left the calendars.
+        const live = new Set(allJobs(ctx).map(j => j.id));
+        for (const id of Object.keys(picked)) if (!live.has(id)) delete picked[id];
+        ctx.config.assignments = picked;
+        ctx.saveConfig();
+        return json(res, 200, { ok: true, jobId, who });
       }
       if (part === 'property/delete' && req.method === 'POST') {
         const b = await readBody(req);
