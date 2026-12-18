@@ -2200,7 +2200,7 @@ function setTopbar(crumb, rightHtml){
    empty schedule too, where a new host lands first. */
 function setupChecklist(){
   if(isSample() || !hostedMode || !currentUser || DEMO || !canWrite() || dismissedSetup) return "";
-  const names=new Set((cleaners||[]).map(c=>c.name));
+  const names=new Set((cleaners||[]).map(c=>cleanNm(c.name)));
   const steps=[
     {done:props.length>0, go:"props", btn:"Add property", t:"Connect your first calendar link"},
     {done:(cleaners||[]).length>0, go:"notify", btn:"Add cleaner", t:"Add a cleaner's contact info"},
