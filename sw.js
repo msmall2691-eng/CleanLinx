@@ -21,6 +21,10 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
+  // Only handle this site's own files. Re-fetching another site's file from here
+  // (Google sign-in code, Google Fonts, photos, Stripe) runs under this worker's
+  // connect-src, which blocks it, so those loads failed once the worker was installed.
+  if (url.origin !== self.location.origin) return;
   // Let the browser fetch video byte ranges itself; the cache can't store partial responses.
   if (e.request.headers.has('range')) return;
   if (url.pathname.startsWith('/api/')) {

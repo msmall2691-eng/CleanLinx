@@ -27,3 +27,11 @@ for (const f of ['shared.html', 'cleaner.html']) {
   assert.match(block, /withScriptNonce\(readFileSync\(file, 'utf8'\), nonce\)/, `${f} scripts must carry the CSP nonce`);
 }
 console.log('csp-check: share and cleaner pages ok');
+
+// The service worker runs under this same CSP, so it must not re-fetch other sites'
+// files (gstatic, Google Fonts, Unsplash, Stripe): connect-src would block them.
+const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+const fetchHandler = sw.slice(sw.indexOf("addEventListener('fetch'"));
+assert.match(fetchHandler, /if \(url\.origin !== self\.location\.origin\) return;/, 'service worker must skip cross-origin requests');
+assert.ok(fetchHandler.indexOf('url.origin !== self.location.origin') < fetchHandler.indexOf('e.respondWith'), 'origin check comes before any respondWith');
+console.log('csp-check: service worker leaves other sites alone');
