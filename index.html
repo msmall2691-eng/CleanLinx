@@ -4474,7 +4474,9 @@ function wire(){
         ? "Google sign-in was cancelled."
         : m.includes("unauthorized-domain")
         ? "Google sign-in isn't available from this domain yet. Use email sign-up instead."
-        : m.includes("network") ? "Network error — check your connection and try again." : m, bad: true };
+        : m.includes("network") || m.includes("Failed to fetch") || m.includes("dynamically imported")
+        ? "Couldn't load Google sign-in. Check your connection or use email sign-up instead."
+        : m, bad: true };
       render();
     }
   });
@@ -5196,7 +5198,9 @@ if(!/^https?:$/.test(location.protocol)) render();
             S.page="schedule";
             try{history.replaceState(null,"","/")}catch{}
           }
-        }catch{}
+        }catch{
+          firebaseCfg=null;
+        }
       }
       if(CLEAN_PATH==="/verify" && resetToken){
         try{
