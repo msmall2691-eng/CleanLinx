@@ -509,7 +509,10 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
   const many = Array.isArray(schedule) && schedule.length ? schedule : null;
   // A schedule message is kept per cleaner, so a cleaner who takes over a
   // property still gets the cleanings that were already sent to the last one.
-  const who = trigger === 'intro' && cleaner.token ? `:${cleaner.token}` : '';
+  // Every send is also kept under the cleaner who got it, so a schedule
+  // message later skips what that cleaner already has from any alert.
+  const mine = cleaner.token ? `:${cleaner.token}` : '';
+  const who = trigger === 'intro' ? mine : '';
   const isNew = (j, ch) => !ctx.store.notified[`${j.id}:${ch}${who}`];
   const pending = desired.filter(ch => force || isTest || (many ? many.some(j => isNew(j, ch)) : isNew(job, ch)));
   if (!pending.length) return { ok: true, skipped: true, reason: 'Already notified', results: [] };
@@ -585,7 +588,7 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
       if (!isTest) for (const j of (many || [job])) {
         const at = new Date().toISOString();
         ctx.store.notified[`${j.id}:${r.channel}`] = at;
-        if (who) ctx.store.notified[`${j.id}:${r.channel}${who}`] = at;
+        if (mine) ctx.store.notified[`${j.id}:${r.channel}${mine}`] = at;
       }
       incrementUsage(ctx, r.channel);
     }

@@ -36,7 +36,7 @@ const T = Date.now();
 const d = n => { const x = new Date(T + n * 864e5); return x.getUTCFullYear() + pad(x.getUTCMonth() + 1) + pad(x.getUTCDate()); };
 const ev = (a, b, u) => `BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:${a}\r\nDTEND;VALUE=DATE:${b}\r\nUID:${u}\r\nSUMMARY:Reserved\r\nEND:VEVENT`;
 const cal = (...e) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...e, 'END:VCALENDAR'].join('\r\n');
-const feed = cal(ev(d(1), d(3), 's-1'), ev(d(3), d(6), 's-2'), ev(d(8), d(10), 's-3'));
+let feed = cal(ev(d(1), d(3), 's-1'), ev(d(3), d(6), 's-2'), ev(d(8), d(10), 's-3'));
 const feeds = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/calendar' }); r.end(feed); }).listen(8896);
 
 const srv = spawn('node', [HERE + 'server.js'], {
@@ -97,6 +97,16 @@ try {
   const n1 = l.length;
   await post('/api/setup/property', { id: harbour.id, name: 'Harbour Studio', ical: 'http://localhost:8896/a.ics', who: 'Rosa M.', cleaner: 'Rosa M.', minutes: 120 }, H);
   t('handing it back to Rosa sends her nothing she already has', (await log()).length === n1);
+
+  // A booking alerted on its own counts too, so a handover and back doesn't repeat it.
+  feed = cal(ev(d(1), d(3), 's-1'), ev(d(3), d(6), 's-2'), ev(d(8), d(10), 's-3'), ev(d(11), d(12), 's-4'));
+  await post('/api/poll', {}, H);
+  l = await log();
+  t('Rosa is alerted about the new booking', l.length > n1 && l.slice(0, l.length - n1).some(x => x.cleaner === 'Rosa M.' && x.trigger === 'auto'), JSON.stringify(l.slice(0, l.length - n1).map(x => [x.cleaner, x.trigger])));
+  await post('/api/setup/property', { id: harbour.id, name: 'Harbour Studio', ical: 'http://localhost:8896/a.ics', who: 'Ade K.', cleaner: 'Ade K.', minutes: 120 }, H);
+  const n2 = (await log()).length;
+  await post('/api/setup/property', { id: harbour.id, name: 'Harbour Studio', ical: 'http://localhost:8896/a.ics', who: 'Rosa M.', cleaner: 'Rosa M.', minutes: 120 }, H);
+  t('handing it back again does not resend the alerted booking to Rosa', (await log()).length === n2, `got ${(await log()).length - n2}`);
 
   // Time zone: "today" comes from the workspace time zone.
   const zoneToday = tz => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
