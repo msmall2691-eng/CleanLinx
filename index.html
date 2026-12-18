@@ -4474,7 +4474,9 @@ function wire(){
         ? "Google sign-in was cancelled."
         : m.includes("unauthorized-domain")
         ? "Google sign-in isn't available from this domain yet. Use email sign-up instead."
-        : m.includes("network") ? "Network error — check your connection and try again." : m, bad: true };
+        : m.includes("network") || m.includes("Failed to fetch") || m.includes("dynamically imported")
+        ? "Couldn't load Google sign-in. Check your connection or use email sign-up instead."
+        : m, bad: true };
       render();
     }
   });
@@ -5177,26 +5179,34 @@ if(!/^https?:$/.test(location.protocol)) render();
         if(fcJson.enabled && fcJson.config) firebaseCfg=fcJson.config;
       }catch{}
       if(firebaseCfg){
+        let fbMods;
         try{
-          const [{initializeApp,getApps,getApp},{getAuth,getRedirectResult}]=await Promise.all([
+          fbMods=await Promise.all([
             import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js"),
             import("https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js"),
           ]);
-          const fbApp=getApps().length?getApp():initializeApp(firebaseCfg);
-          const cred=await getRedirectResult(getAuth(fbApp));
-          if(cred && cred.user){
-            const idToken=await cred.user.getIdToken();
-            const payload={idToken};
-            if(inviteToken) payload.inviteToken=inviteToken;
-            const r=await api("/api/auth/google",payload);
-            authToken=r.token||null;
-            currentUser=r.user||null;
-            inviteToken=""; pendingInvite=null;
-            needLogin=false;
-            S.page="schedule";
-            try{history.replaceState(null,"","/")}catch{}
-          }
-        }catch{}
+        }catch{
+          firebaseCfg=null;
+        }
+        if(fbMods){
+          try{
+            const [{initializeApp,getApps,getApp},{getAuth,getRedirectResult}]=fbMods;
+            const fbApp=getApps().length?getApp():initializeApp(firebaseCfg);
+            const cred=await getRedirectResult(getAuth(fbApp));
+            if(cred && cred.user){
+              const idToken=await cred.user.getIdToken();
+              const payload={idToken};
+              if(inviteToken) payload.inviteToken=inviteToken;
+              const r=await api("/api/auth/google",payload);
+              authToken=r.token||null;
+              currentUser=r.user||null;
+              inviteToken=""; pendingInvite=null;
+              needLogin=false;
+              S.page="schedule";
+              try{history.replaceState(null,"","/")}catch{}
+            }
+          }catch{}
+        }
       }
       if(CLEAN_PATH==="/verify" && resetToken){
         try{
