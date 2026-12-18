@@ -1577,6 +1577,45 @@ label.f{font-size:13px}
   .land-cta{flex-direction:column;align-items:stretch}
   .land-cta .btn,.land-cta .btn-secondary{text-align:center;justify-content:center;width:100%}
 }
+
+/* ===== Buttons and cards polish (Dec 18) =====
+   Same colors and layout. Softer corners, a light shadow and a gentle
+   hover on buttons; cleanings, summary boxes, tables and panels read as
+   quiet cards. */
+.btn{border-radius:10px;box-shadow:0 1px 2px rgba(15,23,42,.10),inset 0 1px 0 rgba(255,255,255,.16);transition:background-color .15s var(--ease),border-color .15s var(--ease),box-shadow .15s var(--ease),transform .15s var(--ease),color .15s var(--ease)}
+.btn:hover{transform:translateY(-1px);box-shadow:0 3px 10px -3px color-mix(in srgb,var(--ac) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.16)}
+.btn:active{transform:none;box-shadow:0 1px 1px rgba(15,23,42,.10)}
+.btn:disabled{transform:none;box-shadow:none}
+.btn.subtle{background:var(--surface);border-color:var(--rule-strong);box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.btn.subtle:hover{background:var(--surface);border-color:var(--fg3);box-shadow:0 3px 10px -4px rgba(15,23,42,.16)}
+.btn.ghost,.btn.danger{box-shadow:none;border-radius:8px}
+.btn.ghost:hover,.btn.danger:hover{transform:none;box-shadow:none}
+.btn.sm,.btn.icon{border-radius:8px}
+.toast .btn,.toast .btn:hover{box-shadow:none;transform:none}
+.land-cta .btn{box-shadow:0 1px 2px rgba(15,23,42,.10),0 6px 16px -6px color-mix(in srgb,var(--ac) 55%,transparent)}
+.land-cta .btn:hover{box-shadow:0 2px 4px rgba(15,23,42,.10),0 10px 22px -8px color-mix(in srgb,var(--ac) 60%,transparent)}
+.land-cta .btn-secondary{background:var(--surface);transition:border-color .15s var(--ease),box-shadow .15s var(--ease),transform .15s var(--ease)}
+.land-cta .btn-secondary:hover{background:var(--surface);transform:translateY(-1px);box-shadow:0 4px 12px -6px rgba(15,23,42,.18)}
+
+.job-list{gap:8px}
+.job-row.r2{background:var(--surface);border:1px solid var(--rule);border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
+.job-row.r2:hover{background:var(--surface);border-color:var(--rule-strong);box-shadow:inset 3px 0 0 var(--sw,var(--ac)),0 6px 18px -10px rgba(15,23,42,.22)}
+
+.metrics{border:0;gap:10px}
+.metrics .metric{border:1px solid var(--rule)!important;border-radius:12px;background:var(--surface);box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color .15s var(--ease),box-shadow .15s var(--ease),background-color .15s var(--ease)}
+.metrics .metric-btn:hover:not(:disabled){background:var(--surface);border-color:var(--rule-strong)!important;box-shadow:0 6px 18px -10px rgba(15,23,42,.22)}
+.metrics .metric-btn.on{background:var(--ac-soft);border-color:color-mix(in srgb,var(--ac) 40%,transparent)!important}
+@media (min-width:901px){.metrics .metric:first-child{padding-left:18px}}
+
+.tbl-wrap{border-radius:12px;background:var(--surface);box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -16px rgba(15,23,42,.14)}
+.panel{border-radius:14px}
+
+.land-feat{border:1px solid var(--rule);box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.land-feat:hover{transform:translateY(-2px);border-color:var(--rule-strong);box-shadow:0 12px 32px -16px rgba(15,23,42,.20)}
+.land-feat-ic{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ac) 16%,transparent)}
+
+@media print{.job-row.r2,.metrics .metric,.tbl-wrap,.btn{box-shadow:none!important}}
+@media (prefers-reduced-motion:reduce){.btn,.btn:hover,.land-cta .btn-secondary:hover,.land-feat:hover{transform:none}}
 </style>
 
 <a href="#canvas" class="skip-link">Skip to main content</a>
