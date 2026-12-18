@@ -787,6 +787,7 @@ textarea{font-family:var(--fm);font-size:12.5px;min-height:110px;resize:vertical
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .ok{font-size:13px;color:var(--ok);font-weight:500;margin-top:10px}
 .err{font-size:13px;color:var(--hot);font-weight:500;margin-top:10px}
+.warn-msg{font-size:13px;color:var(--warn);font-weight:500;margin-top:10px}
 
 /* Property Scope Checkboxes on Share Page */
 .scope-list{
@@ -1883,8 +1884,17 @@ const landPageFor=p=>(LAND_PAGES.find(x=>x[1]===p)||LAND_PAGES[0])[0];
 const BASE_TITLE=document.title;
 let landPage=landPageFor(CLEAN_PATH);
 let previewSample=false;
-const TODAY=new Date().toISOString().slice(0,10);
-const TOMORROW=new Date(noon(TODAY)+864e5).toISOString().slice(0,10);
+/* "Today" follows the workspace time zone once the server tells us; until then, the browser's own clock (local, not UTC). */
+const localYmd=(ms=Date.now())=>{const d=new Date(ms);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
+let TODAY=localYmd();
+let tzState=null, tzAutoSent=false;
+let TOMORROW=new Date(noon(TODAY)+864e5).toISOString().slice(0,10);
+function setToday(d){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d||"")||d===TODAY) return;
+  const old=TODAY;
+  TODAY=d; TOMORROW=new Date(noon(TODAY)+864e5).toISOString().slice(0,10);
+  if(S.sel===old) S.sel=TODAY; if(S.month===old.slice(0,7)) S.month=TODAY.slice(0,7);
+}
 const DEFAULT_CHECKLIST_TEXT="Strip and remake all beds\nSanitize bathroom and kitchen\nRestock essentials and toiletries\nLock up and check thermostat";
 function fmtClock(iso){
   if(!iso) return "";
@@ -1911,7 +1921,7 @@ const form={
   replyTo:"",
   inviteEmail:"",inviteRole:"cohost",
   brandName:"",brandColor:"",customDomain:"",
-  accName:"",curPw:"",newPw:"",delPw:"",delConfirm:""
+  accName:"",curPw:"",newPw:"",delPw:"",delConfirm:"",tz:""
 };
 
 const isSample=()=>DEMO||previewSample;
@@ -1938,7 +1948,18 @@ function applyBranding(){
   }
 }
 const clientList=()=>[...new Set(activeProps().map(p=>(p.client||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-const cleanerByName=(nm)=>!nm?null:activeCleaners().find(c=>c.name.toLowerCase()===nm.trim().toLowerCase())||null;
+/* Same rule as the server: case, extra spaces and a final dot don't matter, and
+   a first name finds the one saved cleaner it starts ("Rosa" -> "Rosa M."). */
+const cleanNm=v=>String(v??"").replace(/\s+/g," ").trim().replace(/\.$/,"").toLowerCase();
+function matchCleaner(nm){
+  const t=cleanNm(nm); if(!t) return {c:null,how:"none",options:[]};
+  const list=activeCleaners();
+  const exact=list.find(c=>cleanNm(c.name)===t); if(exact) return {c:exact,how:"exact",options:[]};
+  const near=list.filter(c=>cleanNm(c.name).startsWith(t+" "));
+  if(near.length===1) return {c:near[0],how:"near",options:[]};
+  return {c:null,how:near.length?"ambiguous":"unknown",options:near.map(c=>c.name)};
+}
+const cleanerByName=(nm)=>!nm?null:activeCleaners().find(c=>cleanNm(c.name)===cleanNm(nm))||null;
 const jobsAll=()=>activeProps().filter(p=>!p.paused).flatMap(p=>deriveJobs(p,parseFeed(p.ics)).map(j=>({...j,client:p.client||""})))
   .sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));
 const jobsShown=()=>{
@@ -2183,7 +2204,7 @@ function setupChecklist(){
   const steps=[
     {done:props.length>0, go:"props", btn:"Add property", t:"Connect your first calendar link"},
     {done:(cleaners||[]).length>0, go:"notify", btn:"Add cleaner", t:"Add a cleaner's contact info"},
-    {done:props.some(p=>p.who && names.has(p.who)), go:"props", btn:"Assign", t:"Assign a cleaner to the property"},
+    {done:props.some(p=>p.who && names.has(cleanNm(p.who))), go:"props", btn:"Assign", t:"Assign a cleaner to the property"},
     {done:((notifyState&&notifyState.log)||[]).length>0, go:"notify", btn:"Send test", t:"Send a test alert"},
   ];
   const doneCt=steps.filter(x=>x.done).length;
@@ -2536,7 +2557,7 @@ function jobRow(j){
 /* ===== Properties Page ===== */
 function pageProps(){
   setTopbar("Properties", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const writable=canWrite();
   const activePlan=workspaceInfo?.plan || currentUser?.plan || "free";
   const isPro=activePlan==="pro";
@@ -2605,7 +2626,11 @@ function pageProps(){
         <datalist id="clientNameList">${clientList().map(c=>`<option value="${esc(c)}"></option>`).join("")}</datalist></div>
       <div><label class="f" for="fWho">Assigned cleaner</label><input type="text" id="fWho" data-f="who" value="${esc(form.who)}" placeholder="${esc((cleaners[0]&&cleaners[0].name)||"Rosa M.")}" list="cleanerNameList" autocomplete="off" ${atLimit?"disabled":""}>
         <datalist id="cleanerNameList">${(cleaners||[]).map(c=>`<option value="${esc(c.name)}"></option>`).join("")}</datalist>
-        ${form.who && cleaners.length && !cleaners.some(c=>c.name===form.who.trim())?`<span class="muted" style="font-size:12px">No cleaner contact named "${esc(form.who.trim())}" yet, so no alerts will go out. Pick one from the list or add them under Notifications.</span>`:""}</div>
+        ${(()=>{ if(!form.who.trim()||!cleaners.length) return ""; const m=matchCleaner(form.who);
+          if(m.how==="exact") return "";
+          if(m.how==="near") return `<span class="muted" style="font-size:12px">This will go to ${esc(m.c.name)}.</span>`;
+          if(m.how==="ambiguous") return `<span class="warn-msg" style="font-size:12px;margin-top:0">More than one cleaner fits (${esc(m.options.join(", "))}). Type the full name.</span>`;
+          return `<span class="warn-msg" style="font-size:12px;margin-top:0">No cleaner contact named "${esc(form.who.trim())}" yet, so no alerts will go out. Pick one from the list or add them under Notifications.</span>`; })()}</div>
       <div><label class="f" for="fMin">How long does the clean take?</label><select id="fMin" data-f="minutes" ${atLimit?"disabled":""}>
         ${[["","Pick a duration"],["60","1 hour"],["90","1.5 hours"],["120","2 hours"],["150","2.5 hours"],["180","3 hours"],["240","4 hours"],["300","5 hours"],["360","6 hours"]].map(([v,l])=>`<option value="${v}"${String(form.minutes)===v?" selected":""}>${l}</option>`).join("")}
       </select></div>
@@ -2699,7 +2724,7 @@ function propTable(){
 /* ===== Share Links Page ===== */
 function pageShare(){
   setTopbar("Share Links", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
 
   let h=`<div class="page-hd">
     <div class="page-hd-top">
@@ -2788,7 +2813,7 @@ function fmtTimeShort(iso){
 
 function pageNotify(){
   setTopbar("Notifications", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const st=activeNotify();
   const prov=st.providers||{};
   const list=activeCleaners();
@@ -2852,7 +2877,7 @@ function pageNotify(){
   // Automation Rules & Reply-To Panel
   h+=`<div class="panel">
     <h2>Automation rules</h2>
-    <p class="lead">Choose when Turn Board dispatches alerts after calendar polling detects a newly booked stay. Existing bookings from an initial sync never flood cleaners.</p>
+    <p class="lead">Choose when Turn Board dispatches alerts after calendar polling detects a newly booked stay. When you assign a cleaner, they get one message with the cleanings already booked for the next two weeks, then one alert for each new booking.</p>
     <div class="rule-list">
       <label class="rule-row">
         <div class="rule-info">
@@ -3005,7 +3030,7 @@ function pageNotify(){
 /* ===== How It Works Page (Notion Doc) ===== */
 function pageIntegrations(){
   setTopbar("Integrations", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   let h=`<div class="page-hd">
     <div class="page-hd-top">
       <span class="page-ic" aria-hidden="true">${IC.plug}</span>
@@ -3192,7 +3217,7 @@ function pageGuide(){
 /* ===== Team & Branding Page ===== */
 function pageTeam(){
   setTopbar("Team & Branding", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const owner=isOwner();
   const isPro=(workspaceInfo?.plan || currentUser?.plan)==="pro";
   const members=teamState.members||[];
@@ -3318,7 +3343,7 @@ function pageTeam(){
 /* ===== Plan & Billing Page ===== */
 function pageBilling(){
   setTopbar("Plan & Billing", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const u=currentUser||{plan:"free",propertyLimit:1};
   const owner=isOwner();
   const isPro=(workspaceInfo?.plan || u.plan)==="pro";
@@ -3450,7 +3475,7 @@ function pageBilling(){
 /* ===== Account Management Page (HOSTED_MODE) ===== */
 function pageAccount(){
   setTopbar("Account", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const u=currentUser||{};
   const owner=isOwner();
 
@@ -3492,6 +3517,31 @@ function pageAccount(){
     </div>
     ${M("profile")}${M("verify")}
   </div>`;
+
+  if(canWrite() && tzState){
+    const cur=form.tz||tzState.timezone;
+    const common=[["America/New_York","Eastern"],["America/Chicago","Central"],["America/Denver","Mountain"],["America/Phoenix","Arizona"],["America/Los_Angeles","Pacific"],["America/Anchorage","Alaska"],["Pacific/Honolulu","Hawaii"]];
+    let all=[]; try{ all=Intl.supportedValuesOf("timeZone"); }catch{}
+    const opt=(v,l)=>`<option value="${esc(v)}"${v===cur?" selected":""}>${esc(l)}</option>`;
+    const listed=new Set(common.map(c=>c[0]));
+    const extra=[cur,browserTz()].filter((v,i,a)=>v&&!listed.has(v)&&a.indexOf(v)===i);
+    h+=`<div class="panel">
+      <h2>Time zone</h2>
+      <p class="lead">Turn Board uses this to decide what "today" and "tomorrow" mean for your cleanings and alerts. Pick the time zone your properties are in.</p>
+      <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+        <div>
+          <label class="f" for="fTz">Time zone</label>
+          <select id="fTz" data-f="tz">
+            <optgroup label="United States">${common.map(c=>opt(c[0],`${c[1]} (${c[0]})`)).join("")}</optgroup>
+            ${extra.length?`<optgroup label="Yours">${extra.map(v=>opt(v,v)).join("")}</optgroup>`:""}
+            ${all.length?`<optgroup label="All time zones">${all.filter(v=>!listed.has(v)&&!extra.includes(v)).map(v=>opt(v,v)).join("")}</optgroup>`:""}
+          </select>
+        </div>
+      </div>
+      <div class="row"><button class="btn subtle" id="saveTz">Save time zone</button></div>
+      ${M("tz")}
+    </div>`;
+  }
 
   h+=`<div class="panel">
     <h2>${u.hasPassword?"Change password":"Set a password"}</h2>
@@ -4224,6 +4274,11 @@ async function loadServer(){
   if(Array.isArray(s.workspaces)) workspacesList=s.workspaces;
   if(s.team) teamState=s.team;
   srvChanges=s.changes||[]; shares=s.shares||[]; needLogin=!DEMO&&!!s.needLogin;
+  if(s.today) setToday(s.today);
+  if(!DEMO && !s.needLogin && s.timezone){
+    tzState={timezone:s.timezone, chosen:!!s.timezoneChosen};
+    if(!s.timezoneSet && !tzAutoSent) autoTimezone();
+  }
   if(!DEMO && currentUser && !msg.profile) form.accName=currentUser.name||"";
   const mapped=mapDoors(s.doors);
   if(DEMO){
@@ -4238,6 +4293,17 @@ async function loadServer(){
     if(!msg.nrule && s.notifications) form.replyTo=s.notifications.replyTo||"";
   }
   return s;
+}
+/* Time zone: the browser's zone is sent once as a guess; the host can pick another on the Account page. */
+function browserTz(){ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||""; }catch{ return ""; } }
+async function autoTimezone(){
+  tzAutoSent=true;
+  const tz=browserTz(); if(!tz||!canWrite()) return;
+  try{
+    const r=await fetch("/api/setup/general",{method:"POST",headers:{"Content-Type":"application/json",...authHeaders()},body:JSON.stringify({timezone:tz,auto:true})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok && j.timezone && !j.kept){ tzState={timezone:j.timezone,chosen:false}; await loadServer().catch(()=>{}); render(); }
+  }catch{}
 }
 async function loadIntegrations(){
   if(!srv || isSample() || needLogin) return;
@@ -4680,9 +4746,9 @@ function wire(){
   on("#add",async n=>{
     for(const i of document.querySelectorAll("[data-f]")) form[i.dataset.f]=i.value;
     if(!form.name.trim()){msg.add={text:"Give the property a name first.",bad:true};render();return}
-    // "rosa m" and "Rosa M. " should still reach the Rosa M. contact.
+    // "rosa m", "Rosa M. " and plain "Rosa" should all reach the Rosa M. contact.
     const typedWho=form.who.trim().replace(/\s+/g," ");
-    const matchWho=(cleaners||[]).find(c=>c.name.toLowerCase()===typedWho.toLowerCase());
+    const matchWho=matchCleaner(typedWho).c;
     form.who=matchWho?matchWho.name:typedWho;
     n.disabled=true; n.textContent="Checking feed…"; delete msg.add;
     let ok=false;
@@ -4692,9 +4758,11 @@ function wire(){
         const j=await api("/api/setup/property",{name:form.name.trim(),client:form.client.trim(),who:form.who.trim(),cleaner:form.who.trim(),
           minutes:+form.minutes||120,checkout:form.co.trim()||"11:00",checkin:form.ci.trim()||"15:00",
           ical:form.ical.trim(),checklist:form.checklist});
-        msg.add={text:j.calendar.upcoming>0
+        const head=j.calendar.upcoming>0
           ? `${form.name.trim()} added — ${j.calendar.upcoming} upcoming clean${j.calendar.upcoming===1?"":"s"} found.`
-          : `${form.name.trim()} added. No guest reservations yet — cleans will appear automatically when guests book.`};
+          : `${form.name.trim()} added. No guest reservations yet — cleans will appear automatically when guests book.`;
+        const miss=j.cleaner&&(j.cleaner.how==="unknown"||j.cleaner.how==="ambiguous");
+        msg.add={text:[head,j.cleaner&&j.cleaner.note,j.introNote].filter(Boolean).join(" "),warn:!!miss};
       }else{
         if(!parseFeed(form.ics).length) throw new Error("No calendar events found in that text.");
         await saveDb("p"+Date.now().toString(36),{name:form.name.trim(),client:form.client.trim(),who:form.who.trim(),
@@ -4999,6 +5067,17 @@ function wire(){
   });
 
   /* Account Management handlers */
+  on("#saveTz",async n=>{
+    const tz=el("#fTz")?.value||"";
+    n.disabled=true; n.textContent="Saving…"; delete msg.tz;
+    try{
+      const r=await api("/api/setup/general",{timezone:tz});
+      tzState={timezone:r.timezone,chosen:true}; form.tz="";
+      msg.tz={text:`Time zone set to ${r.timezone}.`};
+    }catch(e){ msg.tz={text:e.message,bad:true} }
+    await refresh();
+  });
+
   on("#saveProfile",async n=>{
     const name=(form.accName=el("#fAccName")?.value||"").trim();
     if(!name){ msg.profile={text:"Enter a display name.",bad:true}; render(); return }

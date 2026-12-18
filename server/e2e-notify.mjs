@@ -118,7 +118,8 @@ const clRes = await (await post('/api/setup/cleaner', {
 }, H)).json();
 t('cleaner saved with normalized phone', clRes.ok && clRes.cleaner.phone === '+15552223333');
 
-// Add property — baseline poll must NOT spam cleaner
+// Add property — the cleaner gets ONE schedule message with the cleanings
+// already booked (email + sms), never one alert per existing booking
 const propRes = await (await post('/api/setup/property', {
   name: 'Harbour Studio',
   ical: 'http://localhost:8894/h.ics',
@@ -129,14 +130,20 @@ const propRes = await (await post('/api/setup/property', {
 t('property added', propRes.ok === true);
 
 let log1 = await (await get('/api/notifications/log', H)).json();
-t('initial baseline poll sends 0 notifications', log1.deliveries.length === 0, `got ${log1.deliveries.length}`);
+t('initial sync sends one schedule message per channel, not one per booking',
+  log1.deliveries.length === 2 && log1.deliveries.every(x => x.kind === 'schedule' && x.trigger === 'intro'),
+  `got ${log1.deliveries.length}`);
+t('property response says the schedule went out', /already booked/.test(propRes.introNote || ''), propRes.introNote);
+// Saving the same property again doesn't resend it
+await post('/api/setup/cleaner', { name: 'Rosa M.', email: 'rosa@example.com', phone: '+1 (555) 222-3333', channels: ['email', 'sms'], smsConsent: true }, H);
+t('saving the cleaner again sends nothing new', (await (await get('/api/notifications/log', H)).json()).deliveries.length === 2);
 
 // New same-day booking arrives -> poll automatically triggers email + sms notifications
 feed = cal(ev(d(1), d(4), 'n-1'), ev(d(4), d(7), 'n-2'));
 await post('/api/poll', {}, H);
 let log2 = await (await get('/api/notifications/log', H)).json();
 t('new booking triggers automated email + sms notifications',
-  log2.deliveries.length === 2
+  log2.deliveries.length === 4
   && log2.deliveries.some(x => x.channel === 'email' && x.cleaner === 'Rosa M.')
   && log2.deliveries.some(x => x.channel === 'sms' && x.cleaner === 'Rosa M.'),
   `got ${log2.deliveries.length}`);
@@ -144,14 +151,14 @@ t('new booking triggers automated email + sms notifications',
 // Re-poll with no new bookings -> deduplication prevents duplicates
 await post('/api/poll', {}, H);
 let log3 = await (await get('/api/notifications/log', H)).json();
-t('deduplication prevents duplicate alerts', log3.deliveries.length === 2, `got ${log3.deliveries.length}`);
+t('deduplication prevents duplicate alerts', log3.deliveries.length === 4, `got ${log3.deliveries.length}`);
 
 // Enable sameDayOnly rule -> flexible booking should be skipped
 await post('/api/setup/notifications', { sameDayOnly: true }, H);
 feed = cal(ev(d(1), d(4), 'n-1'), ev(d(4), d(7), 'n-2'), ev(d(12), d(15), 'n-flex'));
 await post('/api/poll', {}, H);
 let log4 = await (await get('/api/notifications/log', H)).json();
-t('sameDayOnly skips flexible turnovers', log4.deliveries.length === 2, `got ${log4.deliveries.length}`);
+t('sameDayOnly skips flexible turnovers', log4.deliveries.length === 4, `got ${log4.deliveries.length}`);
 
 // Test notification endpoint works on demand
 const testRes = await (await post('/api/notifications/test', { cleanerName: 'Rosa M.' }, H)).json();

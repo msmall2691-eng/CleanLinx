@@ -132,6 +132,60 @@ export function formatTurnoverEmail(job, { cleanerName, cleanerUrl, includeLinen
   return { subject, text: textLines.join('\n'), html };
 }
 
+/* One message with the cleanings already on the calendar, sent when a cleaner
+   is first assigned to a property. Only bookings that come in later get an
+   alert of their own, so without this the cleaner heard nothing at first. */
+function scheduleLine(j) {
+  return `${fmtDate(j.date)} · ${j.door} · ${cleanWindowLabel(j)}${j.kind === 'sameday' ? ' (same-day, next guest arrives ' + clockLabel(j.to) + ')' : ''}`;
+}
+function doorsLabel(jobs) {
+  const names = [...new Set(jobs.map(j => j.door))];
+  return names.length <= 2 ? names.join(' and ') : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+}
+export function formatScheduleEmail(jobs, { cleanerName, cleanerUrl, workspaceName = 'Turn Board' } = {}) {
+  const brand = String(workspaceName || 'Turn Board').trim().slice(0, 60) || 'Turn Board';
+  const where = doorsLabel(jobs);
+  const n = jobs.length;
+  const subject = `Your cleaning schedule for ${where} (${n} cleaning${n === 1 ? '' : 's'})`;
+  const shown = jobs.slice(0, 20);
+  const textLines = [
+    `Hi ${cleanerName || 'there'},`,
+    '',
+    `You're the cleaner for ${where}. ${n === 1 ? 'This cleaning is' : 'These cleanings are'} already booked:`,
+    '',
+    ...shown.map(j => `- ${scheduleLine(j)}`),
+  ];
+  if (n > shown.length) textLines.push(`- and ${n - shown.length} more`);
+  textLines.push('', "You'll get a message for each new booking from now on.");
+  if (cleanerUrl) textLines.push('', `View your schedule: ${cleanerUrl}`);
+  textLines.push('', `— ${brand}`);
+  const safeUrl = cleanerUrl && /^https?:\/\//i.test(cleanerUrl) ? cleanerUrl : '';
+  const rows = shown.map(j => `<tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;width:120px;font-weight:600;">${escHtml(fmtDate(j.date))}</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;">${escHtml(j.door)}<br><span style="color:${j.kind === 'sameday' ? '#c43e39' : '#6b6a66'};">${escHtml(cleanWindowLabel(j))}${j.kind === 'sameday' ? escHtml(' · same-day') : ''}</span></td></tr>`).join('');
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f7f7f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#37352f;">
+    <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e9e9e7;border-radius:8px;padding:24px;">
+      <div style="font-size:12px;font-weight:600;color:#6b6a66;margin-bottom:8px;">${escHtml(brand)}</div>
+      <h1 style="margin:0 0 8px;font-size:20px;line-height:1.3;color:#37352f;">Your cleanings at ${escHtml(where)}</h1>
+      <p style="margin:0 0 18px;font-size:14px;color:#6b6a66;">You're the cleaner here. ${n === 1 ? 'This cleaning is' : 'These cleanings are'} already booked.</p>
+      <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:16px;">${rows}</table>
+      ${n > shown.length ? `<p style="font-size:14px;color:#6b6a66;">And ${n - shown.length} more.</p>` : ''}
+      <p style="margin:0;font-size:14px;color:#6b6a66;">You'll get a message for each new booking from now on.</p>
+      ${safeUrl ? `<p style="margin:20px 0 0;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2383e2;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Open my turns</a></p>` : ''}
+    </div>
+  </body></html>`;
+  return { subject, text: textLines.join('\n'), html };
+}
+export function formatScheduleSms(jobs, { cleanerUrl, workspaceName = 'Turn Board' } = {}) {
+  const brand = String(workspaceName || 'Turn Board').trim().slice(0, 40) || 'Turn Board';
+  const n = jobs.length;
+  const first = jobs[0];
+  const parts = [`${brand}: you're the cleaner for ${doorsLabel(jobs)}. ${n} cleaning${n === 1 ? '' : 's'} already booked, first ${scheduleLine(first)}.`];
+  if (cleanerUrl && /^https?:\/\//i.test(cleanerUrl)) parts.push(cleanerUrl);
+  const bodyText = parts.join(' ');
+  const maxBody = 480 - SMS_STOP_FOOTER.length - 1;
+  const trimmed = bodyText.length > maxBody ? bodyText.slice(0, Math.max(0, maxBody - 1)).trimEnd() + '…' : bodyText;
+  return `${trimmed} ${SMS_STOP_FOOTER}`;
+}
+
 export function formatTurnoverSms(job, { cleanerUrl, includeLinenNotes = true, isTest = false, workspaceName = 'Turn Board' } = {}) {
   const brand = String(workspaceName || 'Turn Board').trim().slice(0, 40) || 'Turn Board';
   const dateLabel = fmtDate(job.date);
@@ -450,11 +504,13 @@ export async function dispatchTurnoverNotification({
   workspaceName = 'Turn Board',
   channels = null,
   isTest = false,
+  schedule = null,
   env = process.env,
   fetchImpl = fetch,
   dryRun = false,
   isPhoneOptedOut = null,
 }) {
+  const many = Array.isArray(schedule) && schedule.length ? schedule : null;
   const wanted = channels
     ? normalizeChannels(channels)
     : normalizeChannels(cleaner.channels);
@@ -466,7 +522,9 @@ export async function dispatchTurnoverNotification({
         results.push({ channel: 'email', ok: false, status: 'skipped', error: 'No email address saved for cleaner.' });
         continue;
       }
-      const msg = formatTurnoverEmail(job, { cleanerName: cleaner.name, cleanerUrl, includeLinenNotes, isTest, workspaceName });
+      const msg = many
+        ? formatScheduleEmail(many, { cleanerName: cleaner.name, cleanerUrl, workspaceName })
+        : formatTurnoverEmail(job, { cleanerName: cleaner.name, cleanerUrl, includeLinenNotes, isTest, workspaceName });
       const res = await sendEmail({ to: cleaner.email, replyTo, ...msg }, { env, fetchImpl, dryRun });
       results.push({
         channel: 'email',
@@ -490,7 +548,9 @@ export async function dispatchTurnoverNotification({
         });
         continue;
       }
-      const text = formatTurnoverSms(job, { cleanerUrl, includeLinenNotes, isTest, workspaceName });
+      const text = many
+        ? formatScheduleSms(many, { cleanerUrl, workspaceName })
+        : formatTurnoverSms(job, { cleanerUrl, includeLinenNotes, isTest, workspaceName });
       const res = await sendSms({ to: cleaner.phone, body: text }, { env, fetchImpl, dryRun, isPhoneOptedOut });
       results.push({
         channel: 'sms',

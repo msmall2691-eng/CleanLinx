@@ -251,10 +251,12 @@ try {
     'POST /api/account/profile updates display name');
 
   // 10. Email verification send + confirm (no token leaked in HTTP response, single-use)
+  // Earlier steps may have emailed a cleaner their schedule; only look at what this sends.
+  const emailsBefore = sentEmails.length;
   const vSend = await reqJson('/api/account/verify/send', { method: 'POST', token: aliceToken, body: {} });
-  ok(vSend.status === 200 && !vSend.data.token && sentEmails.length === 1,
+  ok(vSend.status === 200 && !vSend.data.token && sentEmails.length === emailsBefore + 1,
     'POST /api/account/verify/send sends email without leaking token in HTTP response');
-  const verifyHtml = sentEmails[0]?.html || sentEmails[0]?.text || '';
+  const verifyHtml = sentEmails[emailsBefore]?.html || sentEmails[emailsBefore]?.text || '';
   const mTok = /\/verify\?token=([A-Za-z0-9_%-]+)/.exec(verifyHtml);
   ok(!!mTok, 'Captured verification link token from outbound email');
   const rawVerifyToken = decodeURIComponent(mTok[1]);
