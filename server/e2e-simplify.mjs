@@ -70,6 +70,13 @@ try {
   setup = await (await get('/api/setup', H)).json();
   const door2 = setup.properties.find(p => p.id === door.id);
   t('editing keeps address and notes', door2.address === door.address && door2.access === ACCESS && door2.minutes === 90);
+  // Editing from the app may leave the calendar link empty to keep the saved one.
+  const keep = await (await post('/api/setup/property', { id: door.id, name: 'Harbour Studio', ical: '', cleaner: 'Rosa M.', minutes: 90 }, H)).json();
+  setup = await (await get('/api/setup', H)).json();
+  const door3 = setup.properties.find(p => p.id === door.id);
+  t('an empty calendar link keeps the saved one', keep.ok && door3.ical === 'http://localhost:8897/a.ics', JSON.stringify(keep).slice(0, 120));
+  const newProp = await post('/api/setup/property', { name: 'No Link Cottage', ical: '' }, H);
+  t('a new property still needs a calendar link', !newProp.ok);
 
   let rosa = setup.cleaners.find(c => c.name === 'Rosa M.');
   t('a new cleaner has not opened their link', rosa && rosa.firstSeenAt === null);

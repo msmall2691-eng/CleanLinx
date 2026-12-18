@@ -2123,12 +2123,14 @@ const server = createServer(async (req, res) => {
           }
         }
 
-        const check = await inspectCalendar(b.ical || '', fetch, ctx);
+        /* Editing a property may leave the calendar link empty to keep the saved one. */
+        const icalUrl = door && !String(b.ical || '').trim() ? door.ical : b.ical;
+        const check = await inspectCalendar(icalUrl || '', fetch, ctx);
         if (!check.ok) return json(res, 400, { error: check.error });
         const pick = resolveCleaner(ctx, b.cleaner || b.who || '');
         const isNewDoor = !door;
         const prevCleaner = door ? (door.cleaner || door.who || '') : '';
-        const fields = { name, ical: b.ical, client: cleanClient(b.client !== undefined ? b.client : door?.client), who: pick.name, cleaner: pick.name,
+        const fields = { name, ical: icalUrl, client: cleanClient(b.client !== undefined ? b.client : door?.client), who: pick.name, cleaner: pick.name,
           minutes: Math.max(15, +b.minutes || 120), checkout: b.checkout || '11:00',
           checkin: b.checkin || '15:00', externalId: b.externalId || undefined,
           address: cleanText(b.address !== undefined ? b.address : door?.address, 200).replace(/,?\s*\n\s*/g, ', '),
