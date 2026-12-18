@@ -282,7 +282,35 @@ if (HOSTED_MODE) {
   };
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+/* Dates follow the workspace's own time zone, not the server's (UTC). In UTC
+   "today" turned into tomorrow every evening in the Americas, and that day's
+   cleanings dropped off the schedule and the cleaner's link. */
+const DEFAULT_TZ = 'America/New_York';
+function validTimezone(tz) {
+  if (!tz || typeof tz !== 'string' || tz.length > 64) return false;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; }
+}
+function tzOf(ctx) {
+  const tz = ctx && ctx.config && ctx.config.timezone;
+  return validTimezone(tz) ? tz : DEFAULT_TZ;
+}
+function ymdIn(tz, ms = Date.now()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(new Date(ms));
+    const get = t => parts.find(x => x.type === t)?.value;
+    return `${get('year')}-${get('month')}-${get('day')}`;
+  } catch { return new Date(ms).toISOString().slice(0, 10); }
+}
+function addDays(ymd, n) {
+  const d = new Date(ymd + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+const today = (ctx) => ymdIn(tzOf(ctx));
+/* "rosa m" and "Rosa M. " are the same cleaner. */
+const cleanName = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().replace(/\.$/, '').toLowerCase();
+const sameName = (a, b) => !!cleanName(a) && cleanName(a) === cleanName(b);
 
 /* ---------- polling & jobs (tenant-scoped) ---------- */
 async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx) {
@@ -411,9 +439,29 @@ function brandingFor(ctx) {
   };
 }
 function findCleanerByName(ctx, name) {
-  if (!name) return null;
-  const s = String(name).trim().toLowerCase();
-  return (ctx.config.cleaners || []).find(c => String(c.name || '').trim().toLowerCase() === s) || null;
+  if (!cleanName(name)) return null;
+  return (ctx.config.cleaners || []).find(c => sameName(c.name, name)) || null;
+}
+/* The saved cleaner a typed name means. Exact (ignoring case, extra spaces and
+   a final dot) first; otherwise the one saved cleaner whose name starts with
+   what was typed, so "Rosa" finds "Rosa M.". Two such cleaners: no guess. */
+function resolveCleaner(ctx, typed) {
+  const shown = String(typed ?? '').replace(/\s+/g, ' ').trim();
+  const t = cleanName(shown);
+  if (!t) return { name: '', cleaner: null, how: 'none', options: [] };
+  const list = ctx.config.cleaners || [];
+  const exact = list.find(c => cleanName(c.name) === t);
+  if (exact) return { name: exact.name, cleaner: exact, how: 'exact', options: [] };
+  const near = list.filter(c => cleanName(c.name).startsWith(t + ' '));
+  if (near.length === 1) return { name: near[0].name, cleaner: near[0], how: 'near', typed: shown, options: [] };
+  return { name: shown, cleaner: null, how: near.length ? 'ambiguous' : 'unknown', options: near.map(c => c.name) };
+}
+/* What the host is told after assigning a name, so a typo can't fail silently. */
+function cleanerNote(r) {
+  if (r.how === 'near') return `Assigned to ${r.name}, your saved cleaner.`;
+  if (r.how === 'ambiguous') return `More than one saved cleaner could be "${r.name}" (${r.options.join(', ')}). Type the full name so the right one gets alerts.`;
+  if (r.how === 'unknown') return `"${r.name}" isn't one of your saved cleaners yet, so they won't get a schedule link or alerts. Add them under Notifications with the same name.`;
+  return '';
 }
 function logNotification(ctx, entry) {
   ctx.store.notificationLog = [{
@@ -437,23 +485,25 @@ function cleanerSmsOptedIn(c) {
 function hostSmsEnabledFor(c) {
   return Boolean(c) && c.notifyEnabled !== false && normalizeChannels(c.channels).includes('sms');
 }
-async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, trigger = 'auto', channels = null, isTest = false, origin = '', force = false, fetchImpl = fetch } = {}) {
+async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, trigger = 'auto', channels = null, isTest = false, origin = '', force = false, schedule = null, fetchImpl = fetch } = {}) {
   const settings = notificationSettings(ctx);
   const cleaner = cleanerIn || findCleanerByName(ctx, job.who);
   if (!cleaner) return { ok: false, skipped: true, reason: 'No cleaner profile matched for ' + (job.who || 'this property'), results: [] };
   if (!isTest && job.doorId && pausedDoorIds(ctx).has(job.doorId)) {
     return { ok: false, skipped: true, reason: 'Property is paused on the Free plan. Upgrade to Pro to turn it back on.', results: [] };
   }
-  if (trigger === 'auto') {
+  if (trigger === 'auto' || trigger === 'intro') {
     if (!settings.enabled) return { ok: false, skipped: true, reason: 'Notifications paused', results: [] };
     if (cleaner.notifyEnabled === false) return { ok: false, skipped: true, reason: 'Notifications disabled for cleaner', results: [] };
-    if (settings.sameDayOnly && job.kind !== 'sameday') return { ok: false, skipped: true, reason: 'Same-day only rule active', results: [] };
+    if (trigger === 'auto' && settings.sameDayOnly && job.kind !== 'sameday') return { ok: false, skipped: true, reason: 'Same-day only rule active', results: [] };
   }
   const desired = channels ? normalizeChannels(channels) : normalizeChannels(cleaner.channels);
   if (!desired.length) return { ok: false, skipped: true, reason: 'No email or SMS channel enabled for ' + cleaner.name, results: [] };
 
   ctx.store.notified ||= {};
-  const pending = desired.filter(ch => force || isTest || !ctx.store.notified[`${job.id}:${ch}`]);
+  const many = Array.isArray(schedule) && schedule.length ? schedule : null;
+  const isNew = (j, ch) => !ctx.store.notified[`${j.id}:${ch}`];
+  const pending = desired.filter(ch => force || isTest || (many ? many.some(j => isNew(j, ch)) : isNew(job, ch)));
   if (!pending.length) return { ok: true, skipped: true, reason: 'Already notified', results: [] };
 
   // Enforce monthly plan quotas in HOSTED_MODE
@@ -514,6 +564,7 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
     workspaceName: brand.workspaceName,
     channels: allowed,
     isTest,
+    schedule: many,
     fetchImpl,
     dryRun: DRY,
     isPhoneOptedOut: (p) => smsOptOutStore.isOptedOut(p),
@@ -523,15 +574,15 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
 
   for (const r of results) {
     if (r.status === 'sent' || r.status === 'preview') {
-      if (!isTest) ctx.store.notified[`${job.id}:${r.channel}`] = new Date().toISOString();
+      if (!isTest) for (const j of (many || [job])) ctx.store.notified[`${j.id}:${r.channel}`] = new Date().toISOString();
       incrementUsage(ctx, r.channel);
     }
     logNotification(ctx, {
       trigger,
       jobId: job.id,
-      door: job.door,
+      door: many ? [...new Set(many.map(j => j.door))].join(', ') : job.door,
       date: job.date,
-      kind: job.kind,
+      kind: many ? 'schedule' : job.kind,
       cleaner: cleaner.name,
       channel: r.channel,
       to: r.to || '',
@@ -543,6 +594,31 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
   }
   ctx.saveStore();
   return { ok: results.some(r => r.ok), skipped: false, results };
+}
+
+/* When a cleaner is first assigned (property added or changed, or the cleaner
+   saved after the property), send one message with the cleanings already
+   booked in the next two weeks. Jobs it covers count as alerted, so saving
+   again doesn't send them twice. */
+const INTRO_DAYS = 14;
+async function sendScheduleIntro(ctx, cleaner, { origin = '', fetchImpl = fetch } = {}) {
+  if (!cleaner) return null;
+  const from = today(ctx), until = addDays(from, INTRO_DAYS);
+  const jobs = allJobs(ctx).filter(j => sameName(j.who, cleaner.name) && j.date >= from && j.date <= until);
+  if (!jobs.length) return { sent: false, count: 0, reason: 'No cleanings booked in the next two weeks yet.' };
+  const r = await notifyForJob(jobs[0], { ctx, cleaner, trigger: 'intro', schedule: jobs, origin, fetchImpl });
+  const okCh = r.results.filter(x => x.status === 'sent' || x.status === 'preview').map(x => x.channel);
+  if (okCh.length) log(`intro ${cleaner.name}: ${jobs.length} cleaning(s) by ${okCh.join('+')}`);
+  return {
+    sent: okCh.length > 0, count: jobs.length, channels: okCh,
+    reason: okCh.length ? '' : (r.reason || r.results.map(x => x.error).filter(Boolean)[0] || ''),
+  };
+}
+function introNote(intro, name) {
+  if (!intro) return '';
+  if (intro.sent) return `${name} was sent the ${intro.count} cleaning${intro.count === 1 ? '' : 's'} already booked.`;
+  if (intro.reason === 'Already notified') return '';
+  return intro.reason ? `${name} wasn't sent the cleanings already booked: ${intro.reason}` : '';
 }
 
 async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
@@ -565,7 +641,7 @@ async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
       if (added.length && notificationSettings(ctx).enabled) {
         const doorJobs = jobsFor(door, null, ctx);
         for (const ch of added) {
-          const job = doorJobs.find(j => j.uid === ch.uid && j.date >= today());
+          const job = doorJobs.find(j => j.uid === ch.uid && j.date >= today(ctx));
           if (!job) continue;
           const nr = await notifyForJob(job, { ctx, trigger: 'auto', fetchImpl });
           if (nr.results.length) {
@@ -598,7 +674,7 @@ async function sendChangeHooks(ctx, door, changes, jobsBefore, { fetchImpl = fet
   const wanted = new Set(hooks.events);
   const workspace = brandingFor(ctx).workspaceName;
   const jobsNow = jobsFor(door, null, ctx);
-  const now = today();
+  const now = today(ctx);
   let sent = 0;
   for (const ch of changes) {
     const event = ch.type === 'added' ? 'cleaning.added' : ch.type === 'removed' ? 'cleaning.cancelled' : null;
@@ -636,8 +712,8 @@ async function syncConnecteam({ dryRun = DRY, fetchImpl = fetch, ctx = singleCtx
   if (!ct.schedulerId || (!ct.apiKey && !dryRun))
     return { ok: false, problems: ['connecteam.schedulerId and connecteam.apiKey must be set in the config'] };
   const horizon = ct.horizonDays || 30;
-  const until = new Date(Date.now() + horizon * 864e5).toISOString().slice(0, 10);
-  const due = allJobs(ctx).filter(j => j.date >= today() && j.date <= until);
+  const until = addDays(today(ctx), horizon);
+  const due = allJobs(ctx).filter(j => j.date >= today(ctx) && j.date <= until);
 
   const pushedKey = ctx.store.pushed ||= {};
   const fresh = due.filter(j => !pushedKey[j.id]);
@@ -740,7 +816,7 @@ function resolveCleanerToken(tok) {
   return cleaner ? { ctx: singleCtx, cleaner } : null;
 }
 function jobsForShare(ctx, sh) {
-  const all = allJobs(ctx).filter(j => j.date >= today());
+  const all = allJobs(ctx).filter(j => j.date >= today(ctx));
   if (!sh.properties || !sh.properties.length) return all;
   return all.filter(j => sh.properties.includes(j.doorId));
 }
@@ -767,8 +843,9 @@ function shareIcs(ctx, sh) {
   return L.join('\r\n');
 }
 function jobsForCleaner(ctx, name, days = 3) {
-  const until = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
-  return allJobs(ctx).filter(j => j.who === name && j.date >= today() && j.date <= until);
+  const from = today(ctx);
+  const until = addDays(from, days);
+  return allJobs(ctx).filter(j => sameName(j.who, name) && j.date >= from && j.date <= until);
 }
 
 /* ---------- auth & request context ---------- */
@@ -878,7 +955,7 @@ function freeId(ctx, base) {
   return id;
 }
 
-async function inspectCalendar(urlStr, fetchImpl = fetch) {
+async function inspectCalendar(urlStr, fetchImpl = fetch, ctx = null) {
   try {
     const r = await safeFetchIcal(urlStr, {
       fetchImpl,
@@ -891,10 +968,10 @@ async function inspectCalendar(urlStr, fetchImpl = fetch) {
       return { ok: false, error: "that link didn't give back a calendar — check you copied the export link, not the page you were on" };
     const events = parseFeed(text);
     const guests = events.filter(e => !e.isBlock);
-    const future = guests.filter(e => e.checkout >= today());
+    const future = guests.filter(e => e.checkout >= today(ctx));
     const derived = deriveJobs({
       id: 'preview', name: 'Preview', checkoutTime: '11:00', checkinTime: '15:00', cleanMinutes: 120,
-    }, events).filter(j => j.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
+    }, events).filter(j => j.date >= today(ctx)).sort((a, b) => a.date.localeCompare(b.date));
     return {
       ok: true,
       events: events.length,
@@ -1573,7 +1650,11 @@ const server = createServer(async (req, res) => {
             events: st.ics ? parseFeed(st.ics).length : 0,
             failures: st.failures || 0, lastOk: st.lastOk || null, linen: st.linen || null };
         }),
-        jobs: allJobs(ctx).filter(j => j.date >= today()),
+        jobs: allJobs(ctx).filter(j => j.date >= today(ctx)),
+        today: today(ctx),
+        timezone: tzOf(ctx),
+        timezoneChosen: !!ctx.config.timezoneChosen,
+        timezoneSet: !!(ctx.config.timezoneChosen || ctx.config.timezoneAuto),
         completions: withoutPhotos(ctx.store.completions),
         changes: (ctx.store.changes || []).slice(0, 50),
         cleaners: (ctx.config.cleaners || []).map(c => ({
@@ -1740,8 +1821,8 @@ const server = createServer(async (req, res) => {
         const b = await readBody(req);
         const cleaner = findCleanerByName(ctx, b.cleanerName || b.name);
         if (!cleaner) return json(res, 404, { error: 'No cleaner found with that name.' });
-        const upcoming = allJobs(ctx).find(j => j.who.toLowerCase() === cleaner.name.toLowerCase() && j.date >= today());
-        const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+        const upcoming = allJobs(ctx).find(j => sameName(j.who, cleaner.name) && j.date >= today(ctx));
+        const tomorrow = addDays(today(ctx), 1);
         const sampleJob = upcoming || {
           id: 'test:' + Date.now().toString(36),
           doorId: 'test',
@@ -1841,7 +1922,7 @@ const server = createServer(async (req, res) => {
       }
       if (part === 'check' && req.method === 'POST') {
         const b = await readBody(req);
-        const checked = await inspectCalendar(b.ical || '');
+        const checked = await inspectCalendar(b.ical || '', fetch, ctx);
         if (!checked.ok && checked.blocked) {
           return json(res, 400, checked);
         }
@@ -1868,9 +1949,12 @@ const server = createServer(async (req, res) => {
           }
         }
 
-        const check = await inspectCalendar(b.ical || '');
+        const check = await inspectCalendar(b.ical || '', fetch, ctx);
         if (!check.ok) return json(res, 400, { error: check.error });
-        const fields = { name, ical: b.ical, client: cleanClient(b.client !== undefined ? b.client : door?.client), who: b.who || '', cleaner: b.cleaner || '',
+        const pick = resolveCleaner(ctx, b.cleaner || b.who || '');
+        const isNewDoor = !door;
+        const prevCleaner = door ? (door.cleaner || door.who || '') : '';
+        const fields = { name, ical: b.ical, client: cleanClient(b.client !== undefined ? b.client : door?.client), who: pick.name, cleaner: pick.name,
           minutes: Math.max(15, +b.minutes || 120), checkout: b.checkout || '11:00',
           checkin: b.checkin || '15:00', externalId: b.externalId || undefined,
           checklist: b.checklist !== undefined ? normalizeChecklist(b.checklist) : (door?.checklist ? normalizeChecklist(door.checklist) : [...DEFAULT_CHECKLIST]) };
@@ -1879,7 +1963,11 @@ const server = createServer(async (req, res) => {
         ctx.saveConfig();
         await pollDoor(door, fetch, ctx);
         ctx.saveStore();
-        return json(res, 200, { ok: true, property: door, calendar: check });
+        const newlyAssigned = pick.cleaner && (isNewDoor || !sameName(prevCleaner, pick.name));
+        const intro = newlyAssigned ? await sendScheduleIntro(ctx, pick.cleaner, { origin: originOf(req) }) : null;
+        return json(res, 200, { ok: true, property: door, calendar: check,
+          cleaner: { name: pick.name, matched: !!pick.cleaner, how: pick.how, options: pick.options, note: cleanerNote(pick) },
+          intro, introNote: newlyAssigned ? introNote(intro, pick.name) : '' });
       }
       if (part === 'property/client' && req.method === 'POST') {
         const b = await readBody(req);
@@ -1934,14 +2022,28 @@ const server = createServer(async (req, res) => {
           smsConsentAt: b.smsConsent === true ? new Date().toISOString() : null,
           smsOptOut: phone ? smsOptOutStore.isOptedOut(phone) : false,
         };
-        ctx.config.cleaners.push(c); ctx.saveConfig();
-        return json(res, 200, { ok: true, cleaner: { ...c, smsOptedOut: Boolean(c.smsOptOut), link: `/c/${c.token}` } });
+        ctx.config.cleaners.push(c);
+        // Properties already assigned to this name, or to the start of it
+        // ("Rosa" before "Rosa M." was saved), now point at this cleaner.
+        const linked = [];
+        for (const d of (ctx.config.doors || [])) {
+          const typed = d.cleaner || d.who;
+          if (!typed) continue;
+          const r = resolveCleaner(ctx, typed);
+          if (r.cleaner === c) { d.cleaner = d.who = c.name; linked.push(d.name); }
+        }
+        ctx.saveConfig();
+        const intro = linked.length ? await sendScheduleIntro(ctx, c, { origin: originOf(req) }) : null;
+        return json(res, 200, { ok: true, cleaner: { ...c, smsOptedOut: Boolean(c.smsOptOut), link: `/c/${c.token}` },
+          linked, intro, introNote: introNote(intro, c.name) });
       }
       if (part === 'cleaner/update' && req.method === 'POST') {
         const b = await readBody(req);
         const target = String(b.originalName || b.name || '').trim();
         const c = (ctx.config.cleaners || []).find(x => x.name.toLowerCase() === target.toLowerCase());
         if (!c) return json(res, 404, { error: 'No such cleaner.' });
+        const reachable = () => normalizeChannels(c.channels).filter(ch => ch === 'email' ? !!c.email : !!c.phone);
+        const reachBefore = reachable();
         let nextEmail = c.email || '';
         if (b.email !== undefined) {
           nextEmail = String(b.email || '').trim();
@@ -1975,7 +2077,12 @@ const server = createServer(async (req, res) => {
         }
         c.smsOptOut = c.phone ? smsOptOutStore.isOptedOut(c.phone) : false;
         ctx.saveConfig();
-        return json(res, 200, { ok: true, cleaner: { ...c, smsOptedOut: Boolean(c.smsOptOut), link: `/c/${c.token}` } });
+        // Just became reachable on a channel (e.g. an email was added): send
+        // the cleanings already booked that haven't gone out that way yet.
+        const gained = reachable().some(ch => !reachBefore.includes(ch));
+        const intro = gained ? await sendScheduleIntro(ctx, c, { origin: originOf(req) }) : null;
+        return json(res, 200, { ok: true, cleaner: { ...c, smsOptedOut: Boolean(c.smsOptOut), link: `/c/${c.token}` },
+          intro, introNote: introNote(intro, c.name) });
       }
       if (part === 'cleaner/newlink' && req.method === 'POST') {
         const b = await readBody(req);
@@ -2070,9 +2177,9 @@ const server = createServer(async (req, res) => {
       if (part === 'zapier/test' && req.method === 'POST') {
         const z = ctx.config.zapier || {};
         if (!z.url) return json(res, 400, { error: 'Save a webhook link first.' });
-        const sample = allJobs(ctx).find(j => j.date >= today()) || null;
+        const sample = allJobs(ctx).find(j => j.date >= today(ctx)) || null;
         const payload = hookPayload('test', { job: sample || {
-          door: 'Sample property', doorId: 'sample', who: 'Sample cleaner', date: today(), from: '11:00', to: '15:00', kind: 'standard',
+          door: 'Sample property', doorId: 'sample', who: 'Sample cleaner', date: today(ctx), from: '11:00', to: '15:00', kind: 'standard',
         }, workspace: brandingFor(ctx).workspaceName, origin: originOf(req) });
         const r = await deliverHook(z, payload);
         logZapier(ctx.store, { event: 'test', property: payload.property, date: payload.date, ok: r.ok, status: r.status, error: r.error || null });
@@ -2082,7 +2189,17 @@ const server = createServer(async (req, res) => {
       }
       if (part === 'general' && req.method === 'POST') {
         const b = await readBody(req);
-        if (b.timezone) ctx.config.timezone = String(b.timezone);
+        if (b.timezone !== undefined) {
+          const tz = String(b.timezone || '').trim();
+          if (!validTimezone(tz)) return json(res, 400, { error: 'That time zone was not recognised.' });
+          // A guess from the browser never replaces a time zone the host picked.
+          if (b.auto === true && (ctx.config.timezoneChosen || ctx.config.timezoneAuto)) {
+            return json(res, 200, { ok: true, timezone: tzOf(ctx), pollMinutes: ctx.config.pollMinutes, kept: true });
+          }
+          ctx.config.timezone = tz;
+          if (b.auto !== true) ctx.config.timezoneChosen = true;
+          else ctx.config.timezoneAuto = true;
+        }
         if (b.pollMinutes) ctx.config.pollMinutes = Math.max(5, +b.pollMinutes || 30);
         ctx.saveConfig();
         return json(res, 200, { ok: true, timezone: ctx.config.timezone, pollMinutes: ctx.config.pollMinutes });
@@ -2115,7 +2232,7 @@ const server = createServer(async (req, res) => {
       const found = resolveShareToken(url.pathname.slice(7));
       if (!found) return json(res, 404, { error: 'That link is not recognised.' });
       const b = brandingFor(found.ctx);
-      return json(res, 200, { name: found.share.name || 'Cleaning schedule', today: today(),
+      return json(res, 200, { name: found.share.name || 'Cleaning schedule', today: today(found.ctx),
         note: found.share.note || '',
         branding: { workspaceName: b.workspaceName, accentColor: b.accentColor },
         jobs: jobsForShare(found.ctx, found.share) });
@@ -2200,10 +2317,10 @@ const server = createServer(async (req, res) => {
           consentText: SMS_CONSENT_TEXT,
           programUrl: '/sms',
         };
-        return json(res, 200, { cleaner: { name: c.name }, today: today(), sms,
+        return json(res, 200, { cleaner: { name: c.name }, today: today(ctx), sms,
           branding: { workspaceName: b.workspaceName, accentColor: b.accentColor },
           jobs,
-          doors: (ctx.config.doors || []).filter(d => d.cleaner === c.name && !pausedDoorIds(ctx).has(d.id))
+          doors: (ctx.config.doors || []).filter(d => sameName(d.cleaner || d.who, c.name) && !pausedDoorIds(ctx).has(d.id))
             .map(d => ({
               id: d.id,
               name: d.name,
@@ -2301,7 +2418,7 @@ const server = createServer(async (req, res) => {
           jobId,
           doorId: door.id,
           doorName: door.name,
-          date: String(b.date || today()).slice(0, 10),
+          date: String(b.date || today(ctx)).slice(0, 10),
           cleanerName: c.name,
           checklist: cleanChecklist,
           note,
