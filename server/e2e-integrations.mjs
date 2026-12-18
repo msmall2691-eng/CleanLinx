@@ -106,6 +106,16 @@ const n1 = hooks.length;
 await once();
 t('no webhook for a cleaning in the past', hooks.length === n1, JSON.stringify(hooks.slice(n1).map(h => h.body)));
 
+console.log('\n=== 4b. a dry run sends nothing ===');
+const dry = async () => (await pexec('node', [HERE + 'server.js', '--once', '--dry-run', '--config', CFG, '--store', STORE],
+  { encoding: 'utf8', env: ENV })).stdout;
+const n2 = hooks.length;
+feedA = cal(ev(D(2), D(6), 'a-1'), ev(D(9), D(12), 'a-2'), ev(D(14), D(17), 'a-3'));
+await dry();
+feedA = cal(ev(D(2), D(6), 'a-1'), ev(D(9), D(12), 'a-2'));
+await dry();
+t('no webhooks in a dry run', hooks.length === n2, JSON.stringify(hooks.slice(n2).map(h => h.body.event)));
+
 console.log('\n=== 5. settings over the wire ===');
 const cfg = JSON.parse(readFileSync(CFG, 'utf8'));
 cfg.connecteam = { schedulerId: 777, apiKey: 'ct-key-never-shown', baseUrl: 'http://127.0.0.1:8884', timezone: 'America/New_York' };

@@ -607,6 +607,7 @@ async function sendChangeHooks(ctx, door, changes, jobsBefore, { fetchImpl = fet
     if (!job) continue;
     if (++sent > 25) break; // a feed that suddenly lists everything shouldn't flood the Zap
     const payload = hookPayload(event, { job, change: ch, workspace, origin: PUBLIC_ORIGIN });
+    if (DRY) { log(`webhook ${event} ${door.name} ${job.date}: not sent (dry run)`); continue; }
     const res = await deliverHook(z, payload, { fetchImpl, timeoutMs: 5000 });
     logZapier(ctx.store, { event, property: door.name, date: job.date, ok: res.ok, status: res.status, error: res.error || null });
     if (!res.ok) log(`webhook ${event} ${door.name} ${job.date}: ${res.error}`);
@@ -2513,8 +2514,14 @@ if (has('--once')) {
       }
     }, 6 * 60 * 60 * 1000);
   }
-  if (!HOSTED_MODE && singleCtx.config.connecteam?.autoSync) {
-    setInterval(() => syncConnecteam().catch(e => log('sync error', e.message)), every);
+  if (!HOSTED_MODE) {
+    // Read the switch on every tick, so turning automatic sending on or off on the
+    // Integrations page takes effect without a restart.
+    setInterval(() => {
+      const ct = singleCtx.config.connecteam || {};
+      if (!ct.autoSync || !(ct.apiKey || DRY)) return;
+      syncConnecteam().catch(e => log('sync error', e.message));
+    }, every);
   }
 }
 
