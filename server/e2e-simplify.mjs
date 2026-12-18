@@ -75,6 +75,10 @@ try {
   setup = await (await get('/api/setup', H)).json();
   const door3 = setup.properties.find(p => p.id === door.id);
   t('an empty calendar link keeps the saved one', keep.ok && door3.ical === 'http://localhost:8897/a.ics', JSON.stringify(keep).slice(0, 120));
+  await post('/api/setup/property', { id: door.id, name: 'Harbour Studio', ical: '', cleaner: 'Rosa M.', minutes: 90, externalId: 'HS-1' }, H);
+  await post('/api/setup/property', { id: door.id, name: 'Harbour Studio', ical: '', cleaner: 'Rosa M.', minutes: 90, address: door.address, access: ACCESS }, H);
+  setup = await (await get('/api/setup', H)).json();
+  t('editing without an external id keeps the saved one', setup.properties.find(p => p.id === door.id)?.externalId === 'HS-1');
   const newProp = await post('/api/setup/property', { name: 'No Link Cottage', ical: '' }, H);
   t('a new property still needs a calendar link', !newProp.ok);
 

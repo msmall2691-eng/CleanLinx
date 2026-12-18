@@ -443,8 +443,9 @@ function cleanText(v, max) {
   return String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
 }
 function ownerEmailOf(ctx) {
-  return ctx.workspaceOwner?.email || (HOSTED_MODE && tenantMgr && ctx.workspaceId ? tenantMgr.getUserById(ctx.workspaceId)?.email : '')
-    || ctx.config.notifications?.hostEmail || ctx.config.notifications?.replyTo || '';
+  /* The address saved on the Alerts page wins; the account email is the fallback. */
+  return ctx.config.notifications?.replyTo || ctx.config.notifications?.hostEmail
+    || ctx.workspaceOwner?.email || (HOSTED_MODE && tenantMgr && ctx.workspaceId ? tenantMgr.getUserById(ctx.workspaceId)?.email : '') || '';
 }
 function appUrlFor(ctx, origin = '') {
   const b = brandingFor(ctx);
@@ -2132,7 +2133,7 @@ const server = createServer(async (req, res) => {
         const prevCleaner = door ? (door.cleaner || door.who || '') : '';
         const fields = { name, ical: icalUrl, client: cleanClient(b.client !== undefined ? b.client : door?.client), who: pick.name, cleaner: pick.name,
           minutes: Math.max(15, +b.minutes || 120), checkout: b.checkout || '11:00',
-          checkin: b.checkin || '15:00', externalId: b.externalId || undefined,
+          checkin: b.checkin || '15:00', externalId: (b.externalId !== undefined ? b.externalId : door?.externalId) || undefined,
           address: cleanText(b.address !== undefined ? b.address : door?.address, 200).replace(/,?\s*\n\s*/g, ', '),
           access: cleanText(b.access !== undefined ? b.access : door?.access, 600),
           checklist: b.checklist !== undefined ? normalizeChecklist(b.checklist) : (door?.checklist ? normalizeChecklist(door.checklist) : [...DEFAULT_CHECKLIST]) };
