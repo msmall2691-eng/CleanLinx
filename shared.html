@@ -5,46 +5,46 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Read-only shared turnover schedule — Notion document clarity, mobile-friendly. */
 :root{
-  --bg:#ffffff;
-  --rail:#f7f7f5;
-  --sunk:#f1f1ef;
-  --hover:#efeeeb;
-  --rule:#e9e9e7;
-  --rule-strong:#dcdcd9;
-  --fg:#37352f;
-  --fg2:#6b6a66;
-  --fg3:#9b9a97;
-  --ac:#2383e2;
-  --ac-hover:#1a6ec4;
+  --bg:#f6f7f9;
+  --rail:#f1f3f6;
+  --sunk:#eef0f3;
+  --hover:#eceef2;
+  --rule:#e5e7eb;
+  --rule-strong:#d3d7de;
+  --fg:#0e1116;
+  --fg2:#5b6270;
+  --fg3:#8a909c;
+  --ac:#2563eb;
+  --ac-hover:#1d4ed8;
   --ac-ink:#ffffff;
-  --ac-soft:#ebf4fd;
+  --ac-soft:#eaf0fe;
   --ok:#0f7b6c;
   --hot:#c43e39;
   --hot-soft:#fdebeb;
   --hot-rule:#f4c7c5;
-  --fh:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --fb:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fh:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fb:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
   --fm:"IBM Plex Mono",ui-monospace,monospace;
   --ease:cubic-bezier(0.16,1,0.3,1);
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#191919; --rail:#202020; --sunk:#252525; --hover:#2c2c2c;
-  --rule:#2f2f2f; --rule-strong:#3c3c3c;
-  --fg:#e8e8e6; --fg2:#a1a09c; --fg3:#73726e;
-  --ac:#4598ee; --ac-hover:#5ba6f3; --ac-ink:#0b1724; --ac-soft:#192838;
+  --bg:#0a0b0d; --rail:#17191e; --sunk:#17191e; --hover:#1b1e24;
+  --rule:#22252c; --rule-strong:#2e323a;
+  --fg:#eceef2; --fg2:#a3a9b5; --fg3:#6e7480;
+  --ac:#5b8cff; --ac-hover:#7aa2ff; --ac-ink:#06101f; --ac-soft:#142038;
   --ok:#4cc3b1; --hot:#ff8580; --hot-soft:#351e1f; --hot-rule:#5a2f30;
   color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --bg:#191919; --rail:#202020; --sunk:#252525; --hover:#2c2c2c;
-  --rule:#2f2f2f; --rule-strong:#3c3c3c;
-  --fg:#e8e8e6; --fg2:#a1a09c; --fg3:#73726e;
-  --ac:#4598ee; --ac-hover:#5ba6f3; --ac-ink:#0b1724; --ac-soft:#192838;
+  --bg:#0a0b0d; --rail:#17191e; --sunk:#17191e; --hover:#1b1e24;
+  --rule:#22252c; --rule-strong:#2e323a;
+  --fg:#eceef2; --fg2:#a3a9b5; --fg3:#6e7480;
+  --ac:#5b8cff; --ac-hover:#7aa2ff; --ac-ink:#06101f; --ac-soft:#142038;
   --ok:#4cc3b1; --hot:#ff8580; --hot-soft:#351e1f; --hot-rule:#5a2f30;
   color-scheme:dark;
 }
@@ -134,6 +134,27 @@ h2.day .n{margin-left:auto;font-size:12.5px;color:var(--fg3);font-weight:400}
 }
 .empty b{display:block;font-size:16px;color:var(--fg);margin-bottom:4px}
 footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--fg3);text-align:center}
+
+/* ===== Blue glow (matches the host app): Geist, white cards on a soft grey
+   page, one calm blue, rounder corners and a faint glow behind the title. ===== */
+:root{--card:#ffffff;--shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -14px rgba(15,23,42,.16);--glow-a:rgba(37,99,235,.13);--glow-b:rgba(124,156,255,.12)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#121418;--shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px -16px rgba(0,0,0,.6);--glow-a:rgba(91,140,255,.18);--glow-b:rgba(56,189,248,.08)}}
+:root[data-theme="dark"]{--card:#121418;--shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px -16px rgba(0,0,0,.6);--glow-a:rgba(91,140,255,.18);--glow-b:rgba(56,189,248,.08)}
+body{letter-spacing:-.003em;position:relative;isolation:isolate}
+body::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:0;right:0;top:0;height:320px;
+  background:radial-gradient(380px 190px at 18% 18%,var(--glow-a),transparent 72%),radial-gradient(320px 160px at 70% 0%,var(--glow-b),transparent 72%)}
+.topbar{background:transparent;border-bottom-color:transparent}
+.topbar-mark{border-radius:6px}
+#themeBtn{border-radius:999px;background:var(--card)}
+h1{font-weight:650;letter-spacing:-.028em}
+.sub{background:var(--card);border-radius:16px;box-shadow:var(--shadow)}
+.btn{border-radius:10px;box-shadow:0 6px 18px -8px rgba(37,99,235,.55)}
+.btn.subtle{background:var(--card);box-shadow:none}
+.note{border-radius:14px}
+h2.day{border-bottom:0;padding-bottom:6px}
+.job{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:14px 16px;margin-top:8px;box-shadow:var(--shadow)}
+.empty{background:var(--card);border-style:solid;border-radius:16px}
+footer{border-top:0}
 </style>
 
 <div class="topbar">
