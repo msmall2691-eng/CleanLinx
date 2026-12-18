@@ -85,6 +85,19 @@ try {
   const harbour = s1.doors.find(x => x.name === 'Harbour Studio');
   t('the property is saved under the real cleaner name', harbour?.cleaner === 'Rosa M.');
 
+  // The same name spelled a little differently can't be saved twice.
+  const dup = await post('/api/setup/cleaner', { name: 'rosa m', email: 'other@example.com', channels: ['email'] }, H);
+  t('"rosa m" is refused while Rosa M. exists', dup.status === 400);
+
+  // A cleaner who takes over a property gets the cleanings already sent to the last one.
+  const n0 = (await log()).length;
+  await post('/api/setup/property', { id: harbour.id, name: 'Harbour Studio', ical: 'http://localhost:8896/a.ics', who: 'Ade K.', cleaner: 'Ade K.', minutes: 120 }, H);
+  l = await log();
+  t('Ade K. gets the schedule after taking over from Rosa', l.length === n0 + 1 && l.some(x => x.cleaner === 'Ade K.' && x.kind === 'schedule'), `got ${l.length - n0}`);
+  const n1 = l.length;
+  await post('/api/setup/property', { id: harbour.id, name: 'Harbour Studio', ical: 'http://localhost:8896/a.ics', who: 'Rosa M.', cleaner: 'Rosa M.', minutes: 120 }, H);
+  t('handing it back to Rosa sends her nothing she already has', (await log()).length === n1);
+
   // Time zone: "today" comes from the workspace time zone.
   const zoneToday = tz => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   t('state gives today in the workspace zone', s1.today === zoneToday('America/New_York'), `${s1.today} vs ${zoneToday('America/New_York')}`);
@@ -107,7 +120,29 @@ try {
   t('no errors', false, e.stack);
 } finally {
   srv.kill();
-  feeds.close();
+}
+
+// A zone that was set before this setting existed is kept.
+{
+  const P2 = 8797, B2 = `http://localhost:${P2}`;
+  const srv2 = spawn('node', [HERE + 'server.js'], {
+    stdio: 'ignore',
+    env: { ...process.env, PORT: String(P2), DATA_DIR: mkdtempSync(join(tmpdir(), 'tb-setup2-')), ADMIN_PASSWORD: PW, SESSION_SECRET: 'setup-secret', SQL_HOST: '', TZ: 'America/Denver' },
+  });
+  try {
+    for (let i = 0; i < 60; i++) { try { if ((await fetch(B2 + '/api/state')).ok) break; } catch {} await new Promise(r => setTimeout(r, 200)); }
+    const lr = await fetch(B2 + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: PW }) });
+    const H2 = { Cookie: (lr.headers.get('set-cookie') || '').split(';')[0], 'Content-Type': 'application/json' };
+    const st = await (await fetch(B2 + '/api/state', { headers: H2 })).json();
+    t('a zone already set to Denver counts as set', st.timezoneSet === true && st.timezone === 'America/Denver', JSON.stringify([st.timezoneSet, st.timezone]));
+    const g = await (await fetch(B2 + '/api/setup/general', { method: 'POST', headers: H2, body: JSON.stringify({ timezone: 'Europe/London', auto: true }) })).json();
+    t('a browser guess does not replace it', g.kept === true && g.timezone === 'America/Denver');
+  } catch (e) {
+    t('no errors (second server)', false, e.stack);
+  } finally {
+    srv2.kill();
+    feeds.close();
+  }
 }
 console.log(`\n${fail === 0 ? 'ALL SETUP CHECKS PASSED' : fail + ' CHECK(S) FAILED'}\n`);
 process.exit(fail ? 1 : 0);
