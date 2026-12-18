@@ -286,6 +286,11 @@ if (HOSTED_MODE) {
    "today" turned into tomorrow every evening in the Americas, and that day's
    cleanings dropped off the schedule and the cleaner's link. */
 const DEFAULT_TZ = 'America/New_York';
+// True once the workspace zone shouldn't be replaced by a browser guess:
+// the host picked it, a guess was already saved, or it was set to something
+// other than the starting default before this setting existed.
+const tzSettled = (ctx) => !!(ctx.config.timezoneChosen || ctx.config.timezoneAuto
+  || (ctx.config.timezone && ctx.config.timezone !== DEFAULT_TZ));
 function validTimezone(tz) {
   if (!tz || typeof tz !== 'string' || tz.length > 64) return false;
   try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; }
@@ -502,7 +507,13 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
 
   ctx.store.notified ||= {};
   const many = Array.isArray(schedule) && schedule.length ? schedule : null;
-  const isNew = (j, ch) => !ctx.store.notified[`${j.id}:${ch}`];
+  // A schedule message is kept per cleaner, so a cleaner who takes over a
+  // property still gets the cleanings that were already sent to the last one.
+  // Every send is also kept under the cleaner who got it, so a schedule
+  // message later skips what that cleaner already has from any alert.
+  const mine = cleaner.token ? `:${cleaner.token}` : '';
+  const who = trigger === 'intro' ? mine : '';
+  const isNew = (j, ch) => !ctx.store.notified[`${j.id}:${ch}${who}`];
   const pending = desired.filter(ch => force || isTest || (many ? many.some(j => isNew(j, ch)) : isNew(job, ch)));
   if (!pending.length) return { ok: true, skipped: true, reason: 'Already notified', results: [] };
 
@@ -574,7 +585,11 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
 
   for (const r of results) {
     if (r.status === 'sent' || r.status === 'preview') {
-      if (!isTest) for (const j of (many || [job])) ctx.store.notified[`${j.id}:${r.channel}`] = new Date().toISOString();
+      if (!isTest) for (const j of (many || [job])) {
+        const at = new Date().toISOString();
+        ctx.store.notified[`${j.id}:${r.channel}`] = at;
+        if (mine) ctx.store.notified[`${j.id}:${r.channel}${mine}`] = at;
+      }
       incrementUsage(ctx, r.channel);
     }
     logNotification(ctx, {
@@ -1654,7 +1669,7 @@ const server = createServer(async (req, res) => {
         today: today(ctx),
         timezone: tzOf(ctx),
         timezoneChosen: !!ctx.config.timezoneChosen,
-        timezoneSet: !!(ctx.config.timezoneChosen || ctx.config.timezoneAuto),
+        timezoneSet: tzSettled(ctx),
         completions: withoutPhotos(ctx.store.completions),
         changes: (ctx.store.changes || []).slice(0, 50),
         cleaners: (ctx.config.cleaners || []).map(c => ({
@@ -2009,7 +2024,7 @@ const server = createServer(async (req, res) => {
           return json(res, 400, { error: 'Confirm that this cleaner has consented to receive SMS turnover alerts before enabling SMS.' });
         }
         ctx.config.cleaners ||= [];
-        if (ctx.config.cleaners.some(c => c.name.toLowerCase() === name.toLowerCase()))
+        if (ctx.config.cleaners.some(c => sameName(c.name, name)))
           return json(res, 400, { error: 'There is already a cleaner with that name.' });
         const c = {
           name,
@@ -2193,7 +2208,7 @@ const server = createServer(async (req, res) => {
           const tz = String(b.timezone || '').trim();
           if (!validTimezone(tz)) return json(res, 400, { error: 'That time zone was not recognised.' });
           // A guess from the browser never replaces a time zone the host picked.
-          if (b.auto === true && (ctx.config.timezoneChosen || ctx.config.timezoneAuto)) {
+          if (b.auto === true && tzSettled(ctx)) {
             return json(res, 200, { ok: true, timezone: tzOf(ctx), pollMinutes: ctx.config.pollMinutes, kept: true });
           }
           ctx.config.timezone = tz;
