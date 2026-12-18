@@ -1424,6 +1424,30 @@ label.f{font-size:13px}
 .dayhd.is-today{border-bottom-color:var(--ac)}
 .day-empty{padding:12px 12px 4px 30px;font-size:14px;color:var(--fg3)}
 
+/* ===== Needs you (Dec 18) =====
+   One short list at the top of the schedule of what is waiting on the host:
+   cleans with no cleaner, calendars that didn't refresh, booking changes. */
+.ny{border:1px solid var(--rule);border-radius:var(--r3);background:var(--surface);margin:0 0 20px;overflow:hidden}
+.ny-hd{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--rule)}
+.ny-hd h2{margin:0;font-size:14px;font-weight:600;color:var(--fg)}
+.ny-count{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--hot-soft);color:var(--hot);font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.ny-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--rule)}
+.ny-hd+.ny-row{border-top:0}
+.ny-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--hot)}
+.ny-row.warn .ny-dot{background:var(--warn)}
+.ny-row.info .ny-dot{background:var(--ac)}
+.ny-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ny-txt b{font-size:14px;font-weight:600;color:var(--fg)}
+.ny-sub{font-size:13px;color:var(--fg2);font-variant-numeric:tabular-nums}
+.ny-row .btn{flex:none}
+.ny-clear{display:flex;align-items:center;gap:8px;padding:10px 2px;margin:0 0 16px;font-size:13px;color:var(--fg2);border:0;background:none}
+.ny-clear .ny-dot{background:var(--ok)}
+@media (max-width:600px){
+  .ny-row{flex-wrap:wrap}
+  .ny-row .btn{margin-left:20px}
+}
+@media print{.ny,.ny-clear{display:none!important}}
+
 /* Skeleton loading */
 @keyframes skel-pulse{0%{opacity:.06}50%{opacity:.12}100%{opacity:.06}}
 .skel{border-radius:var(--r2);background:var(--fg);animation:skel-pulse 1.4s ease-in-out infinite}
@@ -1887,6 +1911,49 @@ function changes(){
   }
   return n;
 }
+/* "Needs you": what is waiting on the host, nearest first. Built from data
+   the page already has: upcoming cleans with no cleaner, properties whose
+   calendar failed its last checks, and booking changes since last seen. */
+function needsYou(allUp){
+  const rows=[];
+  const unassigned=allUp.filter(j=>!j.who);
+  if(unassigned.length){
+    const first=unassigned.slice(0,3).map(j=>`${esc(j.door)}, ${esc(dayTitle(j.date).w==="Today"||dayTitle(j.date).w==="Tomorrow"?dayTitle(j.date).w:dowS(j.date)+" "+md(j.date))}`);
+    rows.push(`<div class="ny-row">
+      <span class="ny-dot" aria-hidden="true"></span>
+      <div class="ny-txt"><b>${unassigned.length} clean${unassigned.length===1?" needs":"s need"} a cleaner</b>
+        <span class="ny-sub">${first.join(" · ")}${unassigned.length>3?` · +${unassigned.length-3} more`:""}</span></div>
+      <button class="btn subtle sm" id="nyUnassigned">Show ${unassigned.length===1?"it":"them"}</button>
+    </div>`);
+  }
+  const failing=isSample()?[]:activeProps().filter(p=>!p.paused&&(+p.failures||0)>0);
+  for(const p of failing.slice(0,3)){
+    rows.push(`<div class="ny-row warn">
+      <span class="ny-dot" aria-hidden="true"></span>
+      <div class="ny-txt"><b>${esc(p.name)}'s calendar didn't refresh</b>
+        <span class="ny-sub">${p.failures} check${p.failures===1?"":"s"} in a row failed. New bookings may be missing.</span></div>
+      <button class="btn subtle sm" data-go="props">Check it</button>
+    </div>`);
+  }
+  if(failing.length>3) rows.push(`<div class="ny-row warn"><span class="ny-dot" aria-hidden="true"></span><div class="ny-txt"><b>${failing.length-3} more calendar${failing.length-3===1?"":"s"} didn't refresh</b></div><button class="btn subtle sm" data-go="props">Check them</button></div>`);
+  const n=changes();
+  if(n){
+    const list=srv?srvChanges.slice(0,4).map(c=>c.type==="added"
+      ?`New stay at ${esc(c.door)}${c.firstNight?`, ${md(c.firstNight)} to ${md(c.checkout)}`:""}`
+      :`Cancelled stay at ${esc(c.door)}`):[];
+    rows.push(`<div class="ny-row info">
+      <span class="ny-dot" aria-hidden="true"></span>
+      <div class="ny-txt"><b>${n} booking change${n>1?"s":""} since you last checked</b>
+        <span class="ny-sub">${list.length?list.join(" · ")+(n>list.length?` · +${n-list.length} more`:""):"A stay was added or cancelled."}</span></div>
+      <button class="btn subtle sm" id="seen">Mark as seen</button>
+    </div>`);
+  }
+  if(!rows.length) return `<div class="ny-clear" role="status"><span class="ny-dot" aria-hidden="true"></span>Nothing needs you right now.</div>`;
+  return `<section class="ny" aria-labelledby="nyHd">
+    <div class="ny-hd"><h2 id="nyHd">Needs you</h2><span class="ny-count">${rows.length}</span></div>
+    ${rows.join("")}
+  </section>`;
+}
 function dayTitle(d){
   if(d===TODAY) return {w:"Today", d:md(d)};
   if(d===TOMORROW) return {w:"Tomorrow", d:md(d)};
@@ -2114,6 +2181,7 @@ function pageSchedule(){
   const unassigned=allUp.filter(j=>!j.who);
   const sameDayAll=allUp.filter(j=>j.kind==="sameday");
   const firstNames=js=>{const n=[...new Set(js.map(j=>j.door))];return n.slice(0,2).join(", ")+(n.length>2?` +${n.length-2}`:"")};
+  h+=needsYou(allUp);
   h+=`<div class="metrics">
     <div class="metric">
       <div class="metric-k">Today</div>
@@ -2141,15 +2209,6 @@ function pageSchedule(){
       <div class="metric-sub">${sameDayAll.length?(S.urgency==="sameday"?"Showing only these · Clear":"Guest arrives same day ›"):"No tight turns ahead"}</div>
     </button>
   </div>`;
-
-  // Booking change callout
-  const n=changes();
-  if(n){
-    h+=`<div class="callout hot">
-      <span><b>${n} booking change${n>1?"s":""} detected</b> — a stay was added or cancelled since you last checked.</span>
-      <span class="callout-act"><button class="btn subtle sm" id="seen">Mark as seen</button></span>
-    </div>`;
-  }
 
   // Database View Toolbar
   const [Y,M]=S.month.split("-").map(Number);
@@ -4128,6 +4187,11 @@ function wire(){
   on(".view-tab",n=>{S.view=n.dataset.v;render()});
   on("[data-urg]",n=>{S.urgency=n.dataset.urg;render()});
   on("#mUnassigned",()=>{S.unassigned=!S.unassigned;render()});
+  on("#nyUnassigned",()=>{
+    S.unassigned=true; S.urgency="all"; S.view="list"; render();
+    const t=document.querySelector(".db-bar");
+    if(t) t.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});
+  });
   on("#mSameday",()=>{S.urgency=S.urgency==="sameday"?"all":"sameday";render()});
   on("#clientFilter",n=>{S.client=n.value;render()},"change");
   on(".mc[data-day]",n=>{S.sel=S.sel===n.dataset.day?null:n.dataset.day;render()});
