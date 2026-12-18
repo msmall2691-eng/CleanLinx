@@ -1411,6 +1411,40 @@ label.f{font-size:13px}
 .job-details .job-urg{font-size:13px;white-space:normal;overflow:visible;margin:0}
 .job-unassigned{color:var(--hot);font-weight:600}
 .job-row.r2 .job-done,.job-row.r2 .job-linen{margin:6px 0 0 18px}
+/* Week board: the next seven days, first thing on the schedule page. */
+.wk{margin:4px 0 22px}
+.wk-hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.wk-hd h2{font-size:16px;font-weight:650;letter-spacing:-.01em;color:var(--fg);margin:0}
+.wk-sub{font-size:13px;color:var(--fg2)}
+.wk-sub b{color:var(--hot);font-weight:600}
+.wk-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:var(--r3);overflow:hidden}
+.wk-day{background:var(--bg);display:flex;flex-direction:column;min-width:0;min-height:150px}
+.wk-dh{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:8px 10px;background:var(--rail);border-bottom:1px solid var(--rule);font:inherit;text-align:left;border-left:0;border-right:0;border-top:0;cursor:pointer;color:inherit;width:100%}
+.wk-dh:hover{background:var(--ac-soft)}
+.wk-dh:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}
+.wk-dw{font-size:12.5px;font-weight:600;color:var(--fg)}
+.wk-dd{font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--fg3)}
+.wk-day.now .wk-dh{background:var(--ac-soft)}
+.wk-day.now .wk-dw{color:var(--ac)}
+.wk-list{display:flex;flex-direction:column;gap:6px;padding:8px}
+.wk-card{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--bg);border:1px solid var(--rule);border-left:3px solid var(--sw,var(--ok));border-radius:var(--r1);padding:6px 8px;min-width:0;transition:background .15s var(--ease),border-color .15s var(--ease)}
+.wk-card:hover{background:var(--rail)}
+.wk-card:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.wk-card.hot{background:var(--hot-soft);border-color:var(--hot-rule);border-left-color:var(--hot)}
+.wk-card.done{opacity:.6}
+.wk-door{display:block;font-size:12.5px;font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-time{display:block;font-size:12px;font-variant-numeric:tabular-nums;color:var(--fg2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-card.hot .wk-time{color:var(--hot);font-weight:600}
+.wk-who{display:block;font-size:11.5px;color:var(--fg3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-who.none{color:var(--hot);font-weight:600}
+.wk-more{font:inherit;font-size:11.5px;color:var(--fg3);background:none;border:0;padding:0 2px;text-align:left;cursor:pointer}
+.wk-more:hover{color:var(--fg)}
+.wk-free{font-size:12px;color:var(--fg3);padding:10px 10px 0;margin:0}
+@media (max-width:900px){
+  .wk-grid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(168px,46%);overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+  .wk-day{scroll-snap-align:start;min-height:130px}
+}
+@media print{.wk{break-inside:avoid}.wk-grid{overflow:visible}}
 @media (max-width:900px){
   .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   .metrics .metric{padding:14px 12px;border-left:0}
@@ -2114,6 +2148,18 @@ function pageSchedule(){
   const unassigned=allUp.filter(j=>!j.who);
   const sameDayAll=allUp.filter(j=>j.kind==="sameday");
   const firstNames=js=>{const n=[...new Set(js.map(j=>j.door))];return n.slice(0,2).join(", ")+(n.length>2?` +${n.length-2}`:"")};
+
+  // Booking change callout
+  const n=changes();
+  if(n){
+    h+=`<div class="callout hot">
+      <span><b>${n} booking change${n>1?"s":""} detected</b> — a stay was added or cancelled since you last checked.</span>
+      <span class="callout-act"><button class="btn subtle sm" id="seen">Mark as seen</button></span>
+    </div>`;
+  }
+
+  h+=weekBoard(allUp);
+
   h+=`<div class="metrics">
     <div class="metric">
       <div class="metric-k">Today</div>
@@ -2141,15 +2187,6 @@ function pageSchedule(){
       <div class="metric-sub">${sameDayAll.length?(S.urgency==="sameday"?"Showing only these · Clear":"Guest arrives same day ›"):"No tight turns ahead"}</div>
     </button>
   </div>`;
-
-  // Booking change callout
-  const n=changes();
-  if(n){
-    h+=`<div class="callout hot">
-      <span><b>${n} booking change${n>1?"s":""} detected</b> — a stay was added or cancelled since you last checked.</span>
-      <span class="callout-act"><button class="btn subtle sm" id="seen">Mark as seen</button></span>
-    </div>`;
-  }
 
   // Database View Toolbar
   const [Y,M]=S.month.split("-").map(Number);
@@ -2328,6 +2365,53 @@ function notifyActionCell(j){
   const nMap=notifyState.notified||{};
   const sent=!!(nMap[j.id+":email"]||nMap[j.id+":sms"]);
   return `<button class="btn ghost sm" data-notify-job="${esc(j.id)}">${sent?"Sent ✓ · Resend":"Send alert"}</button>`;
+}
+
+/* The next seven days as a board, so the week is the first thing a host sees.
+   Counts every upcoming clean, like the summary under it, so a filter never
+   hides a clean from the week. A card opens that day below. */
+function weekBoard(allUp){
+  const days=[...Array(7)].map((_,i)=>new Date(noon(TODAY)+i*864e5).toISOString().slice(0,10));
+  const by={};
+  for(const j of allUp) if(j.date<=days[6]) (by[j.date]=by[j.date]||[]).push(j);
+  for(const k in by) by[k].sort(byUrgency);
+  const week=days.flatMap(d=>by[d]||[]);
+  const comp=!isSample()?completions:{};
+  const open=week.filter(j=>!comp[j.id]);
+  const noWho=open.filter(j=>!j.who).length;
+  const rush=open.filter(j=>j.kind==="sameday").length;
+  const sub=!week.length
+    ? "Nothing booked this week"
+    : [`${week.length} clean${week.length===1?"":"s"}`,
+       noWho?`<b>${noWho} need${noWho===1?"s":""} a cleaner</b>`:"",
+       rush?`${rush} same-day`:""].filter(Boolean).join(" · ");
+  const card=j=>{
+    const done=!!comp[j.id];
+    const hot=!done&&j.kind==="sameday";
+    const who=j.who?`<span class="wk-who">${esc(j.who)}</span>`:`<span class="wk-who none">No cleaner yet</span>`;
+    return `<button type="button" class="wk-card${hot?" hot":""}${done?" done":""}" data-wk-day="${esc(j.date)}" style="--sw:${swatchFor(j.doorId)}"
+      aria-label="${esc(j.door)}, ${esc(md(j.date))}, ${esc(whenTxt(j))}, ${esc(j.who||"no cleaner yet")}${done?", done":""}">
+      <span class="wk-door">${done?"✓ ":""}${esc(j.door)}</span>
+      <span class="wk-time">${esc(hot?"Same-day · "+whenTxt(j):whenTxt(j))}</span>
+      ${done?`<span class="wk-who">Done</span>`:who}
+    </button>`;
+  };
+  const cols=days.map(d=>{
+    const js=by[d]||[], L=dayTitle(d);
+    const label=d===TODAY||d===TOMORROW?L.w:dowS(d);
+    return `<div class="wk-day${d===TODAY?" now":""}">
+      <button type="button" class="wk-dh" data-wk-day="${esc(d)}" aria-label="${esc(L.w)}, ${esc(md(d))}, ${js.length} clean${js.length===1?"":"s"}">
+        <span class="wk-dw">${esc(label)}</span><span class="wk-dd">${esc(md(d))}</span>
+      </button>
+      ${js.length
+        ? `<div class="wk-list">${js.slice(0,4).map(card).join("")}${js.length>4?`<button type="button" class="wk-more" data-wk-day="${esc(d)}">+${js.length-4} more</button>`:""}</div>`
+        : `<p class="wk-free">Free</p>`}
+    </div>`;
+  }).join("");
+  return `<section class="wk" aria-label="This week">
+    <div class="wk-hd"><h2>This week</h2><span class="wk-sub">${sub}</span></div>
+    <div class="wk-grid">${cols}</div>
+  </section>`;
 }
 
 function jobRow(j){
@@ -4126,6 +4210,12 @@ function wire(){
   on("[data-tog]",n=>{const id=n.dataset.tog; S.off.has(id)?S.off.delete(id):S.off.add(id); render()});
   on("#resetProps",()=>{S.off.clear();render()});
   on(".view-tab",n=>{S.view=n.dataset.v;render()});
+  on("[data-wk-day]",n=>{
+    const d=n.dataset.wkDay;
+    S.sel=d; S.month=d.slice(0,7); S.view="calendar"; render();
+    const panel=document.querySelector(".day-panel");
+    if(panel) panel.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});
+  });
   on("[data-urg]",n=>{S.urgency=n.dataset.urg;render()});
   on("#mUnassigned",()=>{S.unassigned=!S.unassigned;render()});
   on("#mSameday",()=>{S.urgency=S.urgency==="sameday"?"all":"sameday";render()});
