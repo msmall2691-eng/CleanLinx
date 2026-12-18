@@ -1393,6 +1393,18 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   font-size:13px;color:var(--fg3);
 }
 .land-foot-links{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+
+/* Polish pass (Dec 18): site pages */
+.tb-punct{margin-left:-.06em}
+.land .plan-card-pro{border-color:color-mix(in srgb,var(--ac) 55%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 25%,transparent),0 12px 40px -16px color-mix(in srgb,var(--ac) 45%,transparent)}
+.land-foot{margin-top:24px}
+.auth-canvas:has(.auth-site-nav){flex-direction:column;justify-content:flex-start;gap:28px;padding-top:12px}
+.auth-site-nav{width:100%;max-width:1120px;justify-content:center;border-bottom:0}
+@media (max-width:760px){
+  .tb-sched{overflow-x:visible}
+  .tb-sh,.tb-sr{grid-template-columns:104px repeat(3,minmax(0,1fr));min-width:0}
+  .tb-sh>div:nth-child(5),.tb-sr>div:nth-child(5){display:none}
+}
 .land-foot a,.auth-note a,.auth-foot a{color:var(--fg2);text-decoration:underline;text-underline-offset:2px}
 .land-foot a:hover,.auth-note a:hover,.auth-foot a:hover{color:var(--fg)}
 .sms-consent-box{
@@ -3875,7 +3887,7 @@ function pageLogin(){
       home:`
       <div class="tb-hero">
       <div class="tb-top" aria-label="Hero">
-        <h1>Your bookings, turned into a cleaning schedule.</h1>
+        <h1>Your bookings<span class="tb-punct">,</span> turned into a cleaning schedule<span class="tb-punct">.</span></h1>
         <div>
           <p>Connect Airbnb, Vrbo or any calendar link. Turn Board lays out every checkout-to-check-in window, flags the tight ones and ${SMS_LIVE?"texts or emails":"emails"} your cleaners where to be.</p>
           <div class="land-cta">
@@ -3967,7 +3979,7 @@ function pageLogin(){
 
       <div class="land-split land-reveal-left">
         <div class="land-split-text">
-          <h3>Rush flags keep you ahead of tight turnovers</h3>
+          <h3>Same-day turnovers stand out before they catch you</h3>
           <p>Turn Board highlights same-day arrivals and short gaps so nothing catches you off guard.</p>
           <ul>
             <li>Same-day arrivals flagged in red automatically</li>
@@ -4104,7 +4116,7 @@ function pageLogin(){
             <button class="btn subtle" data-auth-view="signup">Start free</button>
           </div>
         </div>
-        <div class="plan-card active">
+        <div class="plan-card active plan-card-pro">
           <div class="plan-card-hd"><h2>Pro</h2><span class="plan-price">${esc(priceLabel)}</span></div>
           <p class="plan-sub">For multi-property hosts, co-hosts, and cleaners with several clients.</p>
           <ul class="plan-list">
@@ -4114,7 +4126,7 @@ function pageLogin(){
             <li>Team access with Co-host &amp; Viewer roles</li>
           </ul>
           <div class="plan-foot">
-            <button class="btn" data-auth-view="signup">Create account</button>
+            <button class="btn" data-auth-view="signup">Start Pro</button>
           </div>
         </div>
       </div>
@@ -4231,11 +4243,12 @@ function pageLogin(){
 
   if(hostedMode){
     const isUp=authView==="signup";
-    setTopbar(isUp?"Create account":"Sign in",
-      `<button class="btn ghost sm" data-theme-btn>${LABEL[theme]}</button>`);
+    setTopbar("",
+      isUp?`<button class="btn ghost sm" data-auth-view="login">Sign in</button>`
+          :`<button class="btn sm" data-auth-view="signup">Get started free</button>`);
+    const authNav=`<nav class="land-nav auth-site-nav" aria-label="Site pages">${LAND_PAGES.map(([k,p,t])=>`<a href="${p}" data-land-go="${k}">${t}</a>`).join("")}</nav>`;
     const googleBtn=firebaseCfg
-      ? `<div class="auth-div">or</div>
-         <button type="button" class="btn subtle google-btn" id="googleBtn">
+      ? `<button type="button" class="btn subtle google-btn" id="googleBtn">
            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
              <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/>
              <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/>
@@ -4243,9 +4256,10 @@ function pageLogin(){
              <path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.1 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c1-2.9 3.7-5 6.8-5z"/>
            </svg>
            <span>Continue with Google</span>
-         </button>`
+         </button>
+         <div class="auth-div">or use email</div>`
       : "";
-    return `<div class="auth-canvas"><div class="login-wrap">
+    return `<div class="auth-canvas">${domainBrand?"":authNav}<div class="login-wrap">
       <div class="page-hd">
         <div class="page-hd-top">
           <h1>${esc(brandTitle)}</h1>
@@ -4260,6 +4274,7 @@ function pageLogin(){
           <button type="button" class="auth-tab" role="tab" data-auth-view="login" aria-selected="${!isUp}">Sign in</button>
           <button type="button" class="auth-tab" role="tab" data-auth-view="signup" aria-selected="${isUp}">Create account</button>
         </div>
+        ${googleBtn}
         ${isUp?`<div class="auth-field">
           <label class="f" for="aName">Your name (optional)</label>
           <input type="text" id="aName" data-af="name" value="${esc(authForm.name)}" autocomplete="name" placeholder="Alex Rivera">
@@ -4275,13 +4290,12 @@ function pageLogin(){
         <div class="row" style="margin-top:16px">
           <button class="btn" id="${isUp?"signupBtn":"signin"}" style="width:100%">${isUp?"Create free account":"Sign in"}</button>
         </div>
-        ${googleBtn}
         ${msg.login?`<p class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
         <div class="auth-links">
           <button type="button" class="link-btn" data-auth-view="landing">&larr; Overview</button>
           ${!isUp?`<button type="button" class="link-btn" data-auth-view="forgot">Forgot password?</button>`:""}
         </div>
-        ${isUp?`<p class="auth-note">By creating an account or continuing with Google, you agree to our <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>. Free plan includes 1 property with live calendar sync and isolated workspace data.</p>`:""}
+        ${isUp?`<p class="auth-note">By creating an account or continuing with Google, you agree to our <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>. The free plan includes 1 property with live calendar sync.</p>`:""}
       </div>
       <div class="auth-foot"><a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms of Service</a></div>
     </div></div>`;
@@ -4502,7 +4516,7 @@ function wire(){
     if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button) return;
     e.preventDefault();
     const pg=LAND_PAGES.find(x=>x[0]===n.dataset.landGo); if(!pg) return;
-    if(pg[0]!==landPage){ landPage=pg[0]; try{ history.pushState(null,"",pg[1]) }catch{} render() }
+    if(pg[0]!==landPage || authView!=="landing"){ landPage=pg[0]; authView="landing"; try{ history.pushState(null,"",pg[1]) }catch{} render() }
     window.scrollTo(0,0);
     const h=el(".land h1"); if(h){ h.setAttribute("tabindex","-1"); h.focus({preventScroll:true}) }
   });
