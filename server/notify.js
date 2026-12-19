@@ -125,7 +125,7 @@ export function formatTurnoverEmail(job, { cleanerName, cleanerUrl, includeLinen
         <tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;">Priority</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;font-weight:600;color:${urgent ? '#c43e39' : '#0f7b6c'};">${escHtml(urgencyLine)}</td></tr>
         ${linenLine ? `<tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;">Linen</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#c26a11;">${escHtml(linenLine)}</td></tr>` : ''}
       </table>
-      ${safeUrl ? `<p style="margin:20px 0 0;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2383e2;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Open my turns</a></p>` : ''}
+      ${safeUrl ? `<p style="margin:20px 0 0;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Open my turns</a></p>` : ''}
     </div>
   </body></html>`;
 
@@ -169,7 +169,7 @@ export function formatScheduleEmail(jobs, { cleanerName, cleanerUrl, workspaceNa
       <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:16px;">${rows}</table>
       ${n > shown.length ? `<p style="font-size:14px;color:#6b6a66;">And ${n - shown.length} more.</p>` : ''}
       <p style="margin:0;font-size:14px;color:#6b6a66;">You'll get a message for each new booking from now on.</p>
-      ${safeUrl ? `<p style="margin:20px 0 0;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2383e2;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Open my turns</a></p>` : ''}
+      ${safeUrl ? `<p style="margin:20px 0 0;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Open my turns</a></p>` : ''}
     </div>
   </body></html>`;
   return { subject, text: textLines.join('\n'), html };
@@ -323,7 +323,7 @@ export function formatPasswordResetEmail({ name = '', resetUrl }) {
       <div style="font-size:12px;font-weight:600;color:#6b6a66;margin-bottom:8px;">Turn Board</div>
       <h1 style="margin:0 0 10px;font-size:20px;color:#37352f;">Reset your password</h1>
       <p style="margin:0 0 18px;font-size:14px;color:#6b6a66;line-height:1.55;">Click the button below to choose a new password. This link expires in 30 minutes and can only be used once.</p>
-      ${safeUrl ? `<p style="margin:0 0 18px;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2383e2;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Reset password</a></p>` : ''}
+      ${safeUrl ? `<p style="margin:0 0 18px;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Reset password</a></p>` : ''}
       <p style="margin:0;font-size:12.5px;color:#9b9a97;">If you didn't request this, you can ignore this email.</p>
     </div>
   </body></html>`;
@@ -348,7 +348,7 @@ export function formatTeamInviteEmail({ inviterName = 'A teammate', workspaceNam
       <div style="font-size:12px;font-weight:600;color:#6b6a66;margin-bottom:8px;">${escHtml(workspaceName)}</div>
       <h1 style="margin:0 0 10px;font-size:20px;color:#37352f;">You're invited to collaborate</h1>
       <p style="margin:0 0 18px;font-size:14px;color:#6b6a66;line-height:1.55;"><b>${escHtml(inviterName)}</b> invited you to join <b>${escHtml(workspaceName)}</b> as a <b>${escHtml(roleLabel)}</b>.</p>
-      ${safeUrl ? `<p style="margin:0 0 18px;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2383e2;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Accept workspace invite</a></p>` : ''}
+      ${safeUrl ? `<p style="margin:0 0 18px;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Accept workspace invite</a></p>` : ''}
       <p style="margin:0;font-size:12.5px;color:#9b9a97;">This link expires in 7 days.</p>
     </div>
   </body></html>`;
@@ -372,7 +372,7 @@ export function formatEmailVerificationEmail({ name = '', verifyUrl }) {
       <div style="font-size:12px;font-weight:600;color:#6b6a66;margin-bottom:8px;">Turn Board</div>
       <h1 style="margin:0 0 10px;font-size:20px;color:#37352f;">Verify your email</h1>
       <p style="margin:0 0 18px;font-size:14px;color:#6b6a66;line-height:1.55;">Confirm your email address so password resets, team invitations, and reply-to alerts work smoothly.</p>
-      ${safeUrl ? `<p style="margin:0 0 18px;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2383e2;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Verify email address</a></p>` : ''}
+      ${safeUrl ? `<p style="margin:0 0 18px;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Verify email address</a></p>` : ''}
       <p style="margin:0;font-size:12.5px;color:#9b9a97;">This link expires in 24 hours and can only be used once.</p>
     </div>
   </body></html>`;

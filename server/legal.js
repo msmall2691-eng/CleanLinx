@@ -14,11 +14,11 @@ const LEGAL_SHELL = ({ title, description, canonicalPath, activePage, bodyHtml }
 <style>
 :root{
   --bg:#ffffff;--rail:#f7f7f5;--rule:#e9e9e7;--fg:#37352f;--fg2:#6b6a66;--fg3:#9b9a97;
-  --ac:#2383e2;--fh:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;--fm:"IBM Plex Mono",ui-monospace,monospace;
+  --ac:#2563eb;--fh:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;--fm:"IBM Plex Mono",ui-monospace,monospace;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#191919;--rail:#202020;--rule:#2f2f2f;--fg:#e8e8e6;--fg2:#a1a09c;--fg3:#73726e;--ac:#4598ee;color-scheme:dark;
+  --bg:#191919;--rail:#202020;--rule:#2f2f2f;--fg:#e8e8e6;--fg2:#a1a09c;--fg3:#73726e;--ac:#5b8cff;color-scheme:dark;
 }}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--fh);font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}

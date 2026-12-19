@@ -13,7 +13,7 @@
 <meta name="twitter:description" content="Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.">
 <meta name="twitter:image" content="https://turn-board.app/og-image.png">
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="theme-color" content="#2383e2">
+<meta name="theme-color" content="#2563eb">
 <link rel="canonical" href="https://turn-board.app/">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon-v2.svg" type="image/svg+xml">
@@ -39,10 +39,10 @@
   --fg:#37352f;
   --fg2:#6b6a66;
   --fg3:#9b9a97;
-  --ac:#2383e2;
-  --ac-hover:#1a6ec4;
+  --ac:#2563eb;
+  --ac-hover:#1d4ed8;
   --ac-ink:#ffffff;
-  --ac-soft:#ebf4fd;
+  --ac-soft:#eaf0fe;
   --ok:#0f7b6c;
   --ok-soft:#edf7f5;
   --warn:#c26a11;
@@ -73,10 +73,10 @@
   --fg:#e8e8e6;
   --fg2:#a1a09c;
   --fg3:#73726e;
-  --ac:#4598ee;
-  --ac-hover:#5ba6f3;
-  --ac-ink:#0b1724;
-  --ac-soft:#192838;
+  --ac:#5b8cff;
+  --ac-hover:#7aa2ff;
+  --ac-ink:#06101f;
+  --ac-soft:#142038;
   --ok:#4cc3b1;
   --ok-soft:#172b28;
   --warn:#e79c4c;
@@ -100,10 +100,10 @@
   --fg:#e8e8e6;
   --fg2:#a1a09c;
   --fg3:#73726e;
-  --ac:#4598ee;
-  --ac-hover:#5ba6f3;
-  --ac-ink:#0b1724;
-  --ac-soft:#192838;
+  --ac:#5b8cff;
+  --ac-hover:#7aa2ff;
+  --ac-ink:#06101f;
+  --ac-soft:#142038;
   --ok:#4cc3b1;
   --ok-soft:#172b28;
   --warn:#e79c4c;
@@ -1187,7 +1187,7 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .empty-state p{font-size:14.5px;color:var(--fg2);line-height:1.65;margin-bottom:20px}
 
 /* === Upgrade nudge banner === */
-.upgrade-nudge{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:12px;background:linear-gradient(135deg,var(--ac-soft),rgba(35,131,226,.06));border:1px solid rgba(35,131,226,.12);margin-bottom:24px}
+.upgrade-nudge{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:12px;background:linear-gradient(135deg,var(--ac-soft),color-mix(in srgb,var(--ac) 6%,transparent));border:1px solid color-mix(in srgb,var(--ac) 12%,transparent);margin-bottom:24px}
 .upgrade-nudge-icon{width:36px;height:36px;border-radius:10px;background:var(--ac);color:#fff;display:grid;place-items:center;flex:none}
 .upgrade-nudge-icon svg{width:18px;height:18px}
 .upgrade-nudge-text{flex:1;font-size:14px;color:var(--fg2);line-height:1.5}
@@ -1297,20 +1297,20 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .tb-bar b{font-weight:600}
 .tb-bar span{font-size:12px;grid-row:2}
 .tb-bar i{font-style:normal;grid-row:1/3;grid-column:2;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.85);display:grid;place-items:center;font-size:11px;font-weight:700}
-/* Demo schedule keys: one set of colors shared by the blocks and the legend, in every theme. */
-:root{--blk-ok:#e3f2ea;--blk-ok-fg:#1f6b4c;--blk-tight:#fbecd2;--blk-tight-fg:#8a5407;--blk-open-a:#f1f3f5;--blk-open-b:#ffffff;--blk-open-rule:#c9ced5;--blk-open-fg:#5b6370;--blk-chip:rgba(255,255,255,.85)}
-:root[data-theme="dark"]{--blk-ok:#16332a;--blk-ok-fg:#8fd6b5;--blk-tight:#3a2c14;--blk-tight-fg:#f0c27a;--blk-open-a:#262626;--blk-open-b:#1c1c1c;--blk-open-rule:#474747;--blk-open-fg:#a3a3a3;--blk-chip:rgba(0,0,0,.35)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--blk-ok:#16332a;--blk-ok-fg:#8fd6b5;--blk-tight:#3a2c14;--blk-tight-fg:#f0c27a;--blk-open-a:#262626;--blk-open-b:#1c1c1c;--blk-open-rule:#474747;--blk-open-fg:#a3a3a3;--blk-chip:rgba(0,0,0,.35)}}
-.tb-bar.ok{background:var(--blk-ok);color:var(--blk-ok-fg)}
-.tb-bar.tight{background:var(--blk-tight);color:var(--blk-tight-fg)}
-.tb-bar.open{background:repeating-linear-gradient(135deg,var(--blk-open-a) 0 6px,var(--blk-open-b) 6px 12px);color:var(--blk-open-fg);border:1px dashed var(--blk-open-rule)}
+/* Demo schedule keys: the same status colors the app uses (--ok green, --hot red), in every theme. */
+:root{--blk-open-a:#f1f3f5;--blk-open-b:#ffffff;--blk-chip:rgba(255,255,255,.85)}
+:root[data-theme="dark"]{--blk-open-a:#262626;--blk-open-b:#1c1c1c;--blk-chip:rgba(0,0,0,.35)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--blk-open-a:#262626;--blk-open-b:#1c1c1c;--blk-chip:rgba(0,0,0,.35)}}
+.tb-bar.ok{background:var(--ok-soft);color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 22%,transparent)}
+.tb-bar.hot{background:var(--hot-soft);color:var(--hot);border:1px solid var(--hot-rule)}
+.tb-bar.open{background:repeating-linear-gradient(135deg,var(--blk-open-a) 0 6px,var(--blk-open-b) 6px 12px);color:var(--fg2);border:1px dashed var(--rule-strong)}
 .tb-bar i{background:var(--blk-chip)}
 @keyframes tb-in{to{opacity:1;transform:none}}
 .tb-legend{display:flex;gap:22px;margin-top:14px;font-size:13px;color:var(--fg2);flex-wrap:wrap}
 .tb-legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
-.tb-legend .l1::before{background:var(--blk-ok);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blk-ok-fg) 35%,transparent)}
-.tb-legend .l2::before{background:var(--blk-tight);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blk-tight-fg) 35%,transparent)}
-.tb-legend .l3::before{background:repeating-linear-gradient(135deg,var(--blk-open-a) 0 3px,var(--blk-open-b) 3px 6px);border:1px dashed var(--blk-open-rule)}
+.tb-legend .l1::before{background:var(--ok-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 35%,transparent)}
+.tb-legend .l2::before{background:var(--hot-soft);box-shadow:inset 0 0 0 1px var(--hot-rule)}
+.tb-legend .l3::before{background:repeating-linear-gradient(135deg,var(--blk-open-a) 0 3px,var(--blk-open-b) 3px 6px);border:1px dashed var(--rule-strong)}
 /* === Landing: heading weights, soft hero background, app video, site pages (Dec 18) === */
 .tb-top h1{font-weight:750;letter-spacing:-.04em;line-height:1.0}
 .land-sec-hd h2,.land-page-hd h1{font-weight:750;letter-spacing:-.035em}
@@ -1402,7 +1402,7 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land-split-text p{font-size:15.5px;color:var(--fg2);line-height:1.7;margin-bottom:18px}
 .land-split-text ul{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px}
 .land-split-text li{display:flex;align-items:flex-start;gap:10px;font-size:14.5px;color:var(--fg2);line-height:1.55}
-.land-split-text li::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--ac-soft);flex:none;margin-top:1px;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 20 20' fill='none' stroke='%232383e2' stroke-width='2' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M6 10l3 3 5-5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-size:16px;background-position:center;background-repeat:no-repeat}
+.land-split-text li::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--ac-soft);flex:none;margin-top:1px;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 20 20' fill='none' stroke='%232563eb' stroke-width='2' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M6 10l3 3 5-5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-size:16px;background-position:center;background-repeat:no-repeat}
 .land-split-visual{background:#fff;border-radius:16px;padding:16px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.04),0 8px 32px -12px rgba(0,0,0,.08);border:1px solid rgba(0,0,0,.04)}
 .land-split-visual .land-illus-board{border-radius:10px;overflow:hidden}
 .land-split.reverse{direction:rtl}
@@ -2558,7 +2558,7 @@ function pageSchedule(){
           <div class="step-item" tabindex="0">
             <span class="step-num">2</span>
             <h3>Spot same-day turns</h3>
-            <p>Tight guest-to-guest turnovers rise to the top. Owner blocks are filtered out automatically.</p>
+            <p>Same-day turnovers rise to the top. Owner blocks are filtered out automatically.</p>
           </div>
           <div class="step-item" tabindex="0">
             <span class="step-num">3</span>
@@ -3579,8 +3579,8 @@ function pageTeam(){
       <div>
         <label class="f" for="fBrandColor">Accent color (hex)</label>
         <div class="color-row">
-          <input type="color" class="color-swatch" id="fBrandPicker" value="${/^#[0-9a-fA-F]{6}$/.test(form.brandColor)?esc(form.brandColor):"#2383e2"}" ${owner?"":"disabled"} aria-label="Pick accent color">
-          <input type="text" id="fBrandColor" data-f="brandColor" value="${esc(form.brandColor)}" placeholder="#2383e2" class="mono" ${owner?"":"disabled"}>
+          <input type="color" class="color-swatch" id="fBrandPicker" value="${/^#[0-9a-fA-F]{6}$/.test(form.brandColor)?esc(form.brandColor):"#2563eb"}" ${owner?"":"disabled"} aria-label="Pick accent color">
+          <input type="text" id="fBrandColor" data-f="brandColor" value="${esc(form.brandColor)}" placeholder="#2563eb" class="mono" ${owner?"":"disabled"}>
           ${owner&&form.brandColor?`<button type="button" class="btn ghost sm" id="clearBrandColor">Reset</button>`:""}
         </div>
       </div>
@@ -4028,7 +4028,7 @@ function pageLogin(){
       <div class="tb-top" aria-label="Hero">
         <h1>Your bookings<span class="tb-punct">,</span> turned into a cleaning schedule<span class="tb-punct">.</span></h1>
         <div>
-          <p>Connect Airbnb, Vrbo or any calendar link. Turn Board lays out every checkout-to-check-in window, flags the tight ones and ${SMS_LIVE?"texts or emails":"emails"} your cleaners where to be.</p>
+          <p>Connect Airbnb, Vrbo or any calendar link. Turn Board lays out every checkout-to-check-in window, flags same-day turns and ${SMS_LIVE?"texts or emails":"emails"} your cleaners where to be.</p>
           <div class="land-cta">
             <button class="btn" data-auth-view="signup">Get started free</button>
             <button class="btn-secondary" data-auth-view="login">Sign in</button>
@@ -4037,14 +4037,14 @@ function pageLogin(){
         </div>
       </div>
       <div class="tb-sched-wrap">
-        <div class="tb-sched" role="img" aria-label="Example schedule: four rentals over four days, showing each cleaning window, its length and the assigned cleaner">
+        <div class="tb-sched" role="img" aria-label="Example schedule: four rentals over four days. Same-day turns are red, cleanings with the next guest on a later day are green, and each shows the assigned cleaner">
           <div class="tb-sh" aria-hidden="true"><div></div><div>Thu 18</div><div>Fri 19</div><div>Sat 20</div><div>Sun 21</div></div>
-          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Harbour Studio</b><span>Portland</span></div><div class="tb-c"><div class="tb-bar ok" style="--d:0ms"><b>11–4</b><span>5h</span><i>ML</i></div></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar tight" style="--d:120ms"><b>10–1</b><span>3h</span><i>JK</i></div></div><div class="tb-c"></div></div>
-          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>River View Apt</b><span>Saco</span></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar tight" style="--d:300ms"><b>11–2</b><span>3h</span><i>ML</i></div></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar ok" style="--d:420ms"><b>10–4</b><span>6h</span><i>ML</i></div></div></div>
-          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Pine Lodge</b><span>Bethel</span></div><div class="tb-c"><div class="tb-bar open" style="--d:480ms"><b>Out 10</b><span>open</span></div></div><div class="tb-c"></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar ok" style="--d:660ms"><b>11–5</b><span>6h</span><i>JK</i></div></div></div>
-          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Bay Cottage</b><span>Kennebunk</span></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar ok" style="--d:780ms"><b>10–3</b><span>5h</span><i>AR</i></div></div><div class="tb-c"><div class="tb-bar ok" style="--d:840ms"><b>10–4</b><span>6h</span><i>AR</i></div></div><div class="tb-c"></div></div>
+          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Harbour Studio</b><span>Portland</span></div><div class="tb-c"><div class="tb-bar ok" style="--d:0ms"><b>Out 11</b><span>Next Fri</span><i>ML</i></div></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar hot" style="--d:120ms"><b>10–3</b><span>Same-day</span><i>JK</i></div></div><div class="tb-c"></div></div>
+          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>River View Apt</b><span>Saco</span></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar hot" style="--d:300ms"><b>11–3</b><span>Same-day</span><i>ML</i></div></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar ok" style="--d:420ms"><b>Out 10</b><span>Next Tue</span><i>ML</i></div></div></div>
+          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Pine Lodge</b><span>Bethel</span></div><div class="tb-c"><div class="tb-bar ok" style="--d:480ms"><b>Out 10</b><span>Next Sat</span><i>JK</i></div></div><div class="tb-c"></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar open" style="--d:660ms"><b>Out 11</b><span>No next guest</span><i>JK</i></div></div></div>
+          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Bay Cottage</b><span>Kennebunk</span></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar hot" style="--d:780ms"><b>10–3</b><span>Same-day</span><i>AR</i></div></div><div class="tb-c"><div class="tb-bar ok" style="--d:840ms"><b>Out 10</b><span>Next Mon</span><i>AR</i></div></div><div class="tb-c"></div></div>
         </div>
-        <div class="tb-legend" aria-hidden="true"><span class="l1">Plenty of time</span><span class="l2">Tight turn, under 4 hours</span><span class="l3">Checkout with no guest after</span></div>
+        <div class="tb-legend" aria-hidden="true"><span class="l2">Same-day turn</span><span class="l1">Next guest on a later day</span><span class="l3">No next guest yet</span></div>
       </div>
 
       </div>
@@ -4057,7 +4057,7 @@ function pageLogin(){
         <div class="land-feat">
           <div class="land-feat-ic"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="14" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/></svg></div>
           <h3>Accurate iCal sync</h3>
-          <p>Reads Airbnb and Vrbo calendars accurately, ignores owner blocks, and flags tight same-day turnovers automatically.</p>
+          <p>Reads Airbnb and Vrbo calendars accurately, ignores owner blocks, and flags same-day turnovers automatically.</p>
         </div>
         <div class="land-feat">
           <div class="land-feat-ic"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14z"/><path d="M6 10l3 3 5-5"/></svg></div>
