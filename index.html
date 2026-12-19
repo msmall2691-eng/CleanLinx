@@ -1894,6 +1894,8 @@ label.f{font-size:13px}
   .shell .crew-tbl td[data-label]::before{content:attr(data-label);flex:0 0 76px;color:var(--fg3);font-family:var(--fb);font-size:12px}
   .shell .crew-tbl td.num{white-space:normal;overflow-wrap:anywhere}
   .shell .crew-tbl .crew-acts{text-align:left!important;white-space:normal!important;display:flex;flex-wrap:wrap;gap:8px;padding-top:10px}
+  .shell .prop-tbl .cell-prop{white-space:normal}
+  .shell .prop-tbl .client-in{flex:1;min-width:0}
 }
 @media print{.shell .canvas::before,.shell .nav{display:none}}
 </style>
@@ -2916,7 +2918,7 @@ function propTable(){
   if(!list.length){
     return `<div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="10" width="36" height="30" rx="4"/><path d="M6 18h36M16 6v8M32 6v8M14 26h6M14 34h10"/></svg></div><b>No properties connected yet</b><p>${writable?"Add your first rental above, or click <b>Try with sample iCal URL</b> to test with a live sample feed.":"No properties have been connected in this workspace yet."}</p></div>`;
   }
-  return `<div class="tbl-wrap"><table class="ntbl">
+  return `<div class="tbl-wrap crew-wrap"><table class="ntbl crew-tbl prop-tbl">
     <thead><tr>
       <th>Property</th>
       <th>Client</th>
@@ -2935,16 +2937,16 @@ function propTable(){
         ? `<span class="urg-hot">${p.failures} failed check${p.failures===1?"":"s"}</span>`
         : `<span class="urg-ok">Synced</span>`;
       return `<tr>
-        <td><div class="cell-prop" style="--sw:${SWATCHES[i%SWATCHES.length]}"><i class="sw">${initials(p.name)}</i><span>${esc(p.name)}${p.address?`<span class="cell-sub">${esc(p.address)}</span>`:""}</span></div></td>
-        <td>${writable&&srv&&!isSample()
+        <td class="crew-name"><div class="cell-prop" style="--sw:${SWATCHES[i%SWATCHES.length]}"><i class="sw">${initials(p.name)}</i><span>${esc(p.name)}${p.address?`<span class="cell-sub">${esc(p.address)}</span>`:""}</span></div></td>
+        <td data-label="Client">${writable&&srv&&!isSample()
           ?`<input type="text" class="client-in" data-client-for="${esc(p.id)}" value="${esc(p.client||"")}" placeholder="Add client" list="clientNameList" maxlength="80" aria-label="Client for ${esc(p.name)}">`
           :(p.client?esc(p.client):`<span class="muted">—</span>`)}</td>
-        <td>${p.who?esc(p.who):`<span class="muted">Unassigned</span>`}</td>
-        <td class="num">Out ${esc(clk(p.checkoutTime||"11:00"))} · In ${esc(clk(p.checkinTime||"15:00"))}</td>
-        <td class="num">${esc(dur(+p.minutes||120))}</td>
-        <td class="num">${up.length} clean${up.length===1?"":"s"}</td>
-        <td>${status}</td>
-        ${writable?`<td style="text-align:right;white-space:nowrap">${srv&&!isSample()?`<button class="btn ghost sm" data-edit-prop="${esc(p.id)}">Edit</button> `:""}<button class="btn danger sm" data-del="${esc(p.id)}">Remove</button></td>`:""}
+        <td data-label="Cleaner">${p.who?esc(p.who):`<span class="muted">Unassigned</span>`}</td>
+        <td class="num" data-label="Times">Out ${esc(clk(p.checkoutTime||"11:00"))} · In ${esc(clk(p.checkinTime||"15:00"))}</td>
+        <td class="num" data-label="Takes about">${esc(dur(+p.minutes||120))}</td>
+        <td class="num" data-label="Upcoming">${up.length} clean${up.length===1?"":"s"}</td>
+        <td data-label="Feed">${status}</td>
+        ${writable?`<td class="crew-acts" style="text-align:right;white-space:nowrap">${srv&&!isSample()?`<button class="btn ghost sm" data-edit-prop="${esc(p.id)}">Edit</button> `:""}<button class="btn danger sm" data-del="${esc(p.id)}">Remove</button></td>`:""}
       </tr>`;
     }).join("")}</tbody></table></div>`;
 }
@@ -3047,7 +3049,7 @@ function seenLine(c){
 function cleanerCard(c,o,writable){
   const ps=activeProps();
   const mine=ps.filter(p=>(p.who||"").toLowerCase()===c.name.toLowerCase());
-  const up=jobsAll().filter(j=>j.date>=TODAY && (j.who||"").toLowerCase()===c.name.toLowerCase());
+  const up=jobsAll().filter(j=>j.date>=TODAY && !activeCompletions()[j.id] && (j.who||"").toLowerCase()===c.name.toLowerCase());
   const next=up[0];
   const chs=(c.channels||[]);
   const reach=[];
