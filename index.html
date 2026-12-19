@@ -141,8 +141,7 @@ body{
 }
 :root[data-theme="dark"] body{letter-spacing:.005em}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{letter-spacing:.005em}}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .land-canvas{background:linear-gradient(135deg,#141414 0%,#181c22 25%,#141414 50%,#1a1816 75%,#141414 100%)!important;background-size:400% 400%}.land-feat,.land-demo-inner,.land-mid-cta,.land-split-visual,.land-badge,.land-illus-float{background:var(--surface)!important}}
-:root[data-theme="dark"] .land-canvas{background:linear-gradient(135deg,#141414 0%,#181c22 25%,#141414 50%,#1a1816 75%,#141414 100%)!important;background-size:400% 400%}
+@media (prefers-color-scheme:dark){.land-feat,.land-demo-inner,.land-mid-cta,.land-split-visual,.land-badge,.land-illus-float{background:var(--surface)!important}}
 :root[data-theme="dark"] .land-feat,:root[data-theme="dark"] .land-demo-inner,:root[data-theme="dark"] .land-mid-cta,:root[data-theme="dark"] .land-split-visual,:root[data-theme="dark"] .land-badge,:root[data-theme="dark"] .land-illus-float{background:var(--surface)!important}
 
 h1,h2,h3{margin:0;font-family:var(--fh);line-height:1.2;letter-spacing:-.018em;text-wrap:balance;font-weight:700}
@@ -1298,19 +1297,20 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .tb-bar b{font-weight:600}
 .tb-bar span{font-size:12px;grid-row:2}
 .tb-bar i{font-style:normal;grid-row:1/3;grid-column:2;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.85);display:grid;place-items:center;font-size:11px;font-weight:700}
-.tb-bar.ok{background:#e3f2ea;color:#1f6b4c}
-.tb-bar.tight{background:#fbecd2;color:#8a5407}
-.tb-bar.open{background:repeating-linear-gradient(135deg,#f1f3f5 0 6px,#fff 6px 12px);color:#5b6370;border:1px dashed #d4d8dd}
+/* Demo schedule keys: one set of colors shared by the blocks and the legend, in every theme. */
+:root{--blk-ok:#e3f2ea;--blk-ok-fg:#1f6b4c;--blk-tight:#fbecd2;--blk-tight-fg:#8a5407;--blk-open-a:#f1f3f5;--blk-open-b:#ffffff;--blk-open-rule:#c9ced5;--blk-open-fg:#5b6370;--blk-chip:rgba(255,255,255,.85)}
+:root[data-theme="dark"]{--blk-ok:#16332a;--blk-ok-fg:#8fd6b5;--blk-tight:#3a2c14;--blk-tight-fg:#f0c27a;--blk-open-a:#262626;--blk-open-b:#1c1c1c;--blk-open-rule:#474747;--blk-open-fg:#a3a3a3;--blk-chip:rgba(0,0,0,.35)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--blk-ok:#16332a;--blk-ok-fg:#8fd6b5;--blk-tight:#3a2c14;--blk-tight-fg:#f0c27a;--blk-open-a:#262626;--blk-open-b:#1c1c1c;--blk-open-rule:#474747;--blk-open-fg:#a3a3a3;--blk-chip:rgba(0,0,0,.35)}}
+.tb-bar.ok{background:var(--blk-ok);color:var(--blk-ok-fg)}
+.tb-bar.tight{background:var(--blk-tight);color:var(--blk-tight-fg)}
+.tb-bar.open{background:repeating-linear-gradient(135deg,var(--blk-open-a) 0 6px,var(--blk-open-b) 6px 12px);color:var(--blk-open-fg);border:1px dashed var(--blk-open-rule)}
+.tb-bar i{background:var(--blk-chip)}
 @keyframes tb-in{to{opacity:1;transform:none}}
 .tb-legend{display:flex;gap:22px;margin-top:14px;font-size:13px;color:var(--fg2);flex-wrap:wrap}
 .tb-legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
-.tb-legend .l1::before{background:#e3f2ea}
-.tb-legend .l2::before{background:#fbecd2}
-.tb-legend .l3::before{background:#eef0f2;border:1px dashed #c9ced5}
-:root[data-theme="dark"] .tb-bar.ok{background:#16332a;color:#8fd6b5}
-:root[data-theme="dark"] .tb-bar.tight{background:#3a2c14;color:#f0c27a}
-:root[data-theme="dark"] .tb-bar.open{background:repeating-linear-gradient(135deg,#232323 0 6px,#1c1c1c 6px 12px);color:#a3a3a3;border-color:#3a3a3a}
-:root[data-theme="dark"] .tb-bar i{background:rgba(0,0,0,.35)}
+.tb-legend .l1::before{background:var(--blk-ok);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blk-ok-fg) 35%,transparent)}
+.tb-legend .l2::before{background:var(--blk-tight);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--blk-tight-fg) 35%,transparent)}
+.tb-legend .l3::before{background:repeating-linear-gradient(135deg,var(--blk-open-a) 0 3px,var(--blk-open-b) 3px 6px);border:1px dashed var(--blk-open-rule)}
 /* === Landing: heading weights, soft hero background, app video, site pages (Dec 18) === */
 .tb-top h1{font-weight:750;letter-spacing:-.04em;line-height:1.0}
 .land-sec-hd h2,.land-page-hd h1{font-weight:750;letter-spacing:-.035em}
@@ -1354,13 +1354,7 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land-faq p{margin:0 0 16px;color:var(--fg2);line-height:1.65}
 @media (max-width:760px){.tb-hero::after{width:300px;height:260px}.land-page-hd{padding-top:36px}.land-video,.land-faq{margin-bottom:56px}}
 :root[data-theme="dark"] .tb-sh>div{background:#1f1f1f}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]) .tb-bar.ok{background:#16332a;color:#8fd6b5}
-  :root:not([data-theme="light"]) .tb-bar.tight{background:#3a2c14;color:#f0c27a}
-  :root:not([data-theme="light"]) .tb-bar.open{background:repeating-linear-gradient(135deg,#232323 0 6px,#1c1c1c 6px 12px);color:#a3a3a3;border-color:#3a3a3a}
-  :root:not([data-theme="light"]) .tb-bar i{background:rgba(0,0,0,.35)}
-  :root:not([data-theme="light"]) .tb-sh>div{background:#1f1f1f}
-}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tb-sh>div{background:#1f1f1f}}
 
 /* photo band */
 .lm-photo-split{display:grid;grid-template-columns:1.1fr 1fr;gap:56px;align-items:center;margin-bottom:64px}
@@ -1898,6 +1892,69 @@ label.f{font-size:13px}
   .shell .prop-tbl .client-in{flex:1;min-width:0}
 }
 @media print{.shell .canvas::before,.shell .nav{display:none}}
+
+/* ===== Polish pass (Dec 19) =====
+   Page glow spans the whole work area, page icons in a small card, sidebar
+   rows line up, form controls share one height, on/off settings read as
+   switches, and sign-in pages fill the window instead of sitting in a box. */
+.shell .canvas::before{display:none}
+.shell .main{position:relative;isolation:isolate}
+.shell .main::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;left:0;right:0;top:0;height:360px;
+  background:radial-gradient(520px 220px at 18% 18%,var(--glow-a),transparent 72%),
+             radial-gradient(440px 200px at 52% 0%,var(--glow-b),transparent 72%);
+}
+.shell .main:has(.auth-canvas)::before{display:none}
+
+.shell .page-ic{width:36px;height:36px;border-radius:10px;background:var(--surface);color:var(--ac);
+  box-shadow:0 1px 2px rgba(15,23,42,.06),inset 0 0 0 1px var(--rule)}
+.shell .page-ic .ic-svg{width:18px;height:18px}
+.shell .page-desc{color:var(--fg2)}
+
+.shell .rail-act{padding:8px 12px;gap:10px;font-size:13.5px;border-radius:var(--r2)}
+.shell .rail-user{padding:6px 12px 12px}
+.shell .nav-grp{padding-left:12px}
+.shell .rail-act[aria-current="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(15,23,42,.06),inset 0 0 0 1px var(--rule)}
+
+.shell :is(input[type=text],input[type=number],input[type=password],input[type=url],input[type=email],input[type=tel],input[type=time],input[type=date],select):not(.search-in){
+  height:40px;padding:0 12px;font-size:14px;line-height:1.2;background:var(--surface);border:1px solid var(--rule-strong);border-radius:10px;
+  transition:border-color .14s var(--ease),box-shadow .14s var(--ease)}
+.shell :is(input,select):not(.search-in):not([type=checkbox]):not([type=radio]):not([type=color]):hover:not(:disabled):not(:focus){border-color:var(--fg3)}
+.shell textarea{background:var(--surface);border:1px solid var(--rule-strong);border-radius:10px}
+.shell select{appearance:none;-webkit-appearance:none;padding-right:34px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238a909c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;background-size:16px}
+.shell :is(input,select,textarea):disabled{opacity:.6;cursor:not-allowed}
+.shell .inline-form{align-items:stretch}
+.shell .inline-form>.btn{height:40px}
+.shell .search-wrap .search-in{height:34px;background:var(--surface);border-color:var(--rule-strong);border-radius:10px}
+
+/* On/off settings as switches */
+.rule-row input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;width:36px;height:20px;margin:0;
+  border-radius:99px;background:var(--rule-strong);transition:background-color .18s var(--ease);flex:0 0 auto;cursor:pointer}
+.rule-row input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .18s var(--ease)}
+.rule-row input[type=checkbox]:checked{background:var(--ac)}
+.rule-row input[type=checkbox]:checked::after{transform:translateX(16px)}
+.rule-row input[type=checkbox]:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.rule-row input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){.rule-row input[type=checkbox],.rule-row input[type=checkbox]::after{transition:none}}
+
+.shell .btn.danger{border:1px solid var(--hot-rule);padding:8px 14px}
+.shell .btn.danger:hover{background:var(--hot-soft);border-color:var(--hot)}
+
+/* Sign-in and sign-up fill the window */
+.canvas:has(>.auth-canvas){max-width:none;padding:0}
+.canvas>.auth-canvas{min-height:calc(100vh - 52px)}
+
+@media (max-width:760px){
+  /* the brand bar already names the workspace, so the top bar shows just the page */
+  .shell .crumbs .root,.shell .crumbs .sep,.shell .crumbs .mode-note{display:none}
+  .shell .crumbs .cur{font-size:15px}
+  .shell .search-wrap,.shell .search-wrap .search-in{width:100%}
+  .shell .db-tools{flex:1 1 100%}
+}
+@media print{.shell .main::before{display:none}}
 </style>
 
 <a href="#canvas" class="skip-link">Skip to main content</a>
@@ -2317,6 +2374,7 @@ const IC={
   bell:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1.5 4.5-1.5 4.5h12s-1.5-1.5-1.5-4.5A4.5 4.5 0 0 0 10 3z"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0"/></svg>`,
   card:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M2.5 8.5h15M6 12.5h3"/></svg>`,
   users:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.6"/><path d="M3 16a4.5 4.5 0 0 1 9 0"/><circle cx="13.8" cy="7.8" r="2.1"/><path d="M13.5 11.8a3.8 3.8 0 0 1 3.5 4.2"/></svg>`,
+  user:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7.2" r="3"/><path d="M4.5 16.2a5.5 5.5 0 0 1 11 0"/></svg>`,
   out:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H5a1.5 1.5 0 0 0-1.5 1.5v9A1.5 1.5 0 0 0 5 16h3"/><path d="M12.5 13.5L16 10l-3.5-3.5M16 10H8"/></svg>`,
 };
 
@@ -2528,7 +2586,7 @@ function pageSchedule(){
   /* Three boxes: today, the week, and same-day turns (a button that filters
      the list). Cleans with no cleaner get one line under them instead of a
      fourth box, since they are the one thing to fix. */
-  const nextWhen=nextJob?(()=>{const w=dayTitle(nextJob.date).w;return w==="Today"||w==="Tomorrow"?w:dowS(nextJob.date)+", "+md(nextJob.date)})():"";
+  const nextWhen=nextJob?(()=>{const w=dayTitle(nextJob.date).w;return w==="Today"||w==="Tomorrow"?w.toLowerCase():dowS(nextJob.date)+", "+md(nextJob.date)})():"";
   h+=`<div class="metrics metrics-3">
     <div class="metric">
       <div class="metric-k">Today</div>
@@ -2538,7 +2596,7 @@ function pageSchedule(){
     <div class="metric">
       <div class="metric-k">Next 7 days</div>
       <div class="metric-v">${weekJobs.length}</div>
-      <div class="metric-sub">${nextJob?`Next ${esc(nextWhen)}`:"No upcoming bookings"}</div>
+      <div class="metric-sub">${nextJob?`Next: ${esc(nextWhen)}`:"No upcoming bookings"}</div>
     </div>
     <button type="button" class="metric metric-btn${S.urgency==="sameday"?" on":""}" id="mSameday" ${sameDayAll.length?"":"disabled"} aria-pressed="${S.urgency==="sameday"}">
       <div class="metric-k">Same-day</div>
@@ -3688,7 +3746,7 @@ function pageAccount(){
 
   let h=`<div class="page-hd">
     <div class="page-hd-top">
-      <span class="page-ic" aria-hidden="true">${IC.users}</span>
+      <span class="page-ic" aria-hidden="true">${IC.user}</span>
       <h1>Account</h1>
     </div>
     <p class="page-desc">Manage your display name, email verification, password, workspace backups, and account deletion.</p>
@@ -3982,7 +4040,7 @@ function pageLogin(){
           <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Pine Lodge</b><span>Bethel</span></div><div class="tb-c"><div class="tb-bar open" style="--d:480ms"><b>Out 10</b><span>open</span></div></div><div class="tb-c"></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar ok" style="--d:660ms"><b>11–5</b><span>6h</span><i>JK</i></div></div></div>
           <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Bay Cottage</b><span>Kennebunk</span></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar ok" style="--d:780ms"><b>10–3</b><span>5h</span><i>AR</i></div></div><div class="tb-c"><div class="tb-bar ok" style="--d:840ms"><b>10–4</b><span>6h</span><i>AR</i></div></div><div class="tb-c"></div></div>
         </div>
-        <div class="tb-legend" aria-hidden="true"><span class="l1">Time to clean</span><span class="l2">Tight turn, under 4 hours</span><span class="l3">Checkout with no guest after</span></div>
+        <div class="tb-legend" aria-hidden="true"><span class="l1">Plenty of time</span><span class="l2">Tight turn, under 4 hours</span><span class="l3">Checkout with no guest after</span></div>
       </div>
 
       </div>
