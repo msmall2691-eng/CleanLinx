@@ -15,10 +15,10 @@ console.log('\n=== clean window and next guest ===');
 const same = { kind: 'sameday', from: '11:00', to: '15:00', slack: 0 };
 t('same-day has a hard end', cleanWindowLabel(same) === '11 AM – 3 PM');
 t('other days only start after checkout', cleanWindowLabel({ kind: 'flex', from: '11:00', to: '20:00', slack: 3 }) === 'After 11 AM');
-t('same-day next guest', nextGuestLabel(same) === 'Same-day · next guest 3 PM');
-t('next guest is named by date, not "tomorrow"', nextGuestLabel({ kind: 'next-day', slack: 1, next: '2026-12-18' }) === 'Next guest Fri, Dec 18');
-t('works with nextArrival too', nextGuestLabel({ kind: 'flex', slack: 3, nextArrival: '2026-12-20' }) === 'Next guest Sun, Dec 20');
-t('nobody booked', nextGuestLabel({ kind: 'flex', slack: null, next: null }) === 'No next guest yet');
+t('same-day next guest', nextGuestLabel(same) === 'Same-day turn · check-in 3 PM');
+t('next guest is named by date, not "tomorrow"', nextGuestLabel({ kind: 'next-day', slack: 1, next: '2026-12-18' }) === 'Next check-in Fri, Dec 18');
+t('works with nextArrival too', nextGuestLabel({ kind: 'flex', slack: 3, nextArrival: '2026-12-20' }) === 'Next check-in Sun, Dec 20');
+t('nobody booked', nextGuestLabel({ kind: 'flex', slack: null, next: null }) === 'No check-in booked yet');
 t('date label', arrivalDateLabel('2027-06-02') === 'Wed, Jun 2' && arrivalDateLabel('') === '');
 t('durations', durationLabel(60) === '1 hr' && durationLabel(120) === '2 hrs' && durationLabel(90) === '1 hr 30 min' && durationLabel(45) === '45 min');
 
