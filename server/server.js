@@ -2774,9 +2774,9 @@ const server = createServer(async (req, res) => {
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&subset=latin&display=swap">
 <style>*{margin:0;box-sizing:border-box}body{font-family:'Inter',system-ui,sans-serif;background:#f5f5f3;color:#1a1a1a;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
-.wrap{text-align:center;max-width:480px}.code{font-size:96px;font-weight:800;color:#2383e2;line-height:1;margin-bottom:16px;letter-spacing:-.04em}
+.wrap{text-align:center;max-width:480px}.code{font-size:96px;font-weight:800;color:#2563eb;line-height:1;margin-bottom:16px;letter-spacing:-.04em}
 h1{font-size:22px;font-weight:700;margin-bottom:12px}p{font-size:15px;color:#666;line-height:1.65;margin-bottom:28px}
-a.btn{display:inline-block;padding:12px 28px;background:#2383e2;color:#fff;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px;transition:background .15s}
+a.btn{display:inline-block;padding:12px 28px;background:#2563eb;color:#fff;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px;transition:background .15s}
 a.btn:hover{background:#1b6fc0}.sub{font-size:13px;color:#999;margin-top:20px}</style></head>
 <body><div class="wrap"><div class="code">404</div><h1>This page doesn't exist</h1><p>The link you followed may be broken, or the page may have been removed. Let's get you back on track.</p>
 <a href="/" class="btn">Back to Turn Board</a><p class="sub">Turn Board · Short-term rental turnover scheduling</p></div></body></html>`;
