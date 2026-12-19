@@ -575,6 +575,15 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 }
 .preflight.bad{border-color:var(--hot-rule);background:var(--hot-soft);color:var(--hot)}
 .preflight-stats{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:4px;color:var(--fg);font-weight:500}
+.access-in{min-height:42px!important;height:42px}
+.cell-sub{display:block;font-size:12px;color:var(--fg3);font-weight:400}
+.form-note{font-size:12.5px;color:var(--fg2);margin:8px 0 0}
+.setup-txt{display:flex;align-items:flex-start;gap:0;min-width:0}
+.setup-t{display:block}
+.setup-d{display:block;font-size:12.5px;color:var(--fg2);margin-top:2px;text-decoration:none}
+.setup-row.next .setup-t{font-weight:600;color:var(--fg)}
+.setup-ft{margin-top:12px;font-size:13px}
+.setup-alt{font-size:13px;color:var(--fg2);margin:-6px 0 0}
 .setup-box{
   border:1px solid var(--rule);border-radius:var(--r3);background:var(--rail);
   padding:16px 18px;margin-bottom:20px;
@@ -591,7 +600,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .setup-row.done{color:var(--fg3);text-decoration:line-through}
 .setup-row .st-ic{
   display:inline-flex;align-items:center;justify-content:center;
-  width:18px;height:18px;border-radius:4px;border:1px solid var(--rule-strong);
+  width:18px;height:18px;border-radius:50%;border:1px solid var(--rule-strong);
   margin-right:8px;font-size:11px;font-weight:700;flex:0 0 auto;
 }
 .setup-row.done .st-ic{background:var(--ok);border-color:var(--ok);color:#fff}
@@ -833,6 +842,37 @@ textarea{font-family:var(--fm);font-size:12.5px;min-height:110px;resize:vertical
   display:flex;flex-wrap:wrap;align-items:center;gap:8px;
   margin-bottom:14px;font-size:13px;color:var(--fg2);
 }
+/* Cleaner cards */
+.ccards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-bottom:28px}
+.ccard{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r3);padding:16px 18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.ccard-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.ccard-nm{font-size:15.5px;font-weight:600;color:var(--fg)}
+.ccard-ct{font-size:12.5px;color:var(--fg2);margin-top:2px;overflow-wrap:anywhere}
+.seen{font-size:12px;font-weight:500;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.seen.ok{color:var(--ok);background:var(--ok-soft)}
+.seen.wait{color:var(--warn);background:var(--warn-soft)}
+.ccard-facts{margin:0;display:grid;gap:6px}
+.ccard-facts div{display:grid;grid-template-columns:96px 1fr;gap:8px;font-size:13px}
+.ccard-facts dt{color:var(--fg3)}
+.ccard-facts dd{margin:0;color:var(--fg);min-width:0;overflow-wrap:anywhere}
+.ccard .muted{color:var(--fg3)}
+.ccard-link{border-top:1px solid var(--rule);padding-top:12px}
+.ccard-lk-hd{font-size:12.5px;font-weight:600;color:var(--fg2)}
+.ccard-link .link-box{margin-top:6px}
+.ccard-acts,.ccard-foot{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ccard-foot{border-top:1px solid var(--rule);padding-top:12px;margin-top:0}
+.ccard-note{margin:0;font-size:12.5px;color:var(--fg2)}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--ac);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.page-hd-btn{margin-left:auto}
+@media (max-width:760px){.ccards{grid-template-columns:1fr}.ccard-facts div{grid-template-columns:84px 1fr}}
+.alog{border:1px solid var(--rule);border-radius:var(--r3);background:var(--surface);margin-bottom:28px}
+.alog-row{display:flex;justify-content:space-between;gap:14px;padding:11px 14px;border-top:1px solid var(--rule);font-size:13px}
+.alog-row:first-child{border-top:0}
+.alog-main{min-width:0;color:var(--fg)}
+.alog-msg{color:var(--fg2);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alog-st{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap;font-size:12.5px}
+.alog-st span:last-child{color:var(--fg3)}
+.sec-sub{font-size:12.5px;font-weight:400;color:var(--fg3);margin-left:6px}
 .log-msg{max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg2);font-size:12.5px}
 .st-sent{color:var(--ok);font-weight:600}
 .st-preview{color:var(--warn);font-weight:500}
@@ -1761,6 +1801,7 @@ label.f{font-size:13px}
 .shell .metrics .metric-btn.on{background:var(--ac-soft)}
 @media (min-width:761px){.shell .metrics{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}
 .rail-more{display:none}
+.nav-grp{font-size:11.5px;font-weight:600;color:var(--fg3);padding:16px 10px 4px;letter-spacing:.01em}
 .nav .nav-more{display:none}
 .more-scrim{display:none}
 
@@ -1772,15 +1813,15 @@ label.f{font-size:13px}
   .shell .rail::after{display:none}
   .shell .nav{
     position:fixed;z-index:40;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));
-    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px;
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:6px;
     border-radius:20px;background:var(--glass);border:1px solid var(--glass-rule);box-shadow:var(--glass-shadow);
     backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
   }
   .shell .nav button{flex-direction:column;justify-content:center;gap:3px;min-height:50px;padding:4px 2px;border-radius:14px;font-size:11px;font-weight:500;text-align:center;white-space:nowrap}
   .shell .nav button span:not(.nav-ct){overflow:hidden;text-overflow:ellipsis;max-width:100%}
   .shell .nav button .ic-svg{width:20px;height:20px}
-  .shell .nav button[data-p="share"],.shell .nav button[data-p="integrations"],.shell .nav button[data-p="team"],.shell .nav button[data-p="billing"],
-  .shell .nav button[data-p="account"],.shell .nav button[data-p="guide"]{display:none}
+  .shell .nav button[data-p="notify"],.shell .nav button[data-p="share"],.shell .nav button[data-p="integrations"],.shell .nav button[data-p="team"],.shell .nav button[data-p="billing"],
+  .shell .nav button[data-p="account"],.shell .nav .nav-grp{display:none}
   .shell .nav .nav-more{display:flex}
   .shell .canvas{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
   /* More sheet: the pages that don't fit, plus Appearance and Sign out */
@@ -1887,15 +1928,16 @@ label.f{font-size:13px}
         <span>Cleaners</span>
         <span class="nav-ct" id="ctCleaners"></span>
       </button>
-      <button data-p="share">
-        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 11.5l3-3"/><path d="M10.5 6.5l1.4-1.4a2.8 2.8 0 0 1 4 4L14.5 10.5"/><path d="M9.5 13.5l-1.4 1.4a2.8 2.8 0 0 1-4-4l1.4-1.4"/></svg>
-        <span>Share Links</span>
-        <span class="nav-ct" id="ctShare"></span>
-      </button>
+      <div class="nav-grp" aria-hidden="true">Settings</div>
       <button data-p="notify">
         <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1.5 4.5-1.5 4.5h12s-1.5-1.5-1.5-4.5A4.5 4.5 0 0 0 10 3z"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0"/></svg>
-        <span>Notifications</span>
+        <span>Alerts</span>
         <span class="nav-ct" id="ctNotify"></span>
+      </button>
+      <button data-p="share">
+        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 11.5l3-3"/><path d="M10.5 6.5l1.4-1.4a2.8 2.8 0 0 1 4 4L14.5 10.5"/><path d="M9.5 13.5l-1.4 1.4a2.8 2.8 0 0 1-4-4l1.4-1.4"/></svg>
+        <span>Owner links</span>
+        <span class="nav-ct" id="ctShare"></span>
       </button>
       <button data-p="integrations">
         <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3v3.5M12.5 3v3.5"/><path d="M5.5 6.5h9v3a4.5 4.5 0 0 1-9 0v-3z"/><path d="M10 14v3"/></svg>
@@ -1903,21 +1945,17 @@ label.f{font-size:13px}
       </button>
       <button data-p="team" id="navTeam" hidden>
         <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7" r="2.6"/><path d="M3 16a4.5 4.5 0 0 1 9 0"/><circle cx="13.8" cy="7.8" r="2.1"/><path d="M13.5 11.8a3.8 3.8 0 0 1 3.5 4.2"/></svg>
-        <span>Team & Branding</span>
+        <span>Team & branding</span>
         <span class="nav-ct" id="ctTeam"></span>
       </button>
       <button data-p="billing" id="navBilling" hidden>
         <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M2.5 8.5h15M6 12.5h3"/></svg>
-        <span>Plan & Billing</span>
+        <span>Plan & billing</span>
         <span class="nav-ct" id="ctBilling"></span>
       </button>
       <button data-p="account" id="navAccount" hidden>
         <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7.2" r="3"/><path d="M4.5 16.2a5.5 5.5 0 0 1 11 0"/></svg>
         <span>Account</span>
-      </button>
-      <button data-p="guide">
-        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v14H5.5A1.5 1.5 0 0 1 4 15.5v-11z"/><path d="M7.5 7h5M7.5 10h5M7.5 13h3"/></svg>
-        <span>How it works</span>
       </button>
       <button type="button" class="nav-more" id="navMore" aria-expanded="false" aria-controls="railFoot">
         <svg class="ic-svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="10" r="1.5"/><circle cx="10" cy="10" r="1.5"/><circle cx="15" cy="10" r="1.5"/></svg>
@@ -2036,14 +2074,14 @@ function deriveJobs(p,events){
 const CLEAN_PATH=location.pathname.replace(/\/+$/,"")||"/";
 const URL_PARAMS=new URLSearchParams(location.search);
 let DB=null, props=[], sampleProps=[], shares=[], cleaners=[], sampleCleaners=[],
-    completions={}, firebaseCfg=null, verifyResult=null,
+    completions={}, sampleCompletions={}, firebaseCfg=null, verifyResult=null,
     preflight=null, preflightTesting=false, photoModal=null,
     backupsList=null, backupsLoading=false,
     integ=null, integLoading=false, integError="", integSecret="",
     dismissedSetup=false,
     notifyState={enabled:true,sameDayOnly:false,includeLinenNotes:true,replyTo:"",usage:null,providers:{},log:[],notified:{}},
     sampleNotify={enabled:true,sameDayOnly:false,includeLinenNotes:true,replyTo:"",usage:null,providers:{},log:[],notified:{}},
-    editingCleaner=null, srv=false, srvChanges=[], msg={}, needLogin=false, polling=false,
+    editingCleaner=null, addingCleaner=false, editingProp=null, srv=false, srvChanges=[], msg={}, needLogin=false, polling=false,
     hostedMode=false, currentUser=null, authToken=null,
     workspaceInfo=null, workspacesList=[], teamState={members:[],invites:[]},
     domainBrand=null, pendingInvite=null, lastInviteLink="",
@@ -2091,6 +2129,7 @@ const S={
   unassigned:false
 };
 const form={
+  address:"",access:"",
   name:"",client:"",who:"",ical:"",minutes:"120",co:"11:00",ci:"15:00",ics:"",checklist:DEFAULT_CHECKLIST_TEXT,
   shareName:"",shareProps:new Set(),
   cName:"",cEmail:"",cPhone:"",cEmailOn:true,cSmsOn:false,cSmsConsent:false,
@@ -2109,6 +2148,7 @@ const ROLE_LABEL={owner:"Owner",cohost:"Co-host",viewer:"Viewer"};
 const activeProps=()=>isSample()?sampleProps:props;
 const activeCleaners=()=>isSample()?sampleCleaners:cleaners;
 const activeNotify=()=>isSample()?sampleNotify:notifyState;
+const activeCompletions=()=>isSample()?sampleCompletions:completions;
 
 function applyBranding(){
   const b=(!needLogin && workspaceInfo?.branding) ? workspaceInfo.branding : (domainBrand||null);
@@ -2279,6 +2319,7 @@ const IC={
 };
 
 /* ===== rail ===== */
+const GUIDE_IC=`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v14H5.5A1.5 1.5 0 0 1 4 15.5v-11z"/><path d="M7.5 7h5M7.5 10h5M7.5 13h3"/></svg>`;
 function renderRail(){
   const list=activeProps();
   const upcoming=jobsAll().filter(j=>j.date>=TODAY);
@@ -2322,27 +2363,14 @@ function renderRail(){
 
   document.querySelectorAll("#nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.p===S.page));
 
+  /* The schedule's search finds a property, so the sidebar no longer lists them. */
   const r=el("#railProps");
-  if(!list.length){
-    r.hidden=true;
-    r.innerHTML="";
-  }else{
-    r.hidden=false;
-    const anyOff=S.off.size>0;
-    r.innerHTML=`<div class="rail-hd"><span>Properties</span>${anyOff?`<button id="resetProps">Show all</button>`:""}</div>`
-      + list.map((p,i)=>{
-        const on=!S.off.has(p.id);
-        const ct=upcoming.filter(j=>j.doorId===p.id).length;
-        return `<button class="pk" data-tog="${esc(p.id)}" aria-pressed="${on}" style="--sw:${SWATCHES[i%SWATCHES.length]}">
-          <i class="sw">${initials(p.name)}</i><span class="nm">${esc(p.name)}</span>
-          <span class="ct">${ct}</span></button>`;
-      }).join("");
-  }
+  r.hidden=true; r.innerHTML="";
 
   const foot=el("#railFoot");
   let fh="";
   /* Phone More sheet: the pages the bottom bar has no room for. */
-  const moreBtns=["share","integrations","team","billing","account","guide"].map(pg=>{
+  const moreBtns=["notify","share","integrations","team","billing","account"].map(pg=>{
     const b=document.querySelector(`#nav button[data-p="${pg}"]`);
     if(!b || b.hidden) return "";
     const ic=b.querySelector("svg")?.outerHTML||"";
@@ -2362,6 +2390,7 @@ function renderRail(){
   if(!DEMO && srv && !needLogin){
     fh+=`<button class="rail-act" id="toggleSample">${IC.sample}<span>${previewSample?"Exit sample":"Preview sample"}</span></button>`;
   }
+  fh+=`<button class="rail-act" data-go="guide"${S.page==="guide"?' aria-current="true"':""}>${GUIDE_IC}<span>How Turn Board works</span></button>`;
   fh+=`<button class="rail-act" data-theme-btn>${IC.theme}<span>Appearance</span><span class="tag-val">${LABEL[theme]}</span></button>`;
   if(srv && !needLogin && !DEMO){
     fh+=`<button class="rail-act" id="signout">${IC.out}<span>Sign out</span></button>`;
@@ -2387,30 +2416,31 @@ function setTopbar(crumb, rightHtml){
    ticks itself off and disappears once every step is done. Shown on the
    empty schedule too, where a new host lands first. */
 function setupChecklist(){
-  if(isSample() || !hostedMode || !currentUser || DEMO || !canWrite() || dismissedSetup) return "";
+  if(isSample() || DEMO || !srv || needLogin || !canWrite() || dismissedSetup) return "";
   const names=new Set((cleaners||[]).map(c=>cleanNm(c.name)));
+  const assigned=(cleaners||[]).filter(c=>props.some(p=>p.who && cleanNm(p.who)===cleanNm(c.name)));
   const steps=[
-    {done:props.length>0, go:"props", btn:"Add property", t:"Connect your first calendar link"},
-    {done:(cleaners||[]).length>0, go:"cleaners", btn:"Add cleaner", t:"Add a cleaner's contact info"},
-    {done:props.some(p=>p.who && names.has(cleanNm(p.who))), go:"props", btn:"Assign", t:"Assign a cleaner to the property"},
-    {done:((notifyState&&notifyState.log)||[]).some(l=>/^\[Test\]/.test(l.summary||"") && l.status!=="failed" && l.status!=="blocked"), go:"cleaners", btn:"Send test", t:"Send a test alert"},
+    {done:props.length>0, go:"props", btn:"Add property", t:"Add your first property", d:"Paste its Airbnb or Vrbo calendar link. Turn Board finds every checkout."},
+    {done:assigned.length>0, go:props.length&&(cleaners||[]).length?"props":"cleaners", btn:(cleaners||[]).length?"Pick a cleaner":"Add cleaner", t:"Add a cleaner and pick them on a property", d:"They get an email or text when a cleaning is booked."},
+    {done:assigned.some(c=>c.firstSeenAt), go:"cleaners", btn:"Get their link", t:"Send your cleaner their schedule link", d:"Copy it from their card. This step ticks itself once they open it."},
+    {done:((notifyState&&notifyState.log)||[]).some(l=>!/^host-/.test(l.trigger||"") && l.status!=="failed" && l.status!=="blocked"), go:"cleaners", btn:"Send a test", t:"See your first alert go out", d:"Send a test from their card, or wait for the next booking."},
   ];
   const doneCt=steps.filter(x=>x.done).length;
   if(doneCt===steps.length) return "";
-  const roleName=ROLE_LABEL[workspaceInfo?.role]||"Owner";
+  const nextI=steps.findIndex(x=>!x.done);
   return `<div class="setup-box">
     <div class="setup-hd">
-      <b>Welcome${currentUser?.name?", "+esc(currentUser.name):""} — you're the workspace ${roleName.toLowerCase()}</b>
-      <button type="button" class="btn ghost sm" id="dismissSetup">Dismiss</button>
+      <b>${currentUser?.name?`Welcome, ${esc(currentUser.name.split(" ")[0])}. `:""}Four steps to get set up</b>
+      <button type="button" class="btn ghost sm" id="dismissSetup">Hide</button>
     </div>
-    <div style="font-size:13px;color:var(--fg2);margin-bottom:8px">${doneCt} of ${steps.length} setup steps complete</div>
-    <div class="setup-progress"><div class="setup-progress-fill" style="width:${Math.round(doneCt/steps.length*100)}%"></div></div>
-    <div class="setup-steps">${steps.map(x=>`
-      <div class="setup-row ${x.done?"done":""}">
-        <span style="display:flex;align-items:center"><span class="st-ic">${x.done?"✓":""}</span>${esc(x.t)}</span>
-        ${x.done?"":`<button type="button" class="btn subtle sm" data-go="${x.go}">${esc(x.btn)}</button>`}
+    <div class="setup-progress" aria-label="${doneCt} of ${steps.length} done"><div class="setup-progress-fill" style="width:${Math.round(doneCt/steps.length*100)}%"></div></div>
+    <div class="setup-steps">${steps.map((x,i)=>`
+      <div class="setup-row ${x.done?"done":""}${i===nextI?" next":""}">
+        <span class="setup-txt"><span class="st-ic">${x.done?"✓":i+1}</span><span><span class="setup-t">${esc(x.t)}</span>${i===nextI?`<span class="setup-d">${esc(x.d)}</span>`:""}</span></span>
+        ${x.done?"":`<button type="button" class="btn ${i===nextI?"":"subtle "}sm" data-go="${x.go}">${esc(x.btn)}</button>`}
       </div>`).join("")}
     </div>
+    <div class="setup-ft"><button type="button" class="linkbtn" data-go="guide">How Turn Board works</button></div>
   </div>`;
 }
 
@@ -2443,7 +2473,8 @@ function pageSchedule(){
     /* One way to add a property: the setup checklist's button when it shows,
        otherwise the button here. */
     const setup=setupChecklist();
-    return header + setup + `
+    if(setup) return header + setup + (srv?`<p class="setup-alt">Want to look around first? <button type="button" class="linkbtn" id="enterSample">Preview a sample schedule</button></p>`:"");
+    return header + `
       <div class="onboard">
         <div class="onboard-hero">
           <h2>Your cleaning schedule starts here</h2>
@@ -2546,10 +2577,6 @@ function pageSchedule(){
         <option value="">All clients</option>
         ${clientList().map(c=>`<option value="${esc(c)}"${S.client===c?" selected":""}>${esc(c)}</option>`).join("")}
       </select>`:""}
-      <div class="seg" aria-label="Filter by urgency">
-        <button data-urg="all" aria-pressed="${S.urgency==="all"}">All</button>
-        <button data-urg="sameday" aria-pressed="${S.urgency==="sameday"}">Same-day</button>
-      </div>
       ${S.view==="calendar"?`<div class="cal-nav">
         <button class="btn subtle icon" id="prev" aria-label="Previous month">‹</button>
         <span class="cal-month">${MON[M-1]} ${Y}</span>
@@ -2579,28 +2606,6 @@ function pageSchedule(){
         <div class="job-list">${js.map(jobRow).join("")}</div>
         <div class="day-drop-zone" data-date="${esc(d)}"></div>`;
     }
-    // Cleaner workload summary
-    const wl={};
-    for(const j of shownUp){
-      const nm=j.who||"Unassigned";
-      if(!wl[nm]) wl[nm]={jobs:0,mins:0,sameday:0};
-      wl[nm].jobs++; wl[nm].mins+=j.minutes; if(j.kind==="sameday") wl[nm].sameday++;
-    }
-    const cleanerNames=Object.keys(wl).sort((a,b)=>wl[b].jobs-wl[a].jobs);
-    if(cleanerNames.length>1||cleanerNames[0]!=="Unassigned"){
-      h+=`<div style="margin-top:28px;padding-top:20px;border-top:1px solid var(--rule)">
-        <div style="font-size:14px;font-weight:600;color:var(--fg);margin-bottom:12px">Cleaner workload</div>
-        <div class="tbl-wrap"><table class="ntbl">
-          <thead><tr><th>Cleaner</th><th>Jobs</th><th>Total time</th><th>Same-day</th></tr></thead>
-          <tbody>${cleanerNames.map(nm=>`<tr>
-            <td style="font-weight:600">${esc(nm)}</td>
-            <td class="num">${wl[nm].jobs}</td>
-            <td class="num">${dur(wl[nm].mins)}</td>
-            <td class="num">${wl[nm].sameday?`<span class="urg-hot">${wl[nm].sameday}</span>`:"0"}</td>
-          </tr>`).join("")}</tbody>
-        </table></div>
-      </div>`;
-    }
     return h;
   }
 
@@ -2622,7 +2627,7 @@ function pageSchedule(){
       </tr></thead>
       <tbody>${sorted.map(j=>{
         const L=dayTitle(j.date);
-        const comp=(!isSample()?completions:{})[j.id]||null;
+        const comp=activeCompletions()[j.id]||null;
         const urg=comp
           ? `<span class="urg-ok">Done · ${esc(fmtClock(comp.completedAt))}</span>${(comp.hasPhoto||comp.photoDataUrl)?` <button type="button" class="link-btn" data-view-photo="${esc(j.id)}">Photo</button>`:""}`
           : j.kind==="sameday"
@@ -2679,7 +2684,7 @@ function pageSchedule(){
         ${js.length?`<span class="mc-ct">${js.length}</span>`:""}
       </div>
       ${js.slice(0,3).map(j=>{
-        const done=!isSample()&&!!completions[j.id];
+        const done=!!activeCompletions()[j.id];
         return `<span class="ev${!done&&j.kind==="sameday"?" hot":""}" style="--sw:${swatchFor(j.doorId)}" title="${esc(j.door)}${!done&&j.kind==="sameday"?" · Same-day":""}">
           <i class="edot"></i><span class="enm">${done?"✓ ":""}${esc(j.door)}</span>
         </span>`;
@@ -2720,7 +2725,7 @@ function notifyActionCell(j){
 }
 
 function jobRow(j){
-  const comp=(!isSample()?completions:{})[j.id]||null;
+  const comp=activeCompletions()[j.id]||null;
   const urg=comp
     ? `<span class="job-urg ok">Done · ${esc(fmtClock(comp.completedAt))}</span>`
     : j.kind==="sameday"
@@ -2811,9 +2816,11 @@ function pageProps(){
     </div>`;
   }
 
-  h+=`<div class="panel">
-    <h2>Add a property</h2>
-    <p class="lead">Paste the calendar link from Airbnb or Vrbo. Turn Board finds every checkout and makes it a cleaning.</p>
+  const editP=editingProp?props.find(p=>p.id===editingProp):null;
+  const lockAdd=atLimit&&!editP;
+  h+=`<div class="panel" id="propForm">
+    <h2>${editP?`Edit ${esc(editP.name)}`:"Add a property"}</h2>
+    <p class="lead">${editP?"Change anything below and save. Leave the calendar link empty to keep the one you have.":"Paste the calendar link from Airbnb or Vrbo. Turn Board finds every checkout and makes it a cleaning."}</p>
 
     <details class="ntoggle">
       <summary>Where do I find my Airbnb or Vrbo iCal link?</summary>
@@ -2824,19 +2831,19 @@ function pageProps(){
     </details>
 
     <div class="form-grid form-grid-2">
-      <div><label class="f" for="fName">Property name</label><input type="text" id="fName" data-f="name" value="${esc(form.name)}" placeholder="Harbour Studio" ${atLimit?"disabled":""}></div>
-      <div><label class="f" for="fClient">Client <span class="muted">(optional)</span></label><input type="text" id="fClient" data-f="client" value="${esc(form.client)}" placeholder="e.g. Smith family" list="clientNameList" autocomplete="off" maxlength="80" ${atLimit?"disabled":""}>
+      <div><label class="f" for="fName">Property name</label><input type="text" id="fName" data-f="name" value="${esc(form.name)}" placeholder="Harbour Studio" ${lockAdd?"disabled":""}></div>
+      <div><label class="f" for="fClient">Client <span class="muted">(optional)</span></label><input type="text" id="fClient" data-f="client" value="${esc(form.client)}" placeholder="e.g. Smith family" list="clientNameList" autocomplete="off" maxlength="80" ${lockAdd?"disabled":""}>
         <datalist id="clientNameList">${clientList().map(c=>`<option value="${esc(c)}"></option>`).join("")}</datalist></div>
     </div>`;
 
   h+=srv
     ? `<div class="field-row">
          <label class="f" for="fIcal">iCal calendar export URL</label>
-         ${atLimit?"":`<button type="button" class="field-help" id="fillSampleUrl">Try with sample iCal URL</button>`}
+         ${lockAdd||editP?"":`<button type="button" class="field-help" id="fillSampleUrl">Try with sample iCal URL</button>`}
        </div>
        <div class="row">
-         <input type="text" id="fIcal" data-f="ical" value="${esc(form.ical)}" placeholder="https://www.airbnb.com/calendar/ical/…" style="flex:1;min-width:240px" ${atLimit?"disabled":""}>
-         <button type="button" class="btn subtle" id="testIcal" ${atLimit||preflightTesting?"disabled":""}>${preflightTesting?"Testing…":"Test link"}</button>
+         <input type="text" id="fIcal" data-f="ical" value="${esc(form.ical)}" placeholder="${editP?"Leave empty to keep the current link":"https://www.airbnb.com/calendar/ical/…"}" style="flex:1;min-width:240px" ${lockAdd?"disabled":""}>
+         <button type="button" class="btn subtle" id="testIcal" ${lockAdd||preflightTesting?"disabled":""}>${preflightTesting?"Testing…":"Test link"}</button>
        </div>
        ${preflight ? (preflight.ok
          ? `<div class="preflight">
@@ -2853,32 +2860,38 @@ function pageProps(){
          : `<div class="preflight bad"><b>Could not read calendar:</b> ${esc(preflight.error||"Invalid feed")}</div>`)
          : ""}`
     : `<label class="f" for="fIcs">Paste iCal calendar text</label>
-       <textarea id="fIcs" data-f="ics" spellcheck="false" placeholder="BEGIN:VCALENDAR…" ${atLimit?"disabled":""}>${esc(form.ics)}</textarea>`;
+       <textarea id="fIcs" data-f="ics" spellcheck="false" placeholder="BEGIN:VCALENDAR…" ${lockAdd?"disabled":""}>${esc(form.ics)}</textarea>`;
 
   h+=`<div class="form-sec">The cleaning</div>
     <div class="form-grid form-grid-2">
       <div><label class="f" for="${cleaners.length&&!whoNew?"fWhoSel":"fWho"}">Who cleans it?</label>
         ${cleaners.length&&!whoNew
-          ? `<select id="fWhoSel" ${atLimit?"disabled":""}>
+          ? `<select id="fWhoSel" ${lockAdd?"disabled":""}>
               <option value="">Pick a cleaner</option>
               ${cleaners.map(c=>`<option value="${esc(c.name)}"${(matchCleaner(form.who).c||{}).name===c.name?" selected":""}>${esc(c.name)}</option>`).join("")}
               <option value="__new">Someone new…</option>
             </select>`
-          : `<input type="text" id="fWho" data-f="who" value="${esc(form.who)}" placeholder="Their name, like Rosa M." autocomplete="off" ${atLimit?"disabled":""}>
+          : `<input type="text" id="fWho" data-f="who" value="${esc(form.who)}" placeholder="Their name, like Rosa M." autocomplete="off" ${lockAdd?"disabled":""}>
              ${cleaners.length?`<button type="button" class="field-help" id="whoPick">Pick from my cleaners</button>`:""}`}
         ${(()=>{ if(!form.who.trim()) return ""; const m=matchCleaner(form.who);
           if(m.how==="exact") return "";
           if(m.how==="near") return `<span class="muted" style="font-size:12px">This will go to ${esc(m.c.name)}.</span>`;
           if(m.how==="ambiguous") return `<span class="warn-msg" style="font-size:12px;margin-top:0">More than one cleaner fits (${esc(m.options.join(", "))}). Type the full name.</span>`;
           return `<span class="muted" style="font-size:12px">After you add the property, add ${esc(form.who.trim())}'s phone or email on the Cleaners page so they get alerts.</span>`; })()}</div>
-      <div><label class="f" for="fMin">How long does the clean take?</label><select id="fMin" data-f="minutes" ${atLimit?"disabled":""}>
+      <div><label class="f" for="fMin">How long does the clean take?</label><select id="fMin" data-f="minutes" ${lockAdd?"disabled":""}>
         ${[["","Pick a duration"],...["60","90","120","150","180","240","300","360"].map(v=>[v,durTxt(v)])].map(([v,l])=>`<option value="${v}"${String(form.minutes)===v?" selected":""}>${l}</option>`).join("")}
       </select></div>
-      <div><label class="f" for="fCo">Checkout time</label><input type="time" id="fCo" data-f="co" value="${esc(form.co)}" step="900" ${atLimit?"disabled":""}></div>
-      <div><label class="f" for="fCi">Next check-in</label><input type="time" id="fCi" data-f="ci" value="${esc(form.ci)}" step="900" ${atLimit?"disabled":""}></div>
-    </div>`;
+      <div><label class="f" for="fCo">Checkout time</label><input type="time" id="fCo" data-f="co" value="${esc(form.co)}" step="900" ${lockAdd?"disabled":""}></div>
+      <div><label class="f" for="fCi">Next check-in</label><input type="time" id="fCi" data-f="ci" value="${esc(form.ci)}" step="900" ${lockAdd?"disabled":""}></div>
+    </div>
+    <div class="form-sec">For your cleaner</div>
+    <div class="form-grid form-grid-2">
+      <div><label class="f" for="fAddr">Address</label><input type="text" id="fAddr" data-f="address" value="${esc(form.address)}" placeholder="12 Harbour St, Unit 3" maxlength="200" autocomplete="off" ${lockAdd?"disabled":""}></div>
+      <div><label class="f" for="fAccess">Getting in <span class="muted">(optional)</span></label><textarea id="fAccess" data-f="access" class="access-in" maxlength="600" placeholder="Lockbox code, where to park, where the key is" ${lockAdd?"disabled":""}>${esc(form.access)}</textarea></div>
+    </div>
+    <p class="form-note">Your cleaner sees these on their schedule, with a Directions button. Owner links don't show them.</p>`;
 
-  if(srv && !atLimit){
+  if(srv && !lockAdd){
     h+=`<details class="ntoggle" style="margin-top:14px;margin-bottom:0">
       <summary>Customize cleaning checklist (optional)</summary>
       <div class="t-body" style="padding-left:0">
@@ -2889,7 +2902,8 @@ function pageProps(){
   }
 
   h+=`<div class="row" style="margin-top:16px">
-    <button class="btn" id="add" ${atLimit?"disabled":""}>${IC.plus}<span>${atLimit?"Free plan limit reached":"Add property"}</span></button>
+    <button class="btn" id="add" ${lockAdd?"disabled":""}>${editP?"":IC.plus}<span>${editP?"Save changes":lockAdd?"Free plan limit reached":"Add property"}</span></button>
+    ${editP?`<button class="btn ghost" id="cancelProp">Cancel</button>`:""}
   </div>${M("add")}</div>`;
 
   h+=propTable();
@@ -2921,7 +2935,7 @@ function propTable(){
         ? `<span class="urg-hot">${p.failures} failed check${p.failures===1?"":"s"}</span>`
         : `<span class="urg-ok">Synced</span>`;
       return `<tr>
-        <td><div class="cell-prop" style="--sw:${SWATCHES[i%SWATCHES.length]}"><i class="sw">${initials(p.name)}</i><span>${esc(p.name)}</span></div></td>
+        <td><div class="cell-prop" style="--sw:${SWATCHES[i%SWATCHES.length]}"><i class="sw">${initials(p.name)}</i><span>${esc(p.name)}${p.address?`<span class="cell-sub">${esc(p.address)}</span>`:""}</span></div></td>
         <td>${writable&&srv&&!isSample()
           ?`<input type="text" class="client-in" data-client-for="${esc(p.id)}" value="${esc(p.client||"")}" placeholder="Add client" list="clientNameList" maxlength="80" aria-label="Client for ${esc(p.name)}">`
           :(p.client?esc(p.client):`<span class="muted">—</span>`)}</td>
@@ -2930,31 +2944,31 @@ function propTable(){
         <td class="num">${esc(dur(+p.minutes||120))}</td>
         <td class="num">${up.length} clean${up.length===1?"":"s"}</td>
         <td>${status}</td>
-        ${writable?`<td style="text-align:right"><button class="btn danger sm" data-del="${esc(p.id)}">Remove</button></td>`:""}
+        ${writable?`<td style="text-align:right;white-space:nowrap">${srv&&!isSample()?`<button class="btn ghost sm" data-edit-prop="${esc(p.id)}">Edit</button> `:""}<button class="btn danger sm" data-del="${esc(p.id)}">Remove</button></td>`:""}
       </tr>`;
     }).join("")}</tbody></table></div>`;
 }
 
 /* ===== Share Links Page ===== */
 function pageShare(){
-  setTopbar("Share Links", "");
+  setTopbar("Owner links", "");
   const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
 
   let h=`<div class="page-hd">
     <div class="page-hd-top">
       <span class="page-ic" aria-hidden="true">${IC.link}</span>
-      <h1>Send a live schedule link</h1>
+      <h1>Owner links</h1>
     </div>
-    <p class="page-desc">A private link that stays up to date. It opens on any phone, no sign-in needed.</p>
+    <p class="page-desc">A private, always-current schedule for a property owner or anyone else who needs to see it. No sign-in needed. Cleaners already have their own link on the Cleaners page.</p>
   </div>`;
 
   if(!srv){
-    return h+`<div class="panel"><h2>Share links need the Turn Board server</h2>
+    return h+`<div class="panel"><h2>Owner links need the Turn Board server</h2>
       <p class="lead" style="margin:0">Your links show here once Turn Board's server is running.</p></div>`;
   }
   if(isSample()){
     return h+`<div class="panel">
-      <h2>One link per cleaner or owner</h2>
+      <h2>One link per owner</h2>
       <p class="lead">Each link shows a live schedule on their phone and updates by itself.</p>
       <p class="lead" style="margin-bottom:0">Links are off in the sample workspace. ${DEMO?"Create a free account to make your own.":"Exit the sample to make your own."}</p>
       ${DEMO?`<div class="row" style="margin-top:16px"><a class="btn" href="/signup">Create free account</a></div>`:""}
@@ -2966,12 +2980,12 @@ function pageShare(){
 
   if(writable){
     h+=`<div class="panel">
-      <h2>Create a live schedule link</h2>
-      <p class="lead">Name who this link is for and optionally limit it to specific properties. Leave all unchecked to include every property.</p>
+      <h2>Make an owner link</h2>
+      <p class="lead">Name who it's for. Tick properties to show only those, or leave them all unticked to show every property.</p>
       <div class="row">
         <input type="text" id="fShare" data-f="shareName" value="${esc(form.shareName)}"
-          placeholder="Recipient name (e.g. Rosa M., or Dana — Owner)" style="flex:1;min-width:220px">
-        <button class="btn" id="mkShare">${IC.plus}<span>Create link</span></button>
+          placeholder="Who it's for (e.g. Dana R., owner)" style="flex:1;min-width:220px">
+        <button class="btn" id="mkShare">${IC.plus}<span>Make link</span></button>
       </div>
       ${props.length?`<div class="scope-list">
         <span style="font-weight:600;color:var(--fg)">Properties:</span>
@@ -2983,11 +2997,11 @@ function pageShare(){
       ${M("share")}
     </div>`;
   }else{
-    h+=`<div class="callout"><span><b>Read-only access</b> — you can preview and copy existing share links below, while creating or deleting links requires Owner or Co-host access.</span></div>`;
+    h+=`<div class="callout"><span><b>View only.</b> You can open and copy these links. Making or deleting one needs Owner or Co-host access.</span></div>`;
   }
 
   if(!shares.length){
-    h+=`<div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 28l-4 4a5.66 5.66 0 0 0 8 8l4-4"/><path d="M28 20l4-4a5.66 5.66 0 0 0-8-8l-4 4"/><path d="M20 28l8-8"/></svg></div><b>No share links created yet</b><p>${writable?"Create a link above to share a live, always-current cleaning schedule.":"No share links have been created in this workspace yet."}</p></div>`;
+    h+=`<div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 28l-4 4a5.66 5.66 0 0 0 8 8l4-4"/><path d="M28 20l4-4a5.66 5.66 0 0 0-8-8l-4 4"/><path d="M20 28l8-8"/></svg></div><b>No owner links yet</b><p>${writable?"Make one above when an owner asks to see the schedule.":"No owner links have been made in this workspace yet."}</p></div>`;
     return h;
   }
 
@@ -3005,7 +3019,7 @@ function pageShare(){
         <span class="share-act">
           <a class="btn ghost sm" href="${esc(s.link)}" target="_blank" rel="noopener">Preview</a>
           <button class="btn subtle sm" data-cp="${esc(fullUrl)}">Copy link</button>
-          ${writable?`<button class="btn ghost sm" data-newlink="${esc(s.id)}">Rotate</button>
+          ${writable?`<button class="btn ghost sm" data-newlink="${esc(s.id)}" title="Make a new link and turn off this one">New link</button>
           <button class="btn danger sm" data-delshare="${esc(s.id)}">Delete</button>`:""}
         </span>
       </div>
@@ -3025,229 +3039,209 @@ function fmtTimeShort(iso){
   }catch{ return String(iso).slice(0,16) }
 }
 
-/* ===== Cleaners page: who cleans, how to reach them, their alerts ===== */
+/* ===== Cleaners page: one card per cleaner ===== */
+function seenLine(c){
+  if(c.lastSeenAt) return `<span class="seen ok">Opened their link ${esc(fmtTimeShort(c.lastSeenAt))}</span>`;
+  return `<span class="seen wait">Hasn't opened their link yet</span>`;
+}
+function cleanerCard(c,o,writable){
+  const ps=activeProps();
+  const mine=ps.filter(p=>(p.who||"").toLowerCase()===c.name.toLowerCase());
+  const up=jobsAll().filter(j=>j.date>=TODAY && (j.who||"").toLowerCase()===c.name.toLowerCase());
+  const next=up[0];
+  const chs=(c.channels||[]);
+  const reach=[];
+  if(chs.includes("email")&&c.email) reach.push("email");
+  if(chs.includes("sms")&&c.phone) reach.push(c.smsOptedOut?"text (they replied STOP)":(c.smsCleanerOptedIn===false?"text, once they turn it on from their link":"text"));
+  const alertTxt=c.notifyEnabled===false?"Alerts are paused"
+    : reach.length?`Alerts by ${reach.join(" and ")}`:"No alerts: add an email or phone";
+  const contact=[c.email, c.phone&&fmtPhone(c.phone)].filter(Boolean).join(" · ");
+  const logs=((activeNotify().log)||[]).filter(l=>!/^host-/.test(l.trigger||"") && (l.cleaner||"").toLowerCase()===c.name.toLowerCase());
+  const last=logs[0];
+  const lastTxt=last
+    ? `${last.status==="failed"||last.status==="blocked"?`<span class="st-failed">Didn't go through</span>`:last.status==="preview"?`<span class="st-preview">Logged only</span>`:`<span class="st-sent">Sent</span>`} ${esc(fmtTimeShort(last.at))} by ${last.channel==="sms"?"text":"email"}${last.door?` · ${esc(last.door)}`:""}`
+    : `<span class="muted">No alerts sent yet</span>`;
+  const url=c.link?o+c.link:"";
+  const msgTxt=`Here's your cleaning schedule. It stays up to date by itself: ${url}`;
+  const canTest=chs.some(ch=>(ch==="email"&&c.email)||(ch==="sms"&&c.phone));
+  return `<div class="ccard">
+    <div class="ccard-hd">
+      <div><div class="ccard-nm">${esc(c.name)}</div>${contact?`<div class="ccard-ct">${esc(contact)}</div>`:""}</div>
+      ${seenLine(c)}
+    </div>
+    <dl class="ccard-facts">
+      <div><dt>Properties</dt><dd>${mine.length?esc(mine.map(p=>p.name).join(", ")):`<span class="muted">None yet.</span> ${writable?`<button type="button" class="linkbtn" data-go="props">Assign on Properties</button>`:""}`}</dd></div>
+      <div><dt>Next clean</dt><dd>${next?`${esc(dayTitle(next.date).w==="Today"||dayTitle(next.date).w==="Tomorrow"?dayTitle(next.date).w:dowS(next.date)+", "+md(next.date))} · ${esc(next.door)}${up.length>1?` <span class="muted">(${up.length} ahead)</span>`:""}`:`<span class="muted">Nothing booked</span>`}</dd></div>
+      <div><dt>Alerts</dt><dd>${c.notifyEnabled===false?`<span class="st-muted">${esc(alertTxt)}</span>`:esc(alertTxt)}</dd></div>
+      <div><dt>Last alert</dt><dd>${lastTxt}</dd></div>
+    </dl>
+    ${url?`<div class="ccard-link">
+      <div class="ccard-lk-hd">Their schedule link</div>
+      <div class="link-box"><code>${esc(url)}</code></div>
+      <div class="ccard-acts">
+        <button class="btn subtle sm" data-cp="${esc(url)}">Copy link</button>
+        ${c.phone?`<a class="btn ghost sm" href="sms:${esc(c.phone)}?&body=${esc(encodeURIComponent(msgTxt))}">Text it</a>`:""}
+        ${c.email?`<a class="btn ghost sm" href="mailto:${esc(c.email)}?subject=${esc(encodeURIComponent("Your cleaning schedule"))}&body=${esc(encodeURIComponent(msgTxt))}">Email it</a>`:""}
+        <a class="btn ghost sm" href="${esc(c.link)}" target="_blank" rel="noopener">Open</a>
+      </div>
+    </div>`:isSample()?`<p class="ccard-note">Each cleaner gets their own schedule link. Links are off in the sample.</p>`:""}
+    ${writable?`<div class="ccard-foot">
+      ${canTest&&c.notifyEnabled!==false?`<button class="btn subtle sm" data-test-cleaner="${esc(c.name)}">Send test alert</button>`:""}
+      <button class="btn ghost sm" data-edit-cleaner="${esc(c.name)}">Edit</button>
+      <button class="btn danger sm" data-del-cleaner="${esc(c.name)}">Remove</button>
+    </div>`:""}
+  </div>`;
+}
 function pageCleaners(){
   setTopbar("Cleaners", "");
   const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const list=activeCleaners();
+  const writable=canWrite();
   let h=`<div class="page-hd">
     <div class="page-hd-top">
       <span class="page-ic" aria-hidden="true">${IC.users}</span>
       <h1>Cleaners</h1>
+      ${writable&&list.length&&!editingCleaner&&!addingCleaner?`<button class="btn sm page-hd-btn" id="addCleanerBtn">${IC.plus}<span>Add cleaner</span></button>`:""}
     </div>
-    <p class="page-desc">The people who clean your properties, and how Turn Board reaches them.</p>
+    <p class="page-desc">Each cleaner gets their own schedule link and an alert when a cleaning is booked.</p>
   </div>`;
   if(!srv){
     return h+`<div class="panel"><h2>Cleaners need the Turn Board server</h2>
       <p class="lead" style="margin:0">Turn Board's server sends alerts to cleaners. Your cleaners show here once it is running.</p></div>`;
   }
-  const writable=canWrite();
-  // Cleaner Contact Directory Panel
-  if(writable){
-    const assignedNames=[...new Set(props.map(p=>p.who).filter(Boolean))];
-    const missingNames=assignedNames.filter(nm=>!cleaners.some(c=>c.name.toLowerCase()===nm.toLowerCase()));
+  const o=(!isSample() && workspaceInfo?.publicOrigin) ? workspaceInfo.publicOrigin : location.origin;
+  const assignedNames=[...new Set(props.map(p=>p.who).filter(Boolean))];
+  const missingNames=assignedNames.filter(nm=>!cleaners.some(c=>c.name.toLowerCase()===nm.toLowerCase()));
+  if(writable && missingNames.length && !editingCleaner && !addingCleaner){
+    h+=`<div class="callout"><span><b>${esc(missingNames.join(", "))}</b> ${missingNames.length===1?"is":"are"} on a property but ${missingNames.length===1?"has":"have"} no contact yet, so no alerts go out.</span>
+      <span class="callout-act">${missingNames.slice(0,3).map(nm=>`<button type="button" class="btn subtle sm" data-prefill-cleaner="${esc(nm)}">Add ${esc(nm)}</button>`).join("")}</span></div>`;
+  }
+  if(writable && (editingCleaner || addingCleaner || !list.length)){
     h+=`<div class="panel">
-      <h2>${editingCleaner?`Edit ${esc(editingCleaner)}`:"Add cleaner contact"}</h2>
-      <p class="lead">Add the name you use on your properties and how to reach them. Turn Board texts or emails them when a cleaning is booked.</p>
-      ${!editingCleaner && missingNames.length?`<div class="quick-row">
-        <span>Assigned on your properties:</span>
-        ${missingNames.map(nm=>`<button type="button" class="btn subtle sm" data-prefill-cleaner="${esc(nm)}">+ ${esc(nm)}</button>`).join("")}
-      </div>`:""}
+      <h2>${editingCleaner?`Edit ${esc(editingCleaner)}`:"Add a cleaner"}</h2>
+      <p class="lead">Use the same name you pick on your properties. Turn Board emails or texts them when a cleaning is booked.</p>
       <div class="form-grid">
         <div>
-          <label class="f" for="fCName">Cleaner name</label>
+          <label class="f" for="fCName">Name</label>
           <input type="text" id="fCName" data-f="cName" value="${esc(form.cName)}" placeholder="Rosa M." ${editingCleaner?"disabled":""}>
         </div>
         <div>
-          <label class="f" for="fCEmail">Email address</label>
+          <label class="f" for="fCEmail">Email</label>
           <input type="email" id="fCEmail" data-f="cEmail" value="${esc(form.cEmail)}" placeholder="rosa@example.com">
         </div>
         <div>
-          <label class="f" for="fCPhone">Mobile number (SMS)</label>
+          <label class="f" for="fCPhone">Mobile number</label>
           <input type="tel" id="fCPhone" data-f="cPhone" value="${esc(form.cPhone)}" placeholder="+15551234567">
         </div>
       </div>
       <div class="row" style="margin-top:4px;gap:18px">
-        <label class="scope-opt"><input type="checkbox" id="fCEmailOn" ${form.cEmailOn?"checked":""}><span>Send email alerts</span></label>
-        <label class="scope-opt"><input type="checkbox" id="fCSmsOn" ${form.cSmsOn?"checked":""}><span>Send SMS alerts</span></label>
+        <label class="scope-opt"><input type="checkbox" id="fCEmailOn" ${form.cEmailOn?"checked":""}><span>Email alerts</span></label>
+        <label class="scope-opt"><input type="checkbox" id="fCSmsOn" ${form.cSmsOn?"checked":""}><span>Text alerts</span></label>
       </div>
       ${form.cSmsOn?`<div class="sms-consent-box">
-        <label class="scope-opt"><input type="checkbox" id="fCSmsConsent" ${form.cSmsConsent?"checked":""}><span>This cleaner wants automated SMS turnover alerts at this number. They'll get no texts until they also tap <b>Turn on text alerts</b> on their own schedule link (<a href="/sms" target="_blank" rel="noopener">how it works</a>).</span></label>
+        <label class="scope-opt"><input type="checkbox" id="fCSmsConsent" ${form.cSmsConsent?"checked":""}><span>This cleaner wants automated text alerts at this number. They'll get no texts until they also tap <b>Turn on text alerts</b> on their own schedule link (<a href="/sms" target="_blank" rel="noopener">how it works</a>).</span></label>
       </div>`:""}
       <div class="row" style="margin-top:16px">
         <button class="btn" id="saveCleaner">${editingCleaner?"Save changes":"Add cleaner"}</button>
-        ${editingCleaner?`<button class="btn ghost" id="cancelCleaner">Cancel</button>`:""}
+        ${editingCleaner||(addingCleaner&&list.length)?`<button class="btn ghost" id="cancelCleaner">Cancel</button>`:""}
       </div>
       ${M("cleaner")}
     </div>`;
-  }
-
-  // Cleaners Table
-  h+=`<h2 class="sec-h">Your cleaners</h2>`;
-  if(!list.length){
-    h+=`<div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="16" r="8"/><path d="M8 42c0-8.84 7.16-16 16-16s16 7.16 16 16"/></svg></div><b>No cleaners added yet</b><p>Add a cleaner with an email or phone number above, and they start getting cleaning alerts.</p></div>`;
-  }else{
-    h+=`<div class="tbl-wrap crew-wrap" style="margin-bottom:28px"><table class="ntbl crew-tbl">
-      <thead><tr>
-        <th>Cleaner</th>
-        <th>Contact</th>
-        <th>Channels</th>
-        <th>Assigned Properties</th>
-        ${writable?`<th style="text-align:right">Actions</th>`:""}
-      </tr></thead>
-      <tbody>${list.map(c=>{
-        const chs=(c.channels||[]).map(x=>x==="sms"?(c.smsOptedOut?"SMS (STOP)":(c.smsCleanerOptedIn===false?"SMS (waiting for cleaner to turn on)":(c.smsConsent?"SMS":"SMS (unconfirmed)"))):"Email").join(" · ")||"Off";
-        const contact=[c.email, c.phone&&fmtPhone(c.phone)].filter(Boolean).join(" · ")||"No contact saved";
-        const matched=activeProps().filter(p=>p.who.toLowerCase()===c.name.toLowerCase()).map(p=>p.name);
-        const canTest=(c.channels||[]).some(ch=>(ch==="email"&&c.email)||(ch==="sms"&&c.phone));
-        return `<tr>
-          <td class="crew-name"><b>${esc(c.name)}</b></td>
-          <td class="num" data-label="Contact">${esc(contact)}</td>
-          <td data-label="Alerts">${c.notifyEnabled===false?`<span class="st-muted">Paused</span>`:(c.smsOptedOut?`${esc(chs)} <span class="st-failed">Opted out</span>`:esc(chs))}</td>
-          <td data-label="Properties">${matched.length?esc(matched.join(", ")):`<span class="muted">None matched</span>`}</td>
-          ${writable?`<td class="crew-acts" style="text-align:right;white-space:nowrap">
-            ${canTest?`<button class="btn subtle sm" data-test-cleaner="${esc(c.name)}">Send test</button>`:""}
-            <button class="btn ghost sm" data-edit-cleaner="${esc(c.name)}">Edit</button>
-            <button class="btn danger sm" data-del-cleaner="${esc(c.name)}">Remove</button>
-          </td>`:""}
-        </tr>`;
-      }).join("")}</tbody></table></div>`;
+  }else if(msg.cleaner){
+    h+=M("cleaner");
   }
   if(msg.test) h+=M("test");
-
+  if(!list.length){
+    if(!writable) h+=`<div class="empty-state"><b>No cleaners added yet</b><p>Cleaners show here once someone with Owner or Co-host access adds them.</p></div>`;
+    return h;
+  }
+  h+=`<div class="ccards">${list.map(c=>cleanerCard(c,o,writable)).join("")}</div>`;
   return h;
 }
 
 function pageNotify(){
-  setTopbar("Notifications", "");
+  setTopbar("Alerts", "");
   const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const st=activeNotify();
   const prov=st.providers||{};
-  const list=activeCleaners();
-  const enrolled=list.filter(c=>(c.email||c.phone)&&(c.channels||[]).length).length;
-  const emailLabel=prov.emailConfigured?"On":"Preview mode";
-  const smsLabel=prov.smsConfigured?"On":"Preview mode";
 
   let h=`<div class="page-hd">
     <div class="page-hd-top">
       <span class="page-ic" aria-hidden="true">${IC.bell}</span>
-      <h1>Notifications</h1>
+      <h1>Alerts</h1>
     </div>
-    <p class="page-desc">When Turn Board alerts your cleaners, and what it has sent.</p>
+    <p class="page-desc">What Turn Board tells your cleaners and you, and what it has sent.</p>
   </div>`;
 
   if(!srv){
-    return h+`<div class="panel"><h2>Notifications need the Turn Board server</h2>
-      <p class="lead" style="margin:0">Turn Board's server checks your calendars and sends alerts. Notifications show here once it is running.</p></div>`;
+    return h+`<div class="panel"><h2>Alerts need the Turn Board server</h2>
+      <p class="lead" style="margin:0">Turn Board's server checks your calendars and sends alerts. They show here once it is running.</p></div>`;
   }
 
   const writable=canWrite();
   const u=st.usage||null;
-  const emailUsageVal=u && u.emailLimit!=null ? `${u.emailUsed} / ${u.emailLimit}` : emailLabel;
-  const emailUsageSub=u && u.emailLimit!=null
-    ? `Used this month (${u.month})`
-    : (prov.emailConfigured?"Emails are sending":"Emails are not sending yet");
-  const smsUsageVal=u && u.smsLimit!=null ? (u.smsLimit===0?"Pro only":`${u.smsUsed} / ${u.smsLimit}`) : smsLabel;
-  const smsUsageSub=u && u.smsLimit!=null
-    ? (u.smsLimit===0?(SMS_LIVE?"Upgrade to Pro for text alerts":"Text alerts coming soon"):`Used this month (${u.month})`)
-    : (prov.smsConfigured?"Texts are sending":"Texts are not sending yet");
-
-  h+=`<div class="metrics">
-    <div class="metric">
-      <div class="metric-k">Alerts</div>
-      <div class="metric-v">${st.enabled?"On":"Paused"}</div>
-      <div class="metric-sub">${st.sameDayOnly?"Same-day cleanings only":"Every new booking"}</div>
-    </div>
-    <div class="metric">
-      <div class="metric-k">${u && u.emailLimit!=null?"Emails this month":"Emails"}</div>
-      <div class="metric-v">${esc(emailUsageVal)}</div>
-      <div class="metric-sub">${esc(emailUsageSub)}</div>
-    </div>
-    <div class="metric">
-      <div class="metric-k">${u && u.smsLimit!=null?"Texts this month":"Texts"}</div>
-      <div class="metric-v">${esc(smsUsageVal)}</div>
-      <div class="metric-sub">${esc(smsUsageSub)}</div>
-    </div>
-    <div class="metric">
-      <div class="metric-k">Cleaners getting alerts</div>
-      <div class="metric-v">${enrolled}</div>
-      <div class="metric-sub">of ${list.length} cleaner profile${list.length===1?"":"s"}</div>
-    </div>
-  </div>`;
+  const usage=[];
+  if(u && u.emailLimit!=null) usage.push(`${u.emailUsed} of ${u.emailLimit} emails`);
+  if(u && u.smsLimit!=null && u.smsLimit>0) usage.push(`${u.smsUsed} of ${u.smsLimit} texts`);
 
   if(!isSample() && (!prov.emailConfigured || !prov.smsConfigured)){
     h+=`<div class="callout">
-      <span><b>Alerts are in preview.</b> Turn Board writes each message in the log below but doesn't send it yet.</span>
+      <span><b>Alerts are in preview.</b> Turn Board writes each message in the list below but doesn't send it yet.</span>
     </div>`;
   }
 
-  // Automation Rules & Reply-To Panel
+  const row=(k,title,desc)=>`<label class="rule-row">
+        <div class="rule-info">
+          <div class="rule-title">${title}</div>
+          <div class="rule-desc">${desc}</div>
+        </div>
+        <input type="checkbox" data-nrule="${k}" ${st[k]!==false&&(k!=="sameDayOnly"||st[k])?"checked":""} ${writable?"":"disabled"}>
+      </label>`;
   h+=`<div class="panel">
-    <h2>Automation rules</h2>
-    <p class="lead">Turn Board checks your calendars and alerts the assigned cleaner when a new stay is booked. A newly assigned cleaner first gets one message with the next two weeks of cleanings.</p>
+    <h2>Your cleaners</h2>
+    <p class="lead">When a stay is booked, the property's cleaner gets an email or text. A newly assigned cleaner first gets one message with their next two weeks.</p>
     <div class="rule-list">
-      <label class="rule-row">
-        <div class="rule-info">
-          <div class="rule-title">Alert cleaners about new bookings</div>
-          <div class="rule-desc">Email or text the property's cleaner as soon as a new booking shows up.</div>
-        </div>
-        <input type="checkbox" data-nrule="enabled" ${st.enabled?"checked":""} ${writable?"":"disabled"}>
-      </label>
-      <label class="rule-row">
-        <div class="rule-info">
-          <div class="rule-title">Same-day turns only</div>
-          <div class="rule-desc">Only alert when the next guest arrives the same day.</div>
-        </div>
-        <input type="checkbox" data-nrule="sameDayOnly" ${st.sameDayOnly?"checked":""} ${writable?"":"disabled"}>
-      </label>
-      <label class="rule-row">
-        <div class="rule-info">
-          <div class="rule-title">Include linen notes</div>
-          <div class="rule-desc">Add laundry pickup details to each email and text.</div>
-        </div>
-        <input type="checkbox" data-nrule="includeLinenNotes" ${st.includeLinenNotes?"checked":""} ${writable?"":"disabled"}>
-      </label>
+      ${row("enabled","Alert cleaners about new bookings","Sent as soon as a new booking shows up on the calendar.")}
+      ${row("sameDayOnly","Same-day turns only","Only alert when the next guest arrives the same day.")}
+      ${row("includeLinenNotes","Include linen notes","Add laundry pickup details to each email and text.")}
+    </div>
+  </div>
+  <div class="panel">
+    <h2>You</h2>
+    <p class="lead">Sent by email to ${esc(st.replyTo||currentUser?.email||"the account owner")}.</p>
+    <div class="rule-list">
+      ${row("hostDone","When a clean is marked done","With the cleaner's note and photo, if they added one.")}
+      ${row("hostLate","When a same-day clean isn't done in time","A warning 2 hours before the next guest checks in.")}
     </div>
     ${!isSample()?`<div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--rule)">
-      <label class="f" for="fReplyTo">Reply-To email address</label>
-      <p class="lead" style="margin-bottom:10px">When a cleaner replies to an automated email, their reply goes straight to this inbox${currentUser?.email?` (defaults to ${esc(currentUser.email)})`:""}.</p>
+      <label class="f" for="fReplyTo">Your email for alerts and replies</label>
+      <p class="lead" style="margin-bottom:10px">Your notices go here, and cleaners' replies to their alerts come here${currentUser?.email?`. Leave it empty to use ${esc(currentUser.email)}`:""}.</p>
       <div class="inline-form">
         <input type="email" id="fReplyTo" data-f="replyTo" value="${esc(form.replyTo)}" placeholder="${esc(currentUser?.email||"host@yourcompany.com")}" ${writable?"":"disabled"}>
-        ${writable?`<button class="btn subtle" id="saveReplyTo">Save Reply-To</button>`:""}
+        ${writable?`<button class="btn subtle" id="saveReplyTo">Save</button>`:""}
       </div>
     </div>`:""}
     ${M("nrule")}
   </div>`;
 
-  // Delivery Log Table
-  const logs=st.log||[];
-  h+=`<h2 class="sec-h">Sent alerts</h2>`;
+  // Recent alerts
+  const logs=(st.log||[]).slice(0,15);
+  h+=`<h2 class="sec-h">Recent alerts${usage.length?` <span class="sec-sub">${esc(usage.join(" and "))} used this month</span>`:""}</h2>`;
   if(!logs.length){
-    h+=`<div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 44c2.21 0 4-1.79 4-4h-8c0 2.21 1.79 4 4 4z"/><path d="M38 32V22c0-7.73-6.27-14-14-14S10 14.27 10 22v10l-4 4h36l-4-4z"/></svg></div><b>No notifications sent yet</b><p>Send a test from the Cleaners page, or wait for the next booking. Every alert shows up here.</p></div>`;
+    h+=`<div class="empty-inline"><b>Nothing sent yet</b>Send a test alert from a cleaner's card on the Cleaners page, or wait for the next booking.</div>`;
   }else{
-    h+=`<div class="tbl-wrap"><table class="ntbl">
-      <thead><tr>
-        <th>Sent At</th>
-        <th>Cleaner</th>
-        <th>Turnover</th>
-        <th>Channel</th>
-        <th>Status</th>
-        <th>Message</th>
-      </tr></thead>
-      <tbody>${logs.map(l=>{
-        const stCls=l.status==="sent"?"st-sent":(l.status==="preview"?"st-preview":(l.status==="failed"||l.status==="blocked"?"st-failed":"st-muted"));
-        const stTxt=l.status==="sent"?"Sent":(l.status==="preview"?"Preview":(l.status==="failed"?"Failed":(l.status==="blocked"?"Blocked":esc(l.status||"—"))));
-        return `<tr>
-          <td class="num">${esc(fmtTimeShort(l.at))}</td>
-          <td><b>${esc(l.cleaner)}</b></td>
-          <td>${esc(l.door)} · <span class="num">${esc(/^\d{4}-\d\d-\d\d$/.test(l.date||"")?md(l.date):l.date||"")}</span></td>
-          <td>${l.channel==="sms"?"SMS":"Email"}</td>
-          <td><span class="${stCls}">${stTxt}</span></td>
-          <td><div class="log-msg" title="${esc(l.error?l.error+" — "+l.summary:l.summary)}">${esc(l.summary||l.error||"—")}</div></td>
-        </tr>`;
-      }).join("")}</tbody></table></div>`;
+    h+=`<div class="alog">${logs.map(l=>{
+      const bad=l.status==="failed"||l.status==="blocked";
+      const stTxt=l.status==="sent"?`<span class="st-sent">Sent</span>`:l.status==="preview"?`<span class="st-preview">Logged only</span>`:bad?`<span class="st-failed">Didn't go through</span>`:`<span class="st-muted">${esc(l.status||"")}</span>`;
+      const who=/^host-/.test(l.trigger||"")?"You":esc(l.cleaner||"");
+      const when=/^\d{4}-\d\d-\d\d$/.test(l.date||"")?md(l.date):(l.date||"");
+      return `<div class="alog-row">
+        <div class="alog-main"><b>${who}</b> · ${esc(l.door||"")}${when?` · ${esc(when)}`:""}
+          <div class="alog-msg" title="${esc(l.error?l.error+" — "+(l.summary||""):(l.summary||""))}">${esc(bad&&l.error?l.error:(l.summary||""))}</div></div>
+        <div class="alog-st">${stTxt}<span>${esc(fmtTimeShort(l.at))} · ${l.channel==="sms"?"Text":"Email"}</span></div>
+      </div>`;
+    }).join("")}</div>`;
   }
-
   return h;
 }
 
@@ -4471,7 +4465,8 @@ function mapDoors(doors){
   return (doors||[]).map(d=>({
     id:d.id,name:d.name,client:d.client||"",who:d.cleaner||d.who||"",minutes:d.minutes||120,
     checkoutTime:d.checkout||"11:00",checkinTime:d.checkin||"15:00",
-    ics:d.ics||"",failures:d.failures||0,linen:d.linen||null,paused:!!d.paused
+    ics:d.ics||"",failures:d.failures||0,linen:d.linen||null,paused:!!d.paused,
+    address:d.address||"",access:d.access||"",checklist:d.checklist||null
   }));
 }
 async function loadServer(){
@@ -4504,6 +4499,7 @@ async function loadServer(){
     sampleProps=mapped;
     sampleCleaners=s.cleaners||[];
     sampleNotify=s.notifications||sampleNotify;
+    sampleCompletions=s.completions||{};
   }else{
     props=mapped;
     cleaners=s.cleaners||[];
@@ -4551,6 +4547,7 @@ async function loadSamplePreview(){
   sampleProps=mapDoors(s.doors);
   sampleCleaners=s.cleaners||[];
   sampleNotify=s.notifications||sampleNotify;
+  sampleCompletions=s.completions||{};
   previewSample=true;
   S.off.clear(); S.q=""; S.urgency="all";
   const upcoming=jobsAll().filter(j=>j.date>=TODAY);
@@ -4877,7 +4874,7 @@ function wire(){
   });
   on("[data-view-photo]",n=>{
     const jobId=n.dataset.viewPhoto;
-    const c=completions[jobId];
+    const c=activeCompletions()[jobId];
     if(!c || !(c.hasPhoto||c.photoDataUrl)) return;
     const show=src=>{
       photoModal={
@@ -4991,11 +4988,11 @@ function wire(){
     let ok=false;
     try{
       if(srv){
-        if(!form.ical.trim()) throw new Error("Paste the iCal calendar link.");
-        const j=await api("/api/setup/property",{name:form.name.trim(),client:form.client.trim(),who:form.who.trim(),cleaner:form.who.trim(),
+        if(!form.ical.trim() && !editingProp) throw new Error("Paste the iCal calendar link.");
+        const j=await api("/api/setup/property",{...(editingProp?{id:editingProp}:{}),name:form.name.trim(),client:form.client.trim(),who:form.who.trim(),cleaner:form.who.trim(),
           minutes:+form.minutes||120,checkout:form.co.trim()||"11:00",checkin:form.ci.trim()||"15:00",
-          ical:form.ical.trim(),checklist:form.checklist});
-        const head=j.calendar.upcoming>0
+          ical:form.ical.trim(),checklist:form.checklist,address:form.address,access:form.access});
+        const head=editingProp?`Saved ${form.name.trim()}.`:j.calendar.upcoming>0
           ? `${form.name.trim()} added — ${j.calendar.upcoming} upcoming clean${j.calendar.upcoming===1?"":"s"} found.`
           : `${form.name.trim()} added. No guest reservations yet — cleans will appear automatically when guests book.`;
         const miss=j.cleaner&&(j.cleaner.how==="unknown"||j.cleaner.how==="ambiguous");
@@ -5009,10 +5006,24 @@ function wire(){
       }
       ok=true;
     }catch(e){ msg.add={text:e.message,bad:true} }
-    if(ok){ whoNew=false; Object.assign(form,{name:"",client:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",checklist:DEFAULT_CHECKLIST_TEXT}); preflight=null; }
+    if(ok){ whoNew=false; editingProp=null; Object.assign(form,{name:"",client:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",address:"",access:"",checklist:DEFAULT_CHECKLIST_TEXT}); preflight=null; }
     await refresh();
   });
 
+  on("[data-edit-prop]",n=>{
+    const p=props.find(x=>x.id===n.dataset.editProp); if(!p) return;
+    editingProp=p.id; whoNew=false; preflight=null; delete msg.add;
+    Object.assign(form,{name:p.name,client:p.client||"",who:p.who||"",ical:"",ics:"",minutes:String(p.minutes||120),
+      co:p.checkoutTime||"11:00",ci:p.checkinTime||"15:00",address:p.address||"",access:p.access||"",
+      checklist:(p.checklist&&p.checklist.length?p.checklist.join("\n"):DEFAULT_CHECKLIST_TEXT)});
+    render();
+    el("#propForm")?.scrollIntoView({behavior:"smooth",block:"start"});
+  });
+  on("#cancelProp",()=>{
+    editingProp=null; preflight=null; delete msg.add;
+    Object.assign(form,{name:"",client:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",address:"",access:"",checklist:DEFAULT_CHECKLIST_TEXT});
+    render();
+  });
   on("[data-client-for]",async n=>{
     const id=n.dataset.clientFor, client=n.value.replace(/\s+/g," ").trim();
     const p=props.find(x=>x.id===id);
@@ -5043,8 +5054,8 @@ function wire(){
     n.disabled=true; delete msg.share;
     try{
       await api("/api/shares/new",{name, properties:[...form.shareProps]});
-      msg.share={text:"Share link created — copy and send it to your recipient."};
-      toast("Share link created");
+      msg.share={text:"Link made. Copy it and send it to them."};
+      toast("Owner link made");
       form.shareName=""; form.shareProps.clear();
     }catch(e){ msg.share={text:e.message,bad:true} }
     await refresh();
@@ -5053,7 +5064,7 @@ function wire(){
   on("[data-newlink]",async n=>{
     n.disabled=true;
     try{ await api("/api/shares/update",{id:n.dataset.newlink,regenerate:true});
-      msg.share={text:"Link rotated. The previous link no longer works."} }catch(e){ msg.share={text:e.message,bad:true} }
+      msg.share={text:"New link made. The old one no longer works."} }catch(e){ msg.share={text:e.message,bad:true} }
     await refresh();
   });
 
@@ -5061,7 +5072,7 @@ function wire(){
     if(!n.dataset.armed){n.dataset.armed="1";n.textContent="Confirm delete";
       setTimeout(()=>{if(n.isConnected){delete n.dataset.armed;n.textContent="Delete"}},3500);return}
     n.disabled=true;
-    try{ await api("/api/shares/delete",{id:n.dataset.delshare}); toast("Share link deleted") }catch{}
+    try{ await api("/api/shares/delete",{id:n.dataset.delshare}); toast("Owner link deleted") }catch{}
     await refresh();
   });
 
@@ -5070,7 +5081,7 @@ function wire(){
       await navigator.clipboard.writeText(n.dataset.cp);
       const t=n.textContent; n.textContent="Copied";
       setTimeout(()=>{if(n.isConnected)n.textContent=t},1800);
-    }catch{ msg.share={text:"Copy blocked — select the link and copy manually.",bad:true}; render() }
+    }catch{ toast("Your browser blocked copying. Select the link and copy it yourself.") }
   });
 
   /* Notifications handlers */
@@ -5079,7 +5090,7 @@ function wire(){
       const k=c.dataset.nrule;
       try{
         await api("/api/setup/notifications",{[k]:c.checked});
-        msg.nrule={text:"Notification preferences saved."};
+        msg.nrule={text:"Saved."};
       }catch(e){ msg.nrule={text:e.message,bad:true} }
       await refresh();
     });
@@ -5095,8 +5106,14 @@ function wire(){
   });
   if(cSc) cSc.addEventListener("change",()=>{ form.cSmsConsent=cSc.checked });
 
+  on("#addCleanerBtn",()=>{
+    editingCleaner=null; addingCleaner=true;
+    Object.assign(form,{cName:"",cEmail:"",cPhone:"",cEmailOn:true,cSmsOn:false,cSmsConsent:false});
+    delete msg.cleaner; render();
+    el("#fCName")?.focus();
+  });
   on("[data-prefill-cleaner]",n=>{
-    editingCleaner=null;
+    editingCleaner=null; addingCleaner=true;
     Object.assign(form,{cName:n.dataset.prefillCleaner,cEmail:"",cPhone:"",cEmailOn:true,cSmsOn:false,cSmsConsent:false});
     delete msg.cleaner; render();
     const em=el("#fCEmail"); if(em) em.focus();
@@ -5116,7 +5133,7 @@ function wire(){
   });
 
   on("#cancelCleaner",()=>{
-    editingCleaner=null;
+    editingCleaner=null; addingCleaner=false;
     Object.assign(form,{cName:"",cEmail:"",cPhone:"",cEmailOn:true,cSmsOn:false,cSmsConsent:false});
     delete msg.cleaner; render();
   });
@@ -5133,7 +5150,7 @@ function wire(){
           originalName:editingCleaner,email:form.cEmail.trim(),phone:form.cPhone.trim(),channels,
           smsConsent:Boolean(form.cSmsConsent)
         });
-        msg.cleaner={text:`Updated ${editingCleaner}'s alert preferences.`};
+        msg.cleaner={text:`Saved ${editingCleaner}.`};
         editingCleaner=null;
       }else{
         if(!form.cName.trim()) throw new Error("Enter the cleaner's name.");
@@ -5141,7 +5158,8 @@ function wire(){
           name:form.cName.trim(),email:form.cEmail.trim(),phone:form.cPhone.trim(),channels,
           smsConsent:Boolean(form.cSmsConsent)
         });
-        msg.cleaner={text:`Added ${form.cName.trim()} to cleaner notifications.`};
+        msg.cleaner={text:`Added ${form.cName.trim()}. Send them their schedule link from their card.`};
+        addingCleaner=false;
       }
       Object.assign(form,{cName:"",cEmail:"",cPhone:"",cEmailOn:true,cSmsOn:false,cSmsConsent:false});
     }catch(e){ msg.cleaner={text:e.message,bad:true} }
@@ -5185,7 +5203,7 @@ function wire(){
     n.disabled=true; delete msg.nrule;
     try{
       await api("/api/setup/notifications",{replyTo:val});
-      msg.nrule={text:val?`Replies will now go to ${val}.`:"Reply-To cleared (defaults to workspace owner email)."};
+      msg.nrule={text:val?`Your alerts and cleaners' replies now go to ${val}.`:"Cleared. Your account email is used instead."};
     }catch(e){ msg.nrule={text:e.message,bad:true} }
     await refresh();
   });

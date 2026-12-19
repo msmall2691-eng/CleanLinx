@@ -562,3 +562,39 @@ export async function dispatchTurnoverNotification({
   }
   return results;
 }
+
+/* Notes to the host (the workspace owner), not the cleaner. */
+const hostShell = (brand, title, lead, rows, appUrl, button) => `<!doctype html><html><body style="margin:0;padding:24px;background:#f7f7f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#37352f;">
+    <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e9e9e7;border-radius:8px;padding:24px;">
+      <div style="font-size:12px;font-weight:600;color:#6b6a66;margin-bottom:8px;">${escHtml(brand)}</div>
+      <h1 style="margin:0 0 8px;font-size:20px;line-height:1.3;color:#37352f;">${escHtml(title)}</h1>
+      <p style="margin:0 0 18px;font-size:14px;color:#6b6a66;">${escHtml(lead)}</p>
+      <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:16px;">${rows.map(([k, v]) => `<tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;width:110px;">${escHtml(k)}</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;">${escHtml(v)}</td></tr>`).join('')}</table>
+      ${appUrl && /^https?:\/\//i.test(appUrl) ? `<p style="margin:20px 0 0;"><a href="${escHtml(appUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">${escHtml(button)}</a></p>` : ''}
+    </div>
+  </body></html>`;
+
+export function formatHostDoneEmail(comp, { workspaceName = 'Turn Board', appUrl = '' } = {}) {
+  const brand = String(workspaceName || 'Turn Board').trim().slice(0, 60) || 'Turn Board';
+  const who = comp.cleanerName || 'Your cleaner';
+  const items = Array.isArray(comp.checklist) ? comp.checklist : [];
+  const done = items.filter(i => i.done).length;
+  const extras = [comp.photoDataUrl ? 'a photo' : '', comp.note ? 'a note' : ''].filter(Boolean).join(' and ');
+  const subject = `${who} finished ${comp.doorName}${extras ? ` (with ${extras})` : ''}`;
+  const rows = [['Date', fmtDate(comp.date)]];
+  if (items.length) rows.push(['Checklist', `${done} of ${items.length} ticked`]);
+  if (comp.note) rows.push(['Note', comp.note]);
+  if (comp.photoDataUrl) rows.push(['Photo', 'Open Turn Board to see it']);
+  const lead = `${who} marked the clean at ${comp.doorName} done.`;
+  const text = [lead, '', ...rows.map(([k, v]) => `${k}: ${v}`), ...(appUrl ? ['', `Open Turn Board: ${appUrl}`] : []), '', `— ${brand}`].join('\n');
+  return { subject, text, html: hostShell(brand, subject, lead, rows, appUrl, 'Open Turn Board') };
+}
+
+export function formatLateCleanEmail(job, { workspaceName = 'Turn Board', appUrl = '' } = {}) {
+  const brand = String(workspaceName || 'Turn Board').trim().slice(0, 60) || 'Turn Board';
+  const subject = `${job.door} isn't marked done yet (next guest ${clockLabel(job.to)})`;
+  const lead = `The same-day clean at ${job.door} isn't marked done, and the next guest arrives at ${clockLabel(job.to)} today.`;
+  const rows = [['Cleaner', job.who || 'Nobody assigned'], ['Clean', cleanWindowLabel(job)]];
+  const text = [lead, '', ...rows.map(([k, v]) => `${k}: ${v}`), ...(appUrl ? ['', `Open Turn Board: ${appUrl}`] : []), '', `— ${brand}`].join('\n');
+  return { subject, text, html: hostShell(brand, 'A same-day clean isn\'t done yet', lead, rows, appUrl, 'Open Turn Board') };
+}
