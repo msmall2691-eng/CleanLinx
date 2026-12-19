@@ -1953,6 +1953,10 @@ label.f{font-size:13px}
   .shell .crumbs .cur{font-size:15px}
   .shell .search-wrap,.shell .search-wrap .search-in{width:100%}
   .shell .db-tools{flex:1 1 100%}
+  /* 16px or larger keeps iPhone Safari from zooming in when a field is tapped */
+  .shell :is(input[type=text],input[type=number],input[type=password],input[type=url],input[type=email],input[type=tel],input[type=time],input[type=date],select):not(.search-in),
+  .shell .search-wrap .search-in{font-size:16px;height:44px}
+  .shell textarea{font-size:16px}
 }
 @media print{.shell .main::before{display:none}}
 </style>
