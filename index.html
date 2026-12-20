@@ -1033,6 +1033,8 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   transition:color .15s var(--ease);
 }
 .link-btn:hover{color:var(--ac-hover);text-decoration:underline}
+/* easier to tap on phones without moving anything */
+.auth-links .link-btn{min-height:40px;margin:-10px 0}
 @keyframes auth-fadein{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 .auth-transition{animation:auth-fadein .3s var(--ease) both}
 
@@ -1103,7 +1105,8 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land-capture-form button{flex:none;border-radius:999px;padding:10px 22px;font-size:14px;font-weight:600}
 .land-capture-ok{display:none;color:var(--ok);font-size:14px;font-weight:500;margin-top:10px}
 .land-capture-ok.show{display:block}
-@media(max-width:480px){.land-capture-form{flex-direction:column}.land-capture-form input,.land-capture-form button{width:100%}}
+@media(max-width:480px){.land-capture-form{flex-direction:column}.land-capture-form input,.land-capture-form button{width:100%;flex:none;min-height:44px}}
+:root[data-theme="dark"] .land-capture,:root[data-theme="dark"] .land-capture-form input{background:var(--surface)}
 
 /* === Performance: below-fold content-visibility === */
 .land-capture,.land-grid,.land-tabs{content-visibility:auto;contain-intrinsic-size:auto 400px}

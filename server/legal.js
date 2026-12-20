@@ -1,13 +1,14 @@
 /* Built-in public Privacy Policy (/privacy) and Terms of Service (/terms) HTML pages.
    Served publicly without authentication in both hosted and single-tenant modes. */
 
-const LEGAL_SHELL = ({ title, description, canonicalPath, activePage, bodyHtml }) => `<!doctype html>
+const LEGAL_SHELL = ({ title, description, canonicalPath, activePage, bodyHtml, nonce = '' }) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${title} — Turn Board</title>
 <meta name="description" content="${description}">
+<script${nonce ? ` nonce="${nonce}"` : ''}>try{if(localStorage.getItem("tb-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -17,6 +18,8 @@ const LEGAL_SHELL = ({ title, description, canonicalPath, activePage, bodyHtml }
   --ac:#2563eb;--fh:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;--fm:"IBM Plex Mono",ui-monospace,monospace;
   color-scheme:light;
 }
+/* follows the dark mode a visitor picked in the app (saved on this device) */
+:root[data-theme="dark"]{--bg:#191919;--rail:#202020;--rule:#2f2f2f;--fg:#e8e8e6;--fg2:#a1a09c;--fg3:#73726e;--ac:#5b8cff;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--fh);font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
 a{color:var(--ac);text-decoration:none}
@@ -46,7 +49,7 @@ li b{color:var(--fg)}
 .foot{margin-top:36px;padding-top:20px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;font-size:13px;color:var(--fg3)}
 .foot-links{display:flex;gap:16px;flex-wrap:wrap}
 .top-links a{white-space:nowrap}
-@media (max-width:640px){.topbar{padding:0 16px}.wrap{padding:24px 16px 56px}h1{font-size:24px}
+@media (max-width:640px){.topbar{padding:0 16px}.top-links a{padding:12px 0}.wrap{padding:24px 16px 56px}h1{font-size:24px}
   /* the legal pages are linked from the footer, so a phone's top bar keeps just the account links */
   .top-links .legal-link{display:none}
   /* the subprocessor table stacks into one card per company */
@@ -103,7 +106,7 @@ export const SMS_CONSENT_TEXT =
 
 const escHtml = (s) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-export function renderSmsProgramHtml({ fromNumber = '', supportEmail = '' } = {}) {
+export function renderSmsProgramHtml({ fromNumber = '', supportEmail = '', nonce = '' } = {}) {
   const num = String(fromNumber || '').trim();
   const pretty = /^\+1\d{10}$/.test(num) ? `+1 (${num.slice(2, 5)}) ${num.slice(5, 8)}-${num.slice(8)}` : num;
   const email = String(supportEmail || '').trim();
@@ -111,6 +114,7 @@ export function renderSmsProgramHtml({ fromNumber = '', supportEmail = '' } = {}
     ? `email <a href="mailto:${escHtml(email)}">${escHtml(email)}</a> or visit this page`
     : 'visit this page';
   return LEGAL_SHELL({
+    nonce,
     title: 'SMS Turnover Alerts',
     description: 'How Turn Board turnover text alerts work for cleaners: opt-in, message frequency, STOP and HELP.',
     canonicalPath: '/sms',
@@ -158,8 +162,9 @@ export function renderSmsProgramHtml({ fromNumber = '', supportEmail = '' } = {}
   });
 }
 
-export function renderPrivacyHtml() {
+export function renderPrivacyHtml({ nonce = '' } = {}) {
   return LEGAL_SHELL({
+    nonce,
     title: 'Privacy Policy',
     description: 'How Turn Board handles account data, iCal booking data parsing, cleaner proof photos, export/deletion, and infrastructure subprocessors.',
     canonicalPath: '/privacy',
@@ -226,8 +231,9 @@ export function renderPrivacyHtml() {
   });
 }
 
-export function renderTermsHtml() {
+export function renderTermsHtml({ nonce = '' } = {}) {
   return LEGAL_SHELL({
+    nonce,
     title: 'Terms of Service',
     description: 'Turn Board Terms of Service covering calendar feeds, cleaner proof photos, SMS compliance, billing, account export/deletion, and subprocessors.',
     canonicalPath: '/terms',
