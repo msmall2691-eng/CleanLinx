@@ -304,6 +304,15 @@ try {
   ok(cAdd.status === 403 && cShare.status === 403 && cTest.status === 403 && cNotify.status === 403,
     'Viewer receives 403 on all write endpoints', `${cAdd.status}/${cShare.status}/${cTest.status}/${cNotify.status}`);
 
+  // Cleaner links and the linen webhook path accept writes, so a viewer is never sent them.
+  const carolSetup = await req('/api/setup', { cookie: carolCookie });
+  const viewerCleaners = [...(carolState.json.cleaners || []), ...(carolSetup.json?.cleaners || [])];
+  ok(viewerCleaners.length > 0 && viewerCleaners.every(c => !c.link && !c.token)
+    && !carolState.json.webhook?.path && !carolSetup.json?.webhook?.path,
+    'Viewer gets no cleaner links, cleaner tokens or webhook path', JSON.stringify(viewerCleaners));
+  const aliceSetup = await req('/api/setup', { cookie: aliceCookie });
+  ok((aliceSetup.json.cleaners || []).every(c => c.link && c.token), 'Owner still gets cleaner links');
+
   // Alice changes Carol role, revokes Dave invite, and removes Carol
   const carolId = sCarol.json.user.id;
   const chRole = await req('/api/team/member/role', { method: 'POST', cookie: aliceCookie, body: { userId: carolId, role: 'cohost' } });

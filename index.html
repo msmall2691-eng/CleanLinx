@@ -2400,7 +2400,7 @@ function renderRail(){
       ww.hidden=false;
       ww.innerHTML=`<div class="ws-label">Workspace</div>
         <select class="ws-select" id="wsSwitch" aria-label="Switch workspace">
-          ${workspacesList.map(w=>`<option value="${esc(w.workspaceId)}" ${w.workspaceId===workspaceInfo?.id?"selected":""}>${esc(w.workspaceName||w.ownerName)} (${esc(ROLE_LABEL[w.role]||w.role)})</option>`).join("")}
+          ${workspacesList.map(w=>`<option value="${esc(w.id)}" ${w.id===workspaceInfo?.id?"selected":""}>${esc(w.name||w.ownerEmail)} (${esc(ROLE_LABEL[w.role]||w.role)})</option>`).join("")}
         </select>`;
     }else{
       ww.hidden=true;

@@ -207,6 +207,23 @@ try {
   });
   assert.equal(okHook.status, 200, okHook.text);
 
+  // A multi-byte character split across two TCP chunks must not break the signature.
+  {
+    const { request } = await import('node:http');
+    const evt = JSON.stringify({ id: 'evt_split', type: 'customer.updated', data: { object: { name: 'José Núñez' } } });
+    const buf = Buffer.from(evt, 'utf8');
+    const cut = buf.indexOf(Buffer.from('é', 'utf8')) + 1; // between the two bytes of é
+    const status = await new Promise((resolve, reject) => {
+      const rq = request(`${BASE}/webhooks/stripe`, { method: 'POST', headers: {
+        'Content-Type': 'application/json', 'Content-Length': buf.length, 'Stripe-Signature': signStripe(evt) } },
+        rs => { rs.resume(); rs.on('end', () => resolve(rs.statusCode)); });
+      rq.on('error', reject);
+      rq.write(buf.subarray(0, cut));
+      setTimeout(() => rq.end(buf.subarray(cut)), 60);
+    });
+    assert.equal(status, 200, 'signed webhook split mid-character is accepted');
+  }
+
   const stPro = await req('/api/state', { cookie: aliceCookie });
   assert.equal(stPro.json.user.plan, 'pro');
   assert.equal(stPro.json.user.propertyLimit, null);
