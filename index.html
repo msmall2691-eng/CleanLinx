@@ -1979,6 +1979,9 @@ label.f{font-size:13px}
 .ba-ans{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--rule);font-size:13.5px}
 .ba-ans .ba-kind{color:var(--fg2)}
 @media (max-width:760px){.ba-row{flex-direction:column;align-items:stretch}.ba-act .btn{flex:1;justify-content:center}}
+.gc-ed{display:inline-flex;align-items:center;gap:8px}
+.gc-ed input{width:6.5em;min-width:0;padding:5px 8px;font:inherit;font-size:14px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--fg)}
+.ji-note{margin:10px 0 12px;font-size:13px;color:var(--fg2);line-height:1.45}
 </style>
 
 <a href="#canvas" class="skip-link">Skip to main content</a>
@@ -2175,6 +2178,8 @@ function parseFeed(ics){
 }
 function deriveJobs(p,events){
   const jobs=[],guests=events.filter(e=>!e.isBlock);
+  // Guest counts the host typed in, by stay; calendar links don't carry them.
+  const gc=(a,b)=>{const n=(p.guests||{})[a+"_"+b];return Number.isInteger(n)&&n>0?n:null};
   const L=p.linen||null;
   const linenPick=L&&L.status==="offsite"?(L.where||"the laundromat"):null;
   const linenStuck=!!(L&&L.status==="dirtyout");
@@ -2187,6 +2192,7 @@ function deriveJobs(p,events){
       minutes:+p.minutes||120,from:p.checkoutTime||"11:00",
       to:kind==="sameday"?(p.checkinTime||"15:00"):"20:00",uid:ev.uid,src:ev.src||"",
       checkinAt:p.checkinTime||"15:00",stayFrom:ev.firstNight,marked:!!ev.marked,nights:dd(ev.firstNight,ev.checkout),resUrl:ev.resUrl||"",
+      guests:gc(ev.firstNight,ev.checkout),nextOut:nx?nx.checkout:null,nextGuests:nx?gc(nx.firstNight,nx.checkout):null,
       linen:L,linenPick,linenStuck});
   }
   return jobs.sort((a,b)=>a.date.localeCompare(b.date));
@@ -2575,10 +2581,10 @@ function pageSchedule(){
   const list=activeProps();
   const writable=canWrite();
   const topRight=list.length
-    ? `<button class="btn ghost sm" onclick="exportCSV()" title="Export CSV (E)" aria-label="Export CSV">
+    ? `<button class="btn ghost sm" id="exportCsv" title="Export CSV (E)" aria-label="Export CSV">
         <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13l4 4 4-4"/><path d="M10 3v14"/></svg>
         <span>Export</span></button>
-       <button class="btn ghost sm" onclick="printSchedule()" title="Print (P)" aria-label="Print">
+       <button class="btn ghost sm" id="printSched" title="Print (P)" aria-label="Print">
         <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="12" width="12" height="5" rx="1"/><path d="M6 12V3h8v9"/><path d="M2 8h16v6H2z"/></svg>
         <span>Print</span></button>
        ${writable&&srv?`<button class="btn subtle sm" id="syncNow" title="Sync calendars" aria-label="Sync calendars" ${polling?"disabled":""}>${IC.sync}<span>${polling?"Syncing…":"Sync calendars"}</span></button>`:""}
@@ -2882,7 +2888,7 @@ function jobRow(j){
       <span class="job-time">${esc(spanTxt(j))}</span>
     </div>
     <div class="job-l2">
-      <span class="job-details">${j.client?`<span>${esc(j.client)}</span><span class="dot">·</span>`:""}${urg}<span class="dot">·</span><span>${who}</span><span class="dot">·</span><span>${esc(dur(j.minutes))}</span></span>
+      <span class="job-details">${j.client?`<span>${esc(j.client)}</span><span class="dot">·</span>`:""}${urg}<span class="dot">·</span><span>${who}</span><span class="dot">·</span><span>${esc(dur(j.minutes))}</span>${j.nextGuests?`<span class="dot">·</span><span>Set up for ${esc(gN(j.nextGuests))}</span>`:""}</span>
       <span class="job-act">${act}</span>
     </div>
     ${doneLine}
@@ -4596,7 +4602,7 @@ function mapDoors(doors){
     checkoutTime:d.checkout||"11:00",checkinTime:d.checkin||"15:00",
     ics:d.ics||"",failures:d.failures||0,linen:d.linen||null,paused:!!d.paused,
     address:d.address||"",access:d.access||"",checklist:d.checklist||null,links:d.links||[],
-    blocks:d.blocks||{questions:[],answered:[]}
+    blocks:d.blocks||{questions:[],answered:[]},guests:d.guestCounts||{}
   }));
 }
 async function loadServer(){
@@ -4730,6 +4736,17 @@ async function answerBlock(id,key,kind){
 }
 
 /* ===== One clean's details ===== */
+const gN=n=>`${n} guest${n===1?"":"s"}`;
+const guestEditable=()=>srv&&!isSample()&&canWrite();
+/* A stay's guest count: a number box for the host, plain text otherwise. */
+function guestEd(doorId,key,n,which){
+  if(!key) return "";
+  if(!guestEditable()) return n?esc(gN(n)):`<span class="muted">Not set</span>`;
+  const ref=esc(doorId)+"|"+esc(key);
+  return `<span class="gc-ed"><input type="number" inputmode="numeric" min="1" max="50" step="1" value="${n||""}" placeholder="How many?"
+      data-gc-in="${ref}" aria-label="${which==="next"?"Next guests":"Guests on this stay"}: how many">
+    <button type="button" class="btn subtle sm" data-gc="${ref}">${n?"Change":"Save"}</button></span>`;
+}
 function jobInfoHtml(){
   if(!jobInfo) return "";
   const j=jobsAll().find(x=>x.id===jobInfo);
@@ -4749,7 +4766,8 @@ function jobInfoHtml(){
         ${row("Status",status)}
         ${row("Guest leaving",j.stayFrom?`${esc(ndate(j.stayFrom))} – ${esc(ndate(j.date))} · ${j.nights} night${j.nights===1?"":"s"}${j.src&&j.src!=="Calendar"&&!j.marked?` · booked on ${esc(j.src)}`:""}`:"")}
         ${j.marked?row("Booked",`On another site. You marked this blocked stay as a guest. ${canWrite()?`<button type="button" class="link-btn" data-block="${esc(j.doorId)}|${esc(j.stayFrom+"_"+j.date)}|owner" data-close-info="1">It's my own block</button>`:""}`):""}
-        ${row("Guests",`<span class="muted">Not in Airbnb or Vrbo calendar links${j.resUrl?". See the reservation for the guest count":""}</span>`)}
+        ${row("Guests",guestEd(j.doorId,j.stayFrom&&j.stayFrom+"_"+j.date,j.guests,"leaving"))}
+        ${j.next&&j.nextOut?row("Next guests",guestEd(j.doorId,j.next+"_"+j.nextOut,j.nextGuests,"next")):""}
         ${row("Cleaner",j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`)}
         ${row("Takes about",esc(dur(j.minutes)))}
         ${row("Address",p.address?esc(p.address):"")}
@@ -4758,6 +4776,7 @@ function jobInfoHtml(){
         ${row("Checklist",list.length?`${list.length} item${list.length===1?"":"s"}${comp&&comp.checklist?` · ${comp.checklist.filter(x=>x.done).length} done`:""}`:"")}
         ${row("Cleaner's note",comp&&comp.note?`“${esc(comp.note)}”`:"")}
       </dl>
+      ${guestEditable()?`<p class="ji-note">Airbnb and Vrbo calendar links don't include guest counts, so type them in${j.resUrl?" from the reservation":""}. The cleaner sees who to set up for.</p>`:""}
       ${j.resUrl?`<a class="btn subtle sm" href="${esc(j.resUrl)}" target="_blank" rel="noopener noreferrer">Open reservation on Airbnb</a>`:""}
     </div>
   </div>`;
@@ -5102,6 +5121,22 @@ function wire(){
     await refresh();
   });
   on("#blockAskAll",()=>{ blockAskAll=!blockAskAll; render() });
+  on("#exportCsv",()=>exportCSV());
+  on("#printSched",()=>printSchedule());
+  const saveGuests=async n=>{
+    const ref=n.dataset.gc||n.dataset.gcIn, [id,key]=ref.split("|");
+    const inp=document.querySelector(`[data-gc-in="${CSS.escape(ref)}"]`), v=(inp?.value||"").trim();
+    const count=v===""?null:Number(v);
+    if(count!==null&&!(Number.isInteger(count)&&count>=0&&count<=50)){ toast("Enter a whole number of guests, up to 50",{error:true}); inp?.focus(); return; }
+    n.closest(".gc-ed")?.querySelectorAll("button,input").forEach(b=>b.disabled=true);
+    try{
+      await api("/api/setup/property/guests",{id,key,count});
+      toast(count?`Saved: ${gN(count)}`:"Guest count cleared");
+    }catch(e){ toast(e.message,{error:true}) }
+    await refresh();
+  };
+  on("[data-gc]",saveGuests);
+  on("[data-gc-in]",(n,e)=>{ if(e.key==="Enter"){ e.preventDefault(); saveGuests(n) } },"keydown");
   document.querySelectorAll("[data-job-info]").forEach(r=>{
     const open=e=>{ const hit=e.target.closest("button,a,select,input,textarea,label"); if(hit&&r.contains(hit)) return;
       e.stopPropagation(); jobInfo=r.dataset.jobInfo; render(); el("#closeJobInfo")?.focus(); };

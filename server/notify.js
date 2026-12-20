@@ -97,6 +97,8 @@ export function formatTurnoverEmail(job, { cleanerName, cleanerUrl, includeLinen
         : (job.linenStuck ? 'Linen alert: dirty dropped off and clean linen is not back yet.' : ''))
     : '';
 
+  const setupLine = job.nextGuests ? `Set up for ${job.nextGuests} guest${job.nextGuests === 1 ? '' : 's'}` : '';
+
   const textLines = [
     `Hi ${cleanerName || job.who || 'there'},`,
     '',
@@ -109,6 +111,7 @@ export function formatTurnoverEmail(job, { cleanerName, cleanerUrl, includeLinen
     `Clean:    ${when} (about ${fmtDur(job.minutes || 120)})`,
     `Priority: ${urgencyLine}`,
   ];
+  if (setupLine) textLines.push(`Guests:   ${setupLine}`);
   if (linenLine) textLines.push(`Linen:    ${linenLine}`);
   if (cleanerUrl) textLines.push('', `View your schedule: ${cleanerUrl}`);
   textLines.push('', `— ${brand}`);
@@ -123,6 +126,7 @@ export function formatTurnoverEmail(job, { cleanerName, cleanerUrl, includeLinen
         <tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;width:110px;">Date</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;font-weight:600;">${escHtml(dateLabel)}</td></tr>
         <tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;">Clean</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;">${escHtml(when)} (about ${escHtml(fmtDur(job.minutes || 120))})</td></tr>
         <tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;">Priority</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;font-weight:600;color:${urgent ? '#c43e39' : '#0f7b6c'};">${escHtml(urgencyLine)}</td></tr>
+        ${setupLine ? `<tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;">Guests</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;">${escHtml(setupLine)}</td></tr>` : ''}
         ${linenLine ? `<tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;">Linen</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#c26a11;">${escHtml(linenLine)}</td></tr>` : ''}
       </table>
       ${safeUrl ? `<p style="margin:20px 0 0;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Open my turns</a></p>` : ''}
@@ -194,6 +198,7 @@ export function formatTurnoverSms(job, { cleanerUrl, includeLinenNotes = true, i
     `${isTest ? '[Test] ' : ''}${brand}: ${urgent ? 'SAME-DAY ' : ''}${job.door} on ${dateLabel}, ${cleanWindowLabel(job)} (about ${fmtDur(job.minutes || 120)}).`,
   ];
   if (urgent) parts.push(`Next guest arrives ${clockLabel(job.to)}.`);
+  if (job.nextGuests) parts.push(`Set up for ${job.nextGuests} guest${job.nextGuests === 1 ? '' : 's'}.`);
   if (includeLinenNotes && job.linenPick) parts.push(`Pick up linen: ${job.linenPick}.`);
   else if (includeLinenNotes && job.linenStuck) parts.push('Linen alert: clean not back yet.');
   if (cleanerUrl && /^https?:\/\//i.test(cleanerUrl)) parts.push(cleanerUrl);
