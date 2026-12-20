@@ -3257,17 +3257,18 @@ const server = createServer(async (req, res) => {
       return res.end(renderSmsProgramHtml({
         fromNumber: process.env.TWILIO_FROM_NUMBER || '',
         supportEmail: process.env.SUPPORT_EMAIL || '',
+        nonce,
       }));
     }
 
     /* ---- Public Legal Pages (/privacy, /terms) ---- */
     if ((url.pathname === '/privacy' || url.pathname === '/privacy/') && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
-      return res.end(renderPrivacyHtml());
+      return res.end(renderPrivacyHtml({ nonce }));
     }
     if ((url.pathname === '/terms' || url.pathname === '/terms/') && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' });
-      return res.end(renderTermsHtml());
+      return res.end(renderTermsHtml({ nonce }));
     }
 
     /* ---- sitemap.xml & robots.txt ---- */
