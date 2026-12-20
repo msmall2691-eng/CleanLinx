@@ -81,7 +81,12 @@ export function pinnedRequest(url, { addresses, method = 'GET', headers = {}, bo
       });
       res.on('error', reject);
     });
-    rq.on('timeout', () => { const e = new Error('The calendar site took too long to answer.'); e.name = 'TimeoutError'; rq.destroy(e); });
+    // `timeout` only notices a silent socket; a site that sends a byte now and then
+    // could hold the request open for hours. This is the deadline for the whole request.
+    const tooSlow = () => { const e = new Error('The calendar site took too long to answer.'); e.name = 'TimeoutError'; rq.destroy(e); reject(e); };
+    const deadline = setTimeout(tooSlow, timeoutMs);
+    rq.on('close', () => clearTimeout(deadline));
+    rq.on('timeout', tooSlow);
     rq.on('error', reject);
     if (body != null) rq.write(body);
     rq.end();

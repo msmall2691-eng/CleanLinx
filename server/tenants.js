@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, rmSync,
 import { join, resolve, sep } from 'node:path';
 import bcrypt from 'bcryptjs';
 import { isValidEmail } from './notify.js';
+import { isActiveSubscriptionStatus as isActiveStatus } from './billing.js';
 
 const BCRYPT_ROUNDS = 12;
 // Valid dummy bcrypt hash used to keep login timing uniform when an email is unknown.
@@ -551,14 +552,16 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
   }
 
   /* ---------- Billing Helpers ---------- */
-  function upgradeUserToPro(userId, { source = 'stripe', stripeCustomerId = null, stripeSubscriptionId = null, subscriptionStatus = null, licenseLabel = null } = {}) {
+  function upgradeUserToPro(userId, { source = 'stripe', stripeCustomerId = null, stripeSubscriptionId = null, subscriptionStatus = null, licenseLabel = null, eventCreated = null } = {}) {
     const record = getRawUserById(userId);
     if (!record) return null;
     record.plan = 'pro';
     record.propertyLimit = null;
     record.billingSource = source;
     if (stripeCustomerId) record.stripeCustomerId = String(stripeCustomerId);
+    if (stripeSubscriptionId && String(stripeSubscriptionId) !== String(record.stripeSubscriptionId || '')) record.stripeEventAt = 0;
     if (stripeSubscriptionId) record.stripeSubscriptionId = String(stripeSubscriptionId);
+    if (Number(eventCreated)) record.stripeEventAt = Math.max(Number(eventCreated), Number(record.stripeEventAt) || 0);
     if (subscriptionStatus) record.subscriptionStatus = String(subscriptionStatus);
     if (licenseLabel) record.licenseLabel = String(licenseLabel);
     if (!record.upgradedAt) record.upgradedAt = new Date().toISOString();
@@ -566,9 +569,33 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
     return sanitizeUser(record);
   }
 
-  function syncStripeSubscription({ userId = null, stripeCustomerId = null, stripeSubscriptionId = null, subscriptionStatus = 'canceled', active = false } = {}) {
+  /* Stripe does not promise event order, and events for an older subscription can
+     still arrive. So an event is ignored when it is about a subscription other than the
+     account's current one and would end access, when it is older than the last event
+     applied for that subscription, or when it would take an active subscription back to
+     "incomplete" (a state a subscription only has before its first payment). */
+  function syncStripeSubscription({ userId = null, stripeCustomerId = null, stripeSubscriptionId = null, subscriptionStatus = 'canceled', active = false, eventCreated = null } = {}) {
     const record = (userId && getRawUserById(userId)) || findRawUserByStripeCustomerId(stripeCustomerId);
     if (!record) return null;
+    const subId = stripeSubscriptionId ? String(stripeSubscriptionId) : null;
+    const current = record.stripeSubscriptionId ? String(record.stripeSubscriptionId) : null;
+    const at = Number(eventCreated) || 0;
+    const ignore = (why) => ({ ...sanitizeUser(record), ignored: why });
+    // A subscription already ended: a late "updated" for it must not bring access back.
+    if (subId && !current && subId === record.stripeEndedSubscriptionId
+        && (!at || !record.stripeEventAt || at <= record.stripeEventAt)) return ignore('event for a subscription that already ended');
+    if (subId && current && subId !== current) {
+      if (!active) return ignore('event for an older subscription');
+      // Only a subscription newer than the current one's last event replaces it: a late
+      // "active" for an older subscription must not take over from the current one.
+      if (at && record.stripeEventAt && at <= record.stripeEventAt) return ignore('older than the current subscription');
+      record.stripeEventAt = 0; // a new subscription replaces the old one
+    } else if (subId && subId === current) {
+      if (at && record.stripeEventAt && at < record.stripeEventAt) return ignore('older than the last event applied');
+      if (/^incomplete/.test(String(subscriptionStatus)) && isActiveStatus(record.subscriptionStatus))
+        return ignore('an active subscription does not go back to incomplete');
+    }
+    if (at) record.stripeEventAt = Math.max(at, Number(record.stripeEventAt) || 0);
     if (stripeCustomerId) record.stripeCustomerId = String(stripeCustomerId);
     if (stripeSubscriptionId) record.stripeSubscriptionId = String(stripeSubscriptionId);
     record.subscriptionStatus = String(subscriptionStatus || 'canceled');
@@ -581,7 +608,10 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
     } else if (record.billingSource !== 'license') {
       record.plan = 'free';
       record.propertyLimit = FREE_PROPERTY_LIMIT;
-      if (subscriptionStatus === 'canceled') record.stripeSubscriptionId = null;
+      if (subscriptionStatus === 'canceled') {
+        record.stripeEndedSubscriptionId = record.stripeSubscriptionId || subId;
+        record.stripeSubscriptionId = null;
+      }
     }
     saveUsers(record);
     return sanitizeUser(record);
