@@ -270,13 +270,26 @@ try {
     ['evt_pd1', 'invoice.payment_failed', { customer: 'cus_alice_123', subscription: 'sub_alice_123' }],
     ['evt_pd2', 'customer.subscription.updated', { id: 'sub_alice_123', customer: 'cus_alice_123', status: 'past_due' }],
   ]) {
-    const ev = JSON.stringify({ id, type, data: { object } });
+    const ev = JSON.stringify({ id, type, created: Math.floor(Date.now() / 1000) - 10, data: { object } });
     assert.equal((await req('/webhooks/stripe', { method: 'POST', rawBody: ev, headers: { 'Stripe-Signature': signStripe(ev) } })).status, 200);
     const st = await req('/api/state', { cookie: aliceCookie });
     assert.equal(st.json.user.plan, 'pro', `${type} must keep Pro while Stripe retries`);
   }
   const stRetry = await req('/api/state', { cookie: aliceCookie });
   assert.ok(stRetry.json.doors.every(d => d.paused === false), 'no property is paused while Pro');
+
+  // Stripe events can arrive late or out of order: none of these may take Pro away
+  const nowS = Math.floor(Date.now() / 1000);
+  for (const [id, type, object, created] of [
+    ['evt_late1', 'customer.subscription.created', { id: 'sub_alice_123', customer: 'cus_alice_123', status: 'incomplete' }, nowS - 120],
+    ['evt_late2', 'customer.subscription.deleted', { id: 'sub_OLD', customer: 'cus_alice_123', status: 'canceled' }, nowS],
+    ['evt_late3', 'customer.subscription.updated', { id: 'sub_alice_123', customer: 'cus_alice_123', status: 'unpaid' }, nowS - 3600],
+  ]) {
+    const ev = JSON.stringify({ id, type, created, data: { object } });
+    assert.equal((await req('/webhooks/stripe', { method: 'POST', rawBody: ev, headers: { 'Stripe-Signature': signStripe(ev) } })).status, 200);
+    const st = await req('/api/state', { cookie: aliceCookie });
+    assert.equal(st.json.user.plan, 'pro', `a late ${type} (${object.id}, ${object.status}) must not downgrade`);
+  }
 
   // Subscription cancelled webhook downgrades Alice to Free without deleting existing properties
   const cancelEvent = JSON.stringify({
@@ -289,8 +302,14 @@ try {
     headers: { 'Stripe-Signature': signStripe(cancelEvent) },
   })).status, 200);
 
+  const stDown0 = await req('/api/state', { cookie: aliceCookie });
+  assert.equal(stDown0.json.user.plan, 'free');
+  // A late "updated: active" for the subscription that just ended doesn't bring Pro back
+  const lateActive = JSON.stringify({ id: 'evt_late4', type: 'customer.subscription.updated', created: nowS - 60,
+    data: { object: { id: 'sub_alice_123', customer: 'cus_alice_123', status: 'active' } } });
+  assert.equal((await req('/webhooks/stripe', { method: 'POST', rawBody: lateActive, headers: { 'Stripe-Signature': signStripe(lateActive) } })).status, 200);
   const stDown = await req('/api/state', { cookie: aliceCookie });
-  assert.equal(stDown.json.user.plan, 'free');
+  assert.equal(stDown.json.user.plan, 'free', 'a late event for an ended subscription must not restore Pro');
   assert.equal(stDown.json.doors.length, 3, 'Existing properties must never be deleted on downgrade');
   // Beyond the Free limit, the later properties are paused: kept, but not scheduled or alerted
   assert.deepEqual(stDown.json.doors.map(d => [d.name, d.paused]), [['Unit 1', false], ['Unit 2', true], ['Unit 3', true]]);
