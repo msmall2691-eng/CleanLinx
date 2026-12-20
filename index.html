@@ -549,7 +549,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .preflight-stats{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:4px;color:var(--fg);font-weight:500}
 .access-in{min-height:42px!important;height:42px}
 .cell-sub{display:block;font-size:12px;color:var(--fg3);font-weight:400}
-.overlap-line .ov-row{display:block;margin-top:4px}
+.overlap-line .ov-row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
+.overlap-line .ov-row .btn{flex:none}
 .cal-cell{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .cal-cell>*{white-space:nowrap}
 .cell-sites{color:var(--fg);font-weight:500}
@@ -4501,10 +4502,17 @@ function overlapHtml(){
   const os=activeProps().filter(p=>!p.paused&&!S.off.has(p.id))
     .flatMap(p=>(p.overlaps||[]).map(o=>({...o,p})));
   if(!os.length) return "";
-  const stay=x=>`${x.source&&x.source!=="Calendar"?esc(x.source)+" stay":"Stay"} ${esc(ndate(x.firstNight))} – ${esc(ndate(x.checkout))}`;
+  const site=x=>x.source&&x.source!=="Calendar"?esc(x.source):"";
+  const stay=x=>`${site(x)?site(x)+" stay":"Stay"} ${esc(ndate(x.firstNight))} – ${esc(ndate(x.checkout))}`;
+  const can=srv&&canWrite();
+  const row=o=>o.same
+    ? `<span class="ov-row"><span><b>${esc(o.p.name)}</b>: ${site(o.a)&&site(o.b)?`${site(o.a)} and ${site(o.b)} both have`:"Two calendars both have"} a booking ${esc(ndate(o.a.firstNight))} – ${esc(ndate(o.a.checkout))}. If that's two guests, it's a double booking. If your sites copied one guest, it's fine.</span>
+        ${can?`<button type="button" class="btn subtle sm" data-ov-ok="${esc(o.p.id)}|${esc(o.key)}">It's one guest</button>`:""}</span>`
+    : `<span class="ov-row"><span><b>${esc(o.p.name)}</b>: ${stay(o.a)} and ${stay(o.b)}</span>
+        ${can?`<button type="button" class="btn subtle sm" data-ov-ok="${esc(o.p.id)}|${esc(o.key)}">Sorted, hide this</button>`:""}</span>`;
   return `<div class="callout hot overlap-line">
     <span><b>${os.length===1?"Possible double booking.":`${os.length} possible double bookings.`}</b> These guest stays are on the same nights. Check both sites and cancel or move one.
-      ${os.slice(0,3).map(o=>`<span class="ov-row"><b>${esc(o.p.name)}</b>: ${stay(o.a)} and ${stay(o.b)}</span>`).join("")}${os.length>3?`<span class="ov-row">and ${os.length-3} more</span>`:""}</span>
+      ${os.slice(0,3).map(row).join("")}${os.length>3?`<span class="ov-row">and ${os.length-3} more</span>`:""}</span>
   </div>`;
 }
 function blockAskHtml(){
@@ -5007,6 +5015,12 @@ function wire(){
   on("[data-rm-link]",n=>{ const i=+n.dataset.rmLink; form.rmLinks.has(i)?form.rmLinks.delete(i):form.rmLinks.add(i); render(); });
   document.querySelectorAll(".xl-row input").forEach(i=>i.addEventListener("input",()=>{
     const t=i.parentNode.querySelector(".xl-tag"), site=siteOf(i.value.trim()); t.textContent=site; t.hidden=!site; }));
+  on("[data-ov-ok]",async n=>{
+    const [id,key]=n.dataset.ovOk.split("|"); n.disabled=true;
+    try{ const r=await api("/api/setup/property/overlap",{id,key}); const p=props.find(x=>x.id===id); if(p) p.overlaps=r.overlaps||[]; }
+    catch(e){ n.disabled=false; n.textContent="Didn't save, try again"; n.title=e.message; return }
+    render();
+  });
   on("#testIcal",async()=>{
     const ical=(form.ical=el("#fIcal")?.value||"").trim();
     if(!ical){ preflight={ok:false,error:"Paste an iCal export link first."}; render(); return }
