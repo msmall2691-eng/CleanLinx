@@ -5037,6 +5037,7 @@ function wire(){
   on("[data-rm-link]",n=>{ const i=+n.dataset.rmLink; form.rmLinks.has(i)?form.rmLinks.delete(i):form.rmLinks.add(i); render(); });
   document.querySelectorAll(".xl-row input").forEach(i=>i.addEventListener("input",()=>{
     const t=i.parentNode.querySelector(".xl-tag"), site=siteOf(i.value.trim()); t.textContent=site; t.hidden=!site; }));
+  on("#qsLink",n=>{ qsLink=n.value },"input");
   on("#qsForm",async(n,e)=>{
     e?.preventDefault?.();
     const ical=(qsLink=(el("#qsLink")?.value||"").trim());
