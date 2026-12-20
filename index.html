@@ -1967,6 +1967,18 @@ label.f{font-size:13px}
 .ev .ebody{display:flex;flex-direction:column;min-width:0}
 .ev .etm{font-weight:400;font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:760px){.ev .etm{display:none}.ji-row{grid-template-columns:96px 1fr}}
+/* Blocked dates: guest or host's own */
+.block-ask{display:block}
+.block-ask .ba-hd{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.block-ask .ba-hd span{color:var(--fg2);font-size:13.5px;line-height:1.45}
+.ba-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--rule)}
+.ba-what{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:14px}
+.ba-what span{color:var(--fg2)}
+.ba-act{display:flex;gap:6px;flex:0 0 auto}
+.ba-foot{padding-top:9px;border-top:1px solid var(--rule);font-size:13px;color:var(--fg2)}
+.ba-ans{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--rule);font-size:13.5px}
+.ba-ans .ba-kind{color:var(--fg2)}
+@media (max-width:760px){.ba-row{flex-direction:column;align-items:stretch}.ba-act .btn{flex:1;justify-content:center}}
 </style>
 
 <a href="#canvas" class="skip-link">Skip to main content</a>
@@ -2153,7 +2165,9 @@ function parseFeed(ics){
     const sum=g("SUMMARY")||"";
     // DTEND is EXCLUSIVE — it is checkout day, not the last night.
     out.push({uid:g("UID")||ymd(s)+"_"+ymd(e),summary:sum,firstNight:ymd(s),checkout:ymd(e),
-      isBlock:BLOCK.test(sum),src:g("X-TB-SOURCE")||"",
+      // X-TB-KIND:guest means the host told us this block is a guest stay.
+      isBlock:(g("X-TB-KIND")||"").toLowerCase()==="guest"?false:BLOCK.test(sum),marked:(g("X-TB-KIND")||"").toLowerCase()==="guest",
+      src:g("X-TB-SOURCE")||"",
       // Airbnb puts the reservation's page in DESCRIPTION; the host can open it from the clean's details.
       resUrl:(/https:\/\/www\.airbnb\.[a-z.]+\/hosting\/reservations\/details\/[A-Za-z0-9]+/.exec(g("DESCRIPTION")||"")||[""])[0]});
   }
@@ -2172,7 +2186,7 @@ function deriveJobs(p,events){
     jobs.push({id:p.id+":"+ev.uid,doorId:p.id,door:p.name,who:p.who||"",date:ev.checkout,kind,next,slack,
       minutes:+p.minutes||120,from:p.checkoutTime||"11:00",
       to:kind==="sameday"?(p.checkinTime||"15:00"):"20:00",uid:ev.uid,src:ev.src||"",
-      checkinAt:p.checkinTime||"15:00",stayFrom:ev.firstNight,nights:dd(ev.firstNight,ev.checkout),resUrl:ev.resUrl||"",
+      checkinAt:p.checkinTime||"15:00",stayFrom:ev.firstNight,marked:!!ev.marked,nights:dd(ev.firstNight,ev.checkout),resUrl:ev.resUrl||"",
       linen:L,linenPick,linenStuck});
   }
   return jobs.sort((a,b)=>a.date.localeCompare(b.date));
@@ -2662,6 +2676,8 @@ function pageSchedule(){
     </div>`;
   }
 
+  h+=blockAskHtml();
+
   // Booking change callout
   const n=changes();
   if(n){
@@ -2970,7 +2986,7 @@ function pageProps(){
             </div>`
          : `<div class="preflight bad"><b>Could not read calendar:</b> ${esc(preflight.error||"Invalid feed")}</div>`)
          : ""}
-       ${extraLinksHtml(editP,lockAdd)}`
+       ${extraLinksHtml(editP,lockAdd)}${blockAnsweredHtml(editP)}`
     : `<label class="f" for="fIcs">Paste iCal calendar text</label>
        <textarea id="fIcs" data-f="ics" spellcheck="false" placeholder="BEGIN:VCALENDAR…" ${lockAdd?"disabled":""}>${esc(form.ics)}</textarea>`;
 
@@ -4579,7 +4595,8 @@ function mapDoors(doors){
     id:d.id,name:d.name,client:d.client||"",who:d.cleaner||d.who||"",minutes:d.minutes||120,
     checkoutTime:d.checkout||"11:00",checkinTime:d.checkin||"15:00",
     ics:d.ics||"",failures:d.failures||0,linen:d.linen||null,paused:!!d.paused,
-    address:d.address||"",access:d.access||"",checklist:d.checklist||null,links:d.links||[]
+    address:d.address||"",access:d.access||"",checklist:d.checklist||null,links:d.links||[],
+    blocks:d.blocks||{questions:[],answered:[]}
   }));
 }
 async function loadServer(){
@@ -4673,6 +4690,45 @@ async function saveDb(id,body){
   catch(e){ msg.add={text:"Couldn't save.",bad:true}; render(); return false }
 }
 
+/* ===== Blocked dates: a guest, or the host's own? =====
+   One calendar link can't tell them apart: Airbnb shows a guest who booked on
+   Vrbo as "Not available", just like the host's own block. So we ask, once. */
+let blockAskAll=false;
+const stayTxt=(a,b)=>{const n=dd(a,b);return `${ndate(a)} – ${ndate(b)} · ${n} night${n===1?"":"s"}`};
+function blockAskHtml(){
+  if(!srv||isSample()||!canWrite()) return "";
+  const qs=activeProps().filter(p=>!p.paused&&!S.off.has(p.id))
+    .flatMap(p=>(p.blocks?.questions||[]).map(q=>({...q,p}))).sort((a,b)=>a.firstNight.localeCompare(b.firstNight));
+  if(!qs.length) return "";
+  const shown=blockAskAll?qs:qs.slice(0,3);
+  return `<div class="callout block-ask">
+    <div class="ba-hd"><b>${qs.length===1?"Is this blocked stay a guest, or yours?":`Are these ${qs.length} blocked stays guests, or yours?`}</b>
+      <span>Airbnb shows guests who booked on Vrbo or another site as “Not available”, the same as your own blocks. Tell us which these are so every guest gets a clean.</span></div>
+    ${shown.map(q=>`<div class="ba-row">
+      <span class="ba-what"><b>${esc(q.p.name)}</b> <span>${esc(stayTxt(q.firstNight,q.checkout))}</span></span>
+      <span class="ba-act">
+        <button type="button" class="btn sm" data-block="${esc(q.p.id)}|${esc(q.key)}|guest">Guest stay</button>
+        <button type="button" class="btn subtle sm" data-block="${esc(q.p.id)}|${esc(q.key)}|owner">My own block</button>
+      </span></div>`).join("")}
+    <div class="ba-foot">${qs.length>3?`<button type="button" class="link-btn" id="blockAskAll">${blockAskAll?"Show fewer":`Show all ${qs.length}`}</button> · `:""}Has this property got a Vrbo listing? <button type="button" class="link-btn" data-go="props">Add its link</button> and Turn Board matches these for you.</div>
+  </div>`;
+}
+/* On the property form: the blocked stays the host has answered, to change. */
+function blockAnsweredHtml(editP){
+  const list=editP?.blocks?.answered||[];
+  if(!list.length||!canWrite()) return "";
+  return `<div class="xlinks"><div class="field-row"><span class="f">Blocked stays you've answered</span></div>
+    ${list.map(a=>`<div class="ba-ans"><span>${esc(stayTxt(a.firstNight,a.checkout))} <span class="ba-kind">· ${a.kind==="guest"?"Guest stay, gets a clean":"Your own block"}</span></span>
+      <button type="button" class="btn ghost sm" data-block="${esc(editP.id)}|${esc(a.key)}|ask">Ask again</button></div>`).join("")}</div>`;
+}
+async function answerBlock(id,key,kind){
+  const r=await api("/api/setup/property/block",{id,key,kind});
+  const name=(activeProps().find(p=>p.id===id)||{}).name||"";
+  const out=key.split("_")[1];
+  toast(kind==="guest"?`${name}: clean added for ${md(out)}${r.notified?.length?", and the cleaner was told":""}`
+    :kind==="owner"?`${name}: kept as your own block`:`${name}: we'll ask about ${md(key.split("_")[0])} again`);
+}
+
 /* ===== One clean's details ===== */
 function jobInfoHtml(){
   if(!jobInfo) return "";
@@ -4691,7 +4747,8 @@ function jobInfoHtml(){
       <div class="ji-when">${esc(ndate(j.date))} · ${esc(spanTxt(j))}</div>
       <dl class="ji">
         ${row("Status",status)}
-        ${row("Guest leaving",j.stayFrom?`${esc(ndate(j.stayFrom))} – ${esc(ndate(j.date))} · ${j.nights} night${j.nights===1?"":"s"}${j.src&&j.src!=="Calendar"?` · booked on ${esc(j.src)}`:""}`:"")}
+        ${row("Guest leaving",j.stayFrom?`${esc(ndate(j.stayFrom))} – ${esc(ndate(j.date))} · ${j.nights} night${j.nights===1?"":"s"}${j.src&&j.src!=="Calendar"&&!j.marked?` · booked on ${esc(j.src)}`:""}`:"")}
+        ${j.marked?row("Booked",`On another site. You marked this blocked stay as a guest. ${canWrite()?`<button type="button" class="link-btn" data-block="${esc(j.doorId)}|${esc(j.stayFrom+"_"+j.date)}|owner" data-close-info="1">It's my own block</button>`:""}`):""}
         ${row("Guests",`<span class="muted">Not in Airbnb or Vrbo calendar links${j.resUrl?". See the reservation for the guest count":""}</span>`)}
         ${row("Cleaner",j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`)}
         ${row("Takes about",esc(dur(j.minutes)))}
@@ -5037,6 +5094,14 @@ function wire(){
       .catch(()=>{});
   });
   on("#closePhoto",()=>{ photoModal=null; render() });
+  on("[data-block]",async n=>{
+    const [id,key,kind]=n.dataset.block.split("|");
+    n.closest(".ba-row,.ji-row,.ba-ans")?.querySelectorAll("button").forEach(b=>b.disabled=true);
+    if(n.dataset.closeInfo) jobInfo=null;
+    try{ await answerBlock(id,key,kind==="ask"?null:kind) }catch(e){ toast(e.message,{error:true}) }
+    await refresh();
+  });
+  on("#blockAskAll",()=>{ blockAskAll=!blockAskAll; render() });
   document.querySelectorAll("[data-job-info]").forEach(r=>{
     const open=e=>{ const hit=e.target.closest("button,a,select,input,textarea,label"); if(hit&&r.contains(hit)) return;
       e.stopPropagation(); jobInfo=r.dataset.jobInfo; render(); el("#closeJobInfo")?.focus(); };
