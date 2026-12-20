@@ -1412,6 +1412,27 @@ function freeId(ctx, base) {
   return id;
 }
 
+/* The name a calendar export gives itself (X-WR-CALNAME), when it's a real
+   name and not the site's generic label. Used to name a property the host
+   added by pasting only its link. */
+function calendarName(text) {
+  const m = /^X-WR-CALNAME(?:;[^:\r\n]*)?:(.*)$/mi.exec(String(text || ''));
+  if (!m) return '';
+  const n = m[1].replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!n || /^(calendar|ical|reservations?|bookings?|airbnb|vrbo|homeaway|booking\.com)( calendar| ical)?$/i.test(n) || /:\/\//.test(n)) return '';
+  return n;
+}
+/* A name for a property added from its link alone: the calendar's own name,
+   or the site's ("Airbnb rental"), numbered if that's taken. The host can
+   rename it any time. */
+function nameFromLink(ctx, url, calName) {
+  const site = sourceOf(url);
+  const base = calName || (site === 'Calendar' ? 'My rental' : `${site} rental`);
+  const taken = new Set((ctx.config.doors || []).map(d => String(d.name || '').toLowerCase()));
+  if (!taken.has(base.toLowerCase())) return base;
+  for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
+}
+
 async function inspectCalendar(urlStr, fetchImpl = fetch, ctx = null) {
   try {
     const r = await safeFetchIcal(urlStr, {
@@ -1431,6 +1452,7 @@ async function inspectCalendar(urlStr, fetchImpl = fetch, ctx = null) {
     }, events).filter(j => j.date >= today(ctx)).sort((a, b) => a.date.localeCompare(b.date));
     return {
       ok: true,
+      calName: calendarName(text),
       events: events.length,
       guests: guests.length,
       upcoming: future.length,
@@ -2352,10 +2374,11 @@ const server = createServer(async (req, res) => {
       }
       if (part === 'property' && req.method === 'POST') {
         const b = await readBody(req);
-        const name = String(b.name || '').trim();
-        if (!name) return json(res, 400, { error: 'Give the property a name.' });
+        let name = String(b.name || '').trim();
         ctx.config.doors ||= [];
         let door = b.id ? ctx.config.doors.find(d => d.id === b.id) : null;
+        // A new property may come with only its link: it's named from the calendar below.
+        if (!name && (door || !String(b.ical || '').trim())) return json(res, 400, { error: 'Give the property a name.' });
 
         // Enforce Free-tier 1-property limit in hosted multi-tenant mode when adding a new property.
         if (HOSTED_MODE && !door && ctx.workspaceOwner) {
@@ -2375,6 +2398,7 @@ const server = createServer(async (req, res) => {
         const icalUrl = door && !String(b.ical || '').trim() ? door.ical : b.ical;
         const check = await inspectCalendar(icalUrl || '', fetch, ctx);
         if (!check.ok) return json(res, 400, { error: check.error });
+        if (!name) name = nameFromLink(ctx, icalUrl, check.calName);
         /* Other sites' links: keep the saved ones not removed, then add new ones. */
         const drop = new Set((Array.isArray(b.icalExtraRemove) ? b.icalExtraRemove : []).map(Number));
         const extra = (door ? extraLinks(door) : []).filter((_, i) => !drop.has(i));
