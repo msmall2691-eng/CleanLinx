@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, statSyn
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseFeed, deriveJobs, mergeFeeds, eventsToIcs, sourceOf, blocksToAsk, applyBlockAnswers, findOverlaps } from '../turnover-core.js';
-import { pushShifts, deleteShift, jobToShift } from './connecteam.js';
+import { pushShifts, deleteShift, updateShifts, listShifts, ownShiftTitles, zonedToEpochSeconds, LIST_MAX_DAYS, jobToShift } from './connecteam.js';
 import { hookSettings, hookPayload, deliverHook, logHook as logZapier, validateHookUrl, maskHookUrl, HOOK_EVENTS } from './zapier.js';
 import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
 import { safeFetchIcal } from './ssrf.js';
@@ -380,6 +380,8 @@ const today = (ctx) => ymdIn(tzOf(ctx));
 /* "rosa m" and "Rosa M. " are the same cleaner. */
 const cleanName = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().replace(/\.$/, '').toLowerCase();
 const sameName = (a, b) => !!cleanName(a) && cleanName(a) === cleanName(b);
+/* Whether a property is this cleaner's, matched the way the cleaner page lists it. */
+const cleansDoor = (door, c) => !!door && !!c && (sameName(door.cleaner, c.name) || sameName(door.who, c.name));
 
 /* ---------- polling & jobs (tenant-scoped) ---------- */
 /* A property's other calendar links (Vrbo, Booking.com, direct), besides door.ical. */
@@ -411,23 +413,33 @@ function linkSummary(door, st) {
    several, is far more often a hiccup at the booking site than every guest cancelling
    at once. Keep the last good copy until the empty answer repeats this many times.
    A single upcoming stay going away is an ordinary cancellation and goes through. */
+/* A calendar that suddenly lists nothing is believed only after it has come back
+   empty on 3 checks spread over at least an hour, so a site's brief outage (or someone
+   pressing Sync three times) never reads as every booking cancelled. */
 const EMPTY_CONFIRM_POLLS = 3;
+const EMPTY_CONFIRM_MS = 60 * 60 * 1000;
 const EMPTY_GUARD_MIN_STAYS = 2;
 function upcomingGuestCount(text, t) {
   return parseFeed(text || '').filter(e => !e.isBlock && e.checkout >= t).length;
 }
 /* Returns the text to keep, or null to hold the last good copy for now. */
-function guardEmptyFeed(holder, prevText, text, t) {
+function guardEmptyFeed(holder, prevText, text, t, nowMs = Date.now()) {
   if (upcomingGuestCount(text, t) > 0 || upcomingGuestCount(prevText, t) < EMPTY_GUARD_MIN_STAYS) {
     holder.emptyStreak = 0;
+    delete holder.emptySince;
     return text;
   }
   holder.emptyStreak = (holder.emptyStreak || 0) + 1;
-  if (holder.emptyStreak >= EMPTY_CONFIRM_POLLS) { holder.emptyStreak = 0; return text; }
+  if (!holder.emptySince) holder.emptySince = new Date(nowMs).toISOString();
+  if (holder.emptyStreak >= EMPTY_CONFIRM_POLLS && nowMs - Date.parse(holder.emptySince) >= EMPTY_CONFIRM_MS) {
+    holder.emptyStreak = 0;
+    delete holder.emptySince;
+    return text;
+  }
   return null;
 }
 const heldMessage = (holder) =>
-  `the calendar listed no bookings, so the last good copy is kept (check ${holder.emptyStreak} of ${EMPTY_CONFIRM_POLLS})`;
+  `the calendar listed no bookings, so the last good copy is kept until it stays empty for an hour (check ${holder.emptyStreak})`;
 
 async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx, { scheduled = false } = {}) {
   const st = ctx.store.doors[door.id] ||= { seenUids: null, ics: '', failures: 0, lastOk: null, linen: null };
@@ -777,9 +789,20 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
   const isNew = (j, ch) => !ctx.store.notified[`${j.id}:${ch}${who}`];
   // A cancelled or moved cleaning goes only to a cleaner who was told about it on that
   // channel, and once per change (tag), so a cleaner never hears of one they never had.
+  // What each channel was last told about this cleaning is kept in store.told, so a
+  // booking that moves back and forth, or is cancelled, re-booked and cancelled again,
+  // gets a message each time it differs from what the cleaner last heard.
   const tag = change ? `:${change.type}:${job.date}` : '';
+  ctx.store.told ||= {};
+  const told = ch => ctx.store.told[`${job.id}:${ch}`];
+  const needsChange = ch => {
+    const tl = told(ch);
+    if (!tl) return !!ctx.store.notified[`${job.id}:${ch}`] && !ctx.store.notified[`${job.id}:${ch}${tag}`];
+    if (tl.cancelled) return false;
+    return change.type === 'cancelled' || tl.date !== job.date || tl.from !== job.from || tl.to !== job.to;
+  };
   const pending = change
-    ? desired.filter(ch => ctx.store.notified[`${job.id}:${ch}`] && !ctx.store.notified[`${job.id}:${ch}${tag}`])
+    ? desired.filter(needsChange)
     : desired.filter(ch => force || isTest || (many ? many.some(j => isNew(j, ch)) : isNew(job, ch)));
   if (!pending.length) return { ok: true, skipped: true, reason: 'Already notified', results: [] };
 
@@ -855,6 +878,8 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
       const at = new Date().toISOString();
       if (change) {
         ctx.store.notified[`${job.id}:${r.channel}${tag}`] = at;
+        ctx.store.told[`${job.id}:${r.channel}`] = { date: job.date, from: job.from, to: job.to, at,
+          ...(change.type === 'cancelled' ? { cancelled: true } : {}) };
         // Cancelled: if the booking comes back, it is news again.
         if (change.type === 'cancelled') {
           delete ctx.store.notified[`${job.id}:${r.channel}`];
@@ -863,6 +888,7 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
       } else if (!isTest) for (const j of (many || [job])) {
         ctx.store.notified[`${j.id}:${r.channel}`] = at;
         if (mine) ctx.store.notified[`${j.id}:${r.channel}${mine}`] = at;
+        ctx.store.told[`${j.id}:${r.channel}`] = { date: j.date, from: j.from, to: j.to, at };
       }
       incrementUsage(ctx, r.channel);
     } else if (!retrying && !isTest && !many && (trigger === 'auto') && isTransientFailure(r)) {
@@ -942,45 +968,88 @@ function queueRetry(ctx, item) {
     error: String(item.error || '').slice(0, 200) });
   if (q.length > RETRY_QUEUE_MAX) q.splice(0, q.length - RETRY_QUEUE_MAX);
 }
+/* At most this many sends per run, so a long queue can't hold up the calendar checks. */
+const RETRY_PER_RUN = 20;
 async function processRetries(ctx, { fetchImpl = fetch, nowMs = Date.now() } = {}) {
   const q = ctx.store.retryQueue || [];
-  if (!q.length) return { tried: 0 };
-  const keep = [];
-  let tried = 0;
-  for (const item of q) {
-    if (Date.parse(item.nextAt) > nowMs) { keep.push(item); continue; }
-    tried++;
-    let failure = null;
-    if (item.kind === 'notify') {
-      const cleaner = findCleanerByName(ctx, item.cleaner);
-      if (!cleaner) continue;
-      // A new-cleaning alert is only still worth sending if that cleaning still stands.
-      const job = item.change ? item.job : allJobs(ctx).find(j => j.id === item.job?.id && j.date >= today(ctx));
-      if (!job) continue;
-      const nr = await notifyForJob(job, { ctx, cleaner, trigger: 'auto', channels: [item.channel],
-        change: item.change || null, retrying: true, fetchImpl });
-      const r = (nr.results || []).find(x => x.channel === item.channel);
-      if (!r || !isTransientFailure(r)) continue;
-      failure = r;
-    } else if (item.kind === 'hook') {
-      if (!hookSettings(ctx.config).on || DRY) continue;
-      const d = await deliverHook(ctx.config.zapier || {}, item.payload, { fetchImpl, timeoutMs: 5000 });
-      logZapier(ctx.store, { event: item.payload?.event, property: item.property, date: item.date,
-        ok: d.ok, status: d.status, error: d.error || null, retry: item.attempts + 1 });
-      if (!isTransientHook(d)) continue;
-      failure = d;
-    } else continue;
-    item.attempts += 1;
-    item.error = String(failure.error || '').slice(0, 200);
-    if (item.attempts >= RETRY_DELAYS_MS.length) {
-      log(`gave up on ${item.kind} ${item.channel || item.payload?.event || ''} after ${item.attempts + 1} tries: ${item.error}`);
-      continue;
+  if (!q.length || ctx.retrying) return { tried: 0 };
+  ctx.retrying = true;
+  try {
+    const keep = [];
+    let tried = 0;
+    // Once a provider or the webhook app can't be reached, the rest wait for the next round.
+    const down = new Set();
+    const later = (item) => { item.nextAt = new Date(nowMs + RETRY_DELAYS_MS[Math.min(item.attempts, RETRY_DELAYS_MS.length - 1)]).toISOString(); keep.push(item); };
+    for (const item of q.slice()) {
+      if (Date.parse(item.nextAt) > nowMs || tried >= RETRY_PER_RUN) { keep.push(item); continue; }
+      const lane = item.kind === 'hook' ? 'hook' : `notify:${item.channel}`;
+      if (down.has(lane)) { later(item); continue; }
+      let failure = null;
+      if (item.kind === 'notify') {
+        const cleaner = findCleanerByName(ctx, item.cleaner);
+        if (!cleaner) continue;
+        // A new-cleaning alert is only still worth sending if that cleaning still stands.
+        const job = item.change ? item.job : allJobs(ctx).find(j => j.id === item.job?.id && j.date >= today(ctx));
+        if (!job) continue;
+        tried++;
+        const nr = await notifyForJob(job, { ctx, cleaner, trigger: 'auto', channels: [item.channel],
+          change: item.change || null, retrying: true, fetchImpl });
+        const r = (nr.results || []).find(x => x.channel === item.channel);
+        if (!r || !isTransientFailure(r)) continue;
+        if (!/HTTP \d{3}/.test(String(r.error || ''))) down.add(lane);
+        failure = r;
+      } else if (item.kind === 'hook') {
+        if (!hookSettings(ctx.config).on || DRY) continue;
+        if (!hookStillTrue(ctx, item.payload)) continue; // the booking changed again since
+        tried++;
+        const d = await deliverHook(ctx.config.zapier || {}, item.payload, { fetchImpl, timeoutMs: 5000 });
+        logZapier(ctx.store, { event: item.payload?.event, property: item.property, date: item.date,
+          ok: d.ok, status: d.status, error: d.error || null, retry: item.attempts + 1 });
+        if (!isTransientHook(d)) continue;
+        if (!d.status) down.add(lane);
+        failure = d;
+      } else continue;
+      item.attempts += 1;
+      item.error = String(failure.error || '').slice(0, 200);
+      if (item.attempts >= RETRY_DELAYS_MS.length) {
+        log(`gave up on ${item.kind} ${item.channel || item.payload?.event || ''} after ${item.attempts + 1} tries: ${item.error}`);
+        continue;
+      }
+      item.nextAt = new Date(nowMs + RETRY_DELAYS_MS[item.attempts]).toISOString();
+      keep.push(item);
     }
-    item.nextAt = new Date(nowMs + RETRY_DELAYS_MS[item.attempts]).toISOString();
-    keep.push(item);
+    // Anything queued while this ran is kept too.
+    const seen = new Set(q);
+    for (const item of (ctx.store.retryQueue || [])) if (!seen.has(item)) keep.push(item);
+    ctx.store.retryQueue = keep;
+    return { tried };
+  } finally {
+    ctx.retrying = false;
   }
-  ctx.store.retryQueue = keep;
-  return { tried };
+}
+
+/* A queued webhook is sent late only if it still says what is true now: an added or
+   moved cleaning that is still on that date, or a cancelled one that is still gone. */
+function hookStillTrue(ctx, payload) {
+  const id = payload?.turnover_id;
+  if (!id) return true;
+  const job = allJobs(ctx).find(j => j.id === id);
+  if (payload.event === 'cleaning.cancelled') return !job;
+  return !!job && job.date === payload.date;
+}
+
+/* Records of what was sent are only needed while the cleaning is ahead. Drop them a
+   week after its date (or, for alert records that carry no date, after 400 days),
+   so the store doesn't grow with every booking ever seen. */
+function pruneSentRecords(ctx, nowMs = Date.now()) {
+  const cutoff = addDays(today(ctx), -7);
+  for (const [k, v] of Object.entries(ctx.store.pushed || {}))
+    if (v && typeof v === 'object' && v.date && v.date < cutoff) delete ctx.store.pushed[k];
+  for (const [k, v] of Object.entries(ctx.store.told || {}))
+    if (!v || (v.date && v.date < cutoff)) delete ctx.store.told[k];
+  const old = nowMs - 400 * 864e5;
+  for (const [k, v] of Object.entries(ctx.store.notified || {}))
+    if (Date.parse(v) < old) delete ctx.store.notified[k];
 }
 
 async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
@@ -1038,6 +1107,7 @@ async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
   }
   try { await processRetries(ctx, { fetchImpl }); }
   catch (e) { log('retry queue error:', e.message); }
+  pruneSentRecords(ctx);
   ctx.store.changes = (ctx.store.changes || []).slice(0, 200);
   ctx.store.lastPoll = new Date().toISOString();
   ctx.saveStore();
@@ -1099,6 +1169,95 @@ async function pollAll(fetchImpl = fetch, opts = {}) {
   return pollTenant(singleCtx, fetchImpl, opts);
 }
 
+/* Older versions kept only "sent at" for each shift, not Connecteam's ID, so a later
+   cancel or move could not reach it. Read the shifts Connecteam has in the coming days
+   and match them back:
+   - a booking still there whose shift (same start and title) is found keeps that ID;
+   - for the rest (cancelled, or moved before the upgrade), a leftover shift is removed
+     only when its title and Connecteam's creation time show this Turn Board sent it,
+     so a shift someone made by hand is never touched.
+   Anything still unclear is listed for removal by hand, once. */
+const sameIds = (a, b) => [...(a || [])].map(String).sort().join() === [...(b || [])].map(String).sort().join();
+async function adoptLegacyShifts(ctx, { ct, pushedKey, everyJob, t, horizon, fetchImpl }) {
+  const out = { removed: [], manual: [], problems: [] };
+  const legacy = Object.entries(pushedKey).filter(([, rec]) => !rec || typeof rec !== 'object'
+    || (!rec.shiftId && !rec.unmatched));
+  if (!legacy.length) return out;
+  const tz = ct.timezone || ctx.config.timezone || 'America/New_York';
+  const days = Math.min(LIST_MAX_DAYS - 2, Math.max(horizon, 1) + 1);
+  const startTime = zonedToEpochSeconds(t, '00:00', tz);
+  const endTime = zonedToEpochSeconds(addDays(t, days), '00:00', tz);
+  const list = await listShifts(ct, { startTime, endTime, fetchImpl });
+  if (!list.ok) { out.problems.push(`couldn't read Connecteam shifts to match older ones: ${list.error}`); return out; }
+
+  const claimed = new Set(Object.values(pushedKey).map(r => r && typeof r === 'object' && r.shiftId).filter(Boolean).map(String));
+  const doorName = id => (ctx.config.doors || []).find(d => d.id === String(id).split(':')[0])?.name || '';
+  const at = new Date().toISOString();
+  const unresolved = new Map(); // door name -> [record ids]
+  const lastListed = addDays(t, days - 1);
+  for (const [id, rec] of legacy) {
+    const job = everyJob.get(id);
+    if (job && job.date < t) { delete pushedKey[id]; continue; } // already past: nothing left to change
+    if (job && job.date > lastListed) { markUnmatched(id); continue; } // beyond what Connecteam lets us read
+    if (job) {
+      const sh = jobToShift(job, ct);
+      const hit = list.shifts.find(s => s && !claimed.has(String(s.id)) && s.startTime === sh.startTime && s.title === sh.title);
+      if (hit) {
+        claimed.add(String(hit.id));
+        // Record what Connecteam actually has, so a different end time or cleaner there
+        // is seen below as a change and updated.
+        pushedKey[id] = { at: (typeof rec === 'string' ? rec : rec?.at) || at, shiftId: String(hit.id), date: job.date,
+          door: job.door, startTime: hit.startTime, endTime: Number(hit.endTime) || sh.endTime,
+          assignedUserIds: Array.isArray(hit.assignedUserIds) ? hit.assignedUserIds : sh.assignedUserIds };
+        continue;
+      }
+    }
+    const name = job?.door || (rec && typeof rec === 'object' && rec.door) || doorName(id);
+    if (!unresolved.has(name)) unresolved.set(name, []);
+    unresolved.get(name).push({ id, sentAt: Date.parse(typeof rec === 'string' ? rec : rec?.at) || 0 });
+  }
+
+  /* A leftover shift is removed only with evidence that this Turn Board sent it: its
+     title is the property's Turn Board title AND Connecteam's creation time is within
+     a few minutes of when an unresolved record says it was sent. A same-titled shift
+     made by hand, or one with no creation time, is never deleted: it's listed instead. */
+  const SENT_WITHIN_MS = 10 * 60 * 1000;
+  const createdMs = s => { const v = Number(s?.creationTime); return !v ? 0 : v > 1e12 ? v : v * 1000; };
+  for (const [name, recs] of unresolved) {
+    const titles = new Set(ownShiftTitles(name));
+    const leftovers = list.shifts.filter(s => s && titles.has(s.title) && !claimed.has(String(s.id)));
+    const ownerOf = s => recs.find(r => r.sentAt && createdMs(s) && Math.abs(createdMs(s) - r.sentAt) <= SENT_WITHIN_MS);
+    const ours = leftovers.filter(ownerOf);
+    const unclear = leftovers.length - ours.length;
+    const cleared = new Set();
+    let failed = false;
+    for (const s of ours) {
+      const d = await deleteShift(s.id, ct, { fetchImpl });
+      if (d.ok) { claimed.add(String(s.id)); cleared.add(ownerOf(s).id); out.removed.push({ id: String(s.id), reason: 'stale' }); }
+      else { failed = true; out.problems.push(`couldn't remove an older ${name} shift: ${d.error}`); }
+    }
+    if (failed) continue; // try again next sync
+    if (unclear) out.manual.push(`${name}: ${unclear} shift(s) titled like Turn Board's that no booking matches`);
+    // A record whose old shift was removed: a booking still there is sent again with its
+    // time now. One with nothing found: don't send it again (it may have been removed by
+    // hand), and a cancelled one is simply forgotten.
+    for (const { id } of recs) {
+      if (cleared.has(id) || !everyJob.get(id)) delete pushedKey[id];
+      else markUnmatched(id);
+    }
+  }
+  return out;
+
+  function markUnmatched(id) {
+    const job = everyJob.get(id);
+    const rec = pushedKey[id];
+    if (!job) { delete pushedKey[id]; return; }
+    const sh = jobToShift(job, ct);
+    pushedKey[id] = { at: (typeof rec === 'string' ? rec : rec?.at) || at, shiftId: null, unmatched: true,
+      date: job.date, door: job.door, startTime: sh.startTime, endTime: sh.endTime, assignedUserIds: sh.assignedUserIds };
+  }
+}
+
 async function syncConnecteam({ dryRun = DRY, fetchImpl = fetch, ctx = singleCtx } = {}) {
   const ct = ctx.config.connecteam || {};
   if (!ct.schedulerId || (!ct.apiKey && !dryRun))
@@ -1109,12 +1268,23 @@ async function syncConnecteam({ dryRun = DRY, fetchImpl = fetch, ctx = singleCtx
 
   const pushedKey = ctx.store.pushed ||= {};
 
-  /* Shifts already sent whose booking was cancelled, or whose clean moved, are taken
-     off Connecteam first; a moved one is then sent again below with its new time.
-     Paused properties count as still there: pausing must not delete their shifts. */
   const t = today(ctx);
   const everyJob = new Map((ctx.config.doors || []).flatMap(d => jobsFor(d, null, ctx)).map(j => [j.id, j]));
   const removed = [], manual = [], deleteProblems = [];
+  let moved = 0;
+
+  /* Shifts sent by older versions have no saved ID. Look them up once in Connecteam. */
+  if (!dryRun) {
+    const found = await adoptLegacyShifts(ctx, { ct, pushedKey, everyJob, t, horizon, fetchImpl });
+    removed.push(...found.removed);
+    manual.push(...found.manual);
+    deleteProblems.push(...found.problems);
+  }
+
+  /* Shifts already sent whose booking was cancelled are taken off Connecteam; a moved
+     one is updated in place (or, if that fails, removed and sent again below).
+     Paused properties count as still there: pausing must not delete their shifts. */
+  const toMove = [];
   for (const [id, rec] of Object.entries(pushedKey)) {
     if (!rec || typeof rec !== 'object' || !rec.date || rec.date < t) continue; // older record, or already past
     const job = everyJob.get(id);
@@ -1123,14 +1293,34 @@ async function syncConnecteam({ dryRun = DRY, fetchImpl = fetch, ctx = singleCtx
     else {
       const sh = jobToShift(job, ct);
       if (sh.startTime !== rec.startTime || sh.endTime !== rec.endTime) reason = 'moved';
+      // A different cleaner (or none) mapped to the property: update the shift too.
+      else if (Array.isArray(rec.assignedUserIds) && sameIds(rec.assignedUserIds, sh.assignedUserIds) === false) reason = 'moved';
     }
     if (!reason) continue;
     if (!rec.shiftId) { manual.push(`${rec.door || id} ${rec.date} (${reason})`); continue; }
+    if (reason === 'moved') { toMove.push({ id, shiftId: rec.shiftId, job }); continue; }
     if (dryRun) { removed.push({ id, reason }); continue; }
     const d = await deleteShift(rec.shiftId, ct, { fetchImpl });
     if (d.ok) { delete pushedKey[id]; removed.push({ id, reason }); }
     else deleteProblems.push(`couldn't remove the ${rec.door || ''} ${rec.date} shift: ${d.error}`);
   }
+  if (toMove.length && !dryRun) {
+    const u = await updateShifts(toMove, ct, { fetchImpl });
+    const at = new Date().toISOString();
+    for (const { shiftId, shift } of u.updated) {
+      const m = toMove.find(x => x.shiftId === shiftId);
+      pushedKey[m.id] = { at, shiftId, date: m.job.date, door: m.job.door, startTime: shift.startTime, endTime: shift.endTime,
+        assignedUserIds: shift.assignedUserIds };
+      moved++;
+    }
+    // An update Connecteam refused (the shift was deleted there, say): remove and resend.
+    for (const shiftId of u.failed) {
+      const m = toMove.find(x => x.shiftId === shiftId);
+      const d = await deleteShift(shiftId, ct, { fetchImpl });
+      if (d.ok) { delete pushedKey[m.id]; removed.push({ id: m.id, reason: 'moved' }); }
+      else deleteProblems.push(`couldn't move the ${m.job.door} shift to ${m.job.date}: ${u.problems[0] || d.error}`);
+    }
+  } else if (dryRun) moved = toMove.length;
 
   const fresh = due.filter(j => !pushedKey[j.id]);
   const res = await pushShifts(fresh, ct, { dryRun, fetchImpl });
@@ -1141,18 +1331,18 @@ async function syncConnecteam({ dryRun = DRY, fetchImpl = fetch, ctx = singleCtx
     fresh.slice(0, res.ok ? fresh.length : (res.sent || 0)).forEach((j, i) => {
       const sh = res.shifts?.[i] || jobToShift(j, ct);
       pushedKey[j.id] = { at, shiftId: res.ids?.[i] || null, date: j.date, door: j.door,
-        startTime: sh.startTime, endTime: sh.endTime };
+        startTime: sh.startTime, endTime: sh.endTime, assignedUserIds: sh.assignedUserIds };
     });
     const problems = [...deleteProblems, ...(res.ok ? [] : (res.problems || []))];
     if (manual.length) problems.push(`Remove by hand in Connecteam (sent before Turn Board kept shift IDs): ${manual.slice(0, 5).join(', ')}`);
     ctx.store.connecteamLast = { at, ok: !!res.ok && !deleteProblems.length, sent: res.ok ? fresh.length : (res.sent || 0),
-      removed: removed.length, problem: problems.length ? String(problems[0]).slice(0, 300) : null };
+      removed: removed.length, moved, problem: problems.length ? String(problems[0]).slice(0, 300) : null };
     ctx.saveStore();
   }
-  log(`connecteam sync: ${res.ok ? 'ok' : 'FAILED'} — ${fresh.length} new of ${due.length} due, ${removed.length} removed`
+  log(`connecteam sync: ${res.ok ? 'ok' : 'FAILED'} — ${fresh.length} new of ${due.length} due, ${moved} moved, ${removed.length} removed`
     + (dryRun ? ' (dry run)' : '') + (res.problems.length ? ` — ${res.problems[0]}` : '')
     + (deleteProblems.length ? ` — ${deleteProblems[0]}` : ''));
-  return { ...res, due: due.length, attempted: fresh.length, removed: removed.length, manual };
+  return { ...res, due: due.length, attempted: fresh.length, moved, removed: removed.length, manual };
 }
 
 function integrationsState(ctx, { revealSecret = false } = {}) {
@@ -1884,6 +2074,7 @@ const server = createServer(async (req, res) => {
             stripeCustomerId: obj.customer || null,
             stripeSubscriptionId: obj.subscription || null,
             subscriptionStatus: 'active',
+            eventCreated: event.created || null,
           });
           if (updated) { syncUserBestEffort(updated); log(`billing: ${updated.id} upgraded to Pro via Stripe checkout`); }
         }
@@ -1895,8 +2086,10 @@ const server = createServer(async (req, res) => {
           stripeSubscriptionId: obj.id || null,
           subscriptionStatus: status,
           active: isActiveSubscriptionStatus(status),
+          eventCreated: event.created || null,
         });
-        if (updated) { syncUserBestEffort(updated); log(`billing: ${updated.id} subscription ${status} -> plan=${updated.plan}`); }
+        if (updated?.ignored) log(`billing: ignored ${type} for ${updated.id} (${updated.ignored})`);
+        else if (updated) { syncUserBestEffort(updated); log(`billing: ${updated.id} subscription ${status} -> plan=${updated.plan}`); }
       } else if (type === 'invoice.payment_failed') {
         /* Not a downgrade: Stripe keeps retrying, and the subscription
            events above end access only once it is canceled or unpaid. */
@@ -2115,7 +2308,10 @@ const server = createServer(async (req, res) => {
           usage: notificationUsageInfo(ctx),
           providers: providerStatus(),
           log: (ctx.store.notificationLog || []).slice(0, 40),
-          notified: ctx.store.notified || {},
+          // Only "<job>:email" / "<job>:sms" (what the board shows). The other keys carry
+          // the cleaner's link token, which would let a viewer act as that cleaner.
+          notified: Object.fromEntries(Object.entries(ctx.store.notified || {})
+            .filter(([k]) => /:(email|sms)$/.test(k))),
         },
         webhook: { configured: !!(ctx.config.webhook && ctx.config.webhook.secret),
           signed: !!(ctx.config.webhook && ctx.config.webhook.hmacSecret),
@@ -2638,7 +2834,7 @@ const server = createServer(async (req, res) => {
       if (part === 'cleaner/delete' && req.method === 'POST') {
         const b = await readBody(req);
         ctx.config.cleaners = (ctx.config.cleaners || []).filter(c => c.name !== b.name);
-        for (const d of (ctx.config.doors || [])) if (d.cleaner === b.name) d.cleaner = '';
+        for (const d of (ctx.config.doors || [])) { if (d.cleaner === b.name) d.cleaner = ''; if (sameName(d.who, b.name)) d.who = ''; }
         ctx.saveConfig();
         return json(res, 200, { ok: true });
       }
@@ -2746,7 +2942,7 @@ const server = createServer(async (req, res) => {
           if (b.auto !== true) ctx.config.timezoneChosen = true;
           else ctx.config.timezoneAuto = true;
         }
-        if (b.pollMinutes) ctx.config.pollMinutes = Math.max(5, +b.pollMinutes || 30);
+        if (b.pollMinutes) ctx.config.pollMinutes = Math.min(1440, Math.max(5, Math.round(+b.pollMinutes) || 30));
         ctx.saveConfig();
         return json(res, 200, { ok: true, timezone: ctx.config.timezone, pollMinutes: ctx.config.pollMinutes });
       }
@@ -2948,7 +3144,7 @@ const server = createServer(async (req, res) => {
         const b = await readBody(req);
         const door = resolveDoor(ctx, b.doorId);
         if (!door) return json(res, 404, { error: 'unknown door' });
-        if (door.cleaner !== c.name) return json(res, 403, { error: 'not your door' });
+        if (!cleansDoor(door, c)) return json(res, 403, { error: 'not your door' });
         const status = normaliseStatus(b.status);
         if (!status) return json(res, 400, { error: 'bad status', accepted: LINEN_STATUSES });
         return json(res, 200, { ok: true, linen: setLinen(ctx, door, { ...b, status, by: c.name, via: 'phone' }) });
@@ -2957,10 +3153,18 @@ const server = createServer(async (req, res) => {
         const b = await readBody(req);
         const door = resolveDoor(ctx, b.doorId);
         if (!door) return json(res, 404, { error: 'unknown door' });
-        if (door.cleaner !== c.name) return json(res, 403, { error: 'not your door' });
+        if (!cleansDoor(door, c)) return json(res, 403, { error: 'not your door' });
         const jobId = String(b.jobId || '').trim().slice(0, 120);
         if (!jobId) return json(res, 400, { error: 'Missing turnover job ID.' });
         ctx.store.completions ||= {};
+        // The job must be one of this property's cleanings, and an undo may only touch
+        // a completion recorded for this property.
+        const existing = Object.hasOwn(ctx.store.completions, jobId) ? ctx.store.completions[jobId] : null;
+        const isJob = jobsFor(door, null, ctx).some(j => j.id === jobId && j.doorId === door.id);
+        if (b.completed === false) {
+          if (!existing) return json(res, 200, { ok: true, completion: null });
+          if (existing.doorId !== door.id) return json(res, 403, { error: 'not your cleaning' });
+        } else if (!isJob) return json(res, 403, { error: 'not your cleaning' });
         if (b.completed === false) {
           delete ctx.store.completions[jobId];
           ctx.saveStore();
@@ -3155,7 +3359,7 @@ a.btn:hover{background:#1b6fc0}.sub{font-size:13px;color:#999;margin-top:20px}</
 });
 
 /* ---------- boot ---------- */
-const every = ((!HOSTED_MODE && singleCtx?.config?.pollMinutes) || 30) * 60000;
+const every = Math.min(1440, Math.max(5, Math.round(+((!HOSTED_MODE && singleCtx?.config?.pollMinutes) || 30)) || 30)) * 60000;
 if (has('--once')) {
   await pollAll();
   if (!HOSTED_MODE && singleCtx.config.connecteam && (singleCtx.config.connecteam.apiKey || DRY)) {

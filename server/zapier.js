@@ -13,7 +13,7 @@
 */
 import { createHmac } from 'node:crypto';
 import { promises as dnsPromises } from 'node:dns';
-import { validateSafeIcalUrl } from './ssrf.js';
+import { validateSafeIcalUrl, pinnedRequest } from './ssrf.js';
 
 export const HOOK_EVENTS = ['cleaning.added', 'cleaning.cancelled', 'cleaning.changed'];
 const LOG_MAX = 50;
@@ -36,7 +36,7 @@ export async function validateHookUrl(raw, { lookupFn = dnsPromises.lookup } = {
       ? 'That address points to a private or local network, so Turn Board can’t send to it.'
       : String(check.error || 'That link could not be checked.').replace(/calendar/ig, 'webhook') };
   }
-  return { ok: true, url: check.url };
+  return { ok: true, url: check.url, addresses: check.addresses };
 }
 
 export function signBody(body, secret) {
@@ -101,19 +101,19 @@ export async function deliverHook(z, payload, { fetchImpl = fetch, lookupFn = dn
   const check = await validateHookUrl(z.url, { lookupFn });
   if (!check.ok) return { ok: false, status: 0, error: check.error };
   const body = JSON.stringify(payload);
+  const headers = {
+    'Content-Type': 'application/json',
+    'User-Agent': 'turn-board/1.0 (webhook)',
+    'X-TurnBoard-Event': payload.event,
+    ...(z.secret ? { 'X-TurnBoard-Signature': signBody(body, z.secret) } : {}),
+  };
   try {
-    const r = await fetchImpl(check.url, {
-      method: 'POST',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(timeoutMs),
-      headers: {
-        'Content-Type': 'application/json',
-        'User-Agent': 'turn-board/1.0 (webhook)',
-        'X-TurnBoard-Event': payload.event,
-        ...(z.secret ? { 'X-TurnBoard-Signature': signBody(body, z.secret) } : {}),
-      },
-      body,
-    });
+    // On the real network, connect only to the addresses just checked (no second DNS
+    // lookup that could answer with a private address). Redirects are never followed.
+    const r = fetchImpl === fetch
+      ? await pinnedRequest(check.url, { addresses: check.addresses, method: 'POST',
+        headers: { ...headers, 'Content-Length': String(Buffer.byteLength(body)) }, body, timeoutMs, maxBytes: 1024 * 1024 })
+      : await fetchImpl(check.url, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(timeoutMs), headers, body });
     if (r.status >= 300 && r.status < 400) return { ok: false, status: r.status, error: 'The webhook link redirected somewhere else. Paste the final link.' };
     if (!r.ok) return { ok: false, status: r.status, error: `The app answered HTTP ${r.status}.` };
     return { ok: true, status: r.status };

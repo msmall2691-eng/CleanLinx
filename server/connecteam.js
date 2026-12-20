@@ -1,8 +1,13 @@
 /* Connecteam scheduler client.
    POST https://api.connecteam.com/scheduler/v1/schedulers/{schedulerId}/shifts
    - answers { requestId, data: { shifts: [{ id, title, startTime, endTime, ... }] } }
+   PUT  same path: body is an ARRAY of { shiftId, startTime, endTime, ... } (moved cleanings)
+   - answers { requestId, data: { shifts: [...] } }
+   GET  same path ?startTime&endTime (epoch seconds, range <= 92 days)&limit (<=500)&offset
+   - answers { data: { shifts: [...] }, paging: { offset } } (finds shifts sent before IDs were kept)
    DELETE https://api.connecteam.com/scheduler/v1/schedulers/{schedulerId}/shifts/{shiftId}
-   - removes one shift (used for cancelled bookings, and for moved ones before resending)
+   - removes one shift (cancelled bookings)
+   Docs: https://developer.connecteam.com/reference (Scheduler > Shifts)
    - X-API-KEY header
    - body is an ARRAY of shifts, 1..500 per call
    - startTime/endTime are epoch SECONDS (values > 1e12 are rejected as ms)
@@ -10,6 +15,9 @@
    - a shift may not exceed 24h
 */
 const MAX_BATCH = 500;
+const UPDATE_BATCH = 100;   // the update endpoint states no limit; stay well under create's 500
+const LIST_PAGE = 500;
+export const LIST_MAX_DAYS = 92;
 const TIMEOUT_MS = 20000;
 const MAX_SHIFT_SECONDS = 24 * 3600;
 
@@ -100,13 +108,19 @@ export async function pushShifts(jobs, cfg, { dryRun = false, fetchImpl = fetch 
   const ids = new Array(shifts.length).fill(null);
   let sent = 0;
   for (const batch of batches) {
-    const r = await fetchImpl(url, {
-      method: 'POST',
-      headers: { 'X-API-KEY': cfg.apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify(batch),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    const text = await r.text();
+    let r, text;
+    try {
+      r = await fetchImpl(url, {
+        method: 'POST',
+        headers: { 'X-API-KEY': cfg.apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify(batch),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      text = await r.text();
+    } catch (e) {
+      // Batches before this one were accepted: say so, so they aren't sent twice.
+      return { ok: false, sent, problems: [`couldn't reach Connecteam: ${String(e?.message || e)}`], results, shifts, ids };
+    }
     let body; try { body = JSON.parse(text) } catch { body = text }
     // Batches already accepted stay counted in `sent`, so a retry doesn't resend them.
     if (!r.ok) return { ok: false, sent, problems: [`HTTP ${r.status}: ${text.slice(0, 400)}`], results, shifts, ids };
@@ -137,4 +151,72 @@ export async function deleteShift(shiftId, cfg, { fetchImpl = fetch } = {}) {
   } catch (e) {
     return { ok: false, status: 0, error: String(e?.message || e) };
   }
+}
+
+/* The fields a moved cleaning changes, in Connecteam's update shape. */
+function updateBody(shiftId, sh) {
+  const u = { shiftId: String(shiftId), startTime: sh.startTime, endTime: sh.endTime, timezone: sh.timezone,
+    title: sh.title, color: sh.color, isPublished: sh.isPublished, isOpenShift: sh.isOpenShift,
+    assignedUserIds: sh.assignedUserIds };
+  u.notes = sh.notes || [];
+  return u;
+}
+
+/* Move shifts in place: items are [{ shiftId, job }]. Answers which shiftIds were
+   updated and which failed, so a caller can fall back to delete-then-create. */
+export async function updateShifts(items, cfg, { fetchImpl = fetch } = {}) {
+  const base = cfg.baseUrl || 'https://api.connecteam.com';
+  const url = `${base}/scheduler/v1/schedulers/${cfg.schedulerId}/shifts`
+    + `?notifyUsers=${cfg.notifyUsers === false ? 'false' : 'true'}`;
+  const updated = [], failed = [], problems = [];
+  const bodies = [];
+  for (const it of items) {
+    const sh = jobToShift(it.job, cfg);
+    const errs = validateShift(sh);
+    if (errs.length) { failed.push(it.shiftId); problems.push(`${it.job.door} ${it.job.date}: ${errs[0]}`); continue; }
+    bodies.push({ it, sh, body: updateBody(it.shiftId, sh) });
+  }
+  for (let i = 0; i < bodies.length; i += UPDATE_BATCH) {
+    const batch = bodies.slice(i, i + UPDATE_BATCH);
+    try {
+      const r = await fetchImpl(url, {
+        method: 'PUT',
+        headers: { 'X-API-KEY': cfg.apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify(batch.map(b => b.body)),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      const text = await r.text();
+      if (!r.ok) { batch.forEach(b => failed.push(b.it.shiftId)); problems.push(`update HTTP ${r.status}: ${text.slice(0, 300)}`); continue; }
+      batch.forEach(b => updated.push({ shiftId: b.it.shiftId, shift: b.sh }));
+    } catch (e) {
+      batch.forEach(b => failed.push(b.it.shiftId)); problems.push(`update failed: ${String(e?.message || e)}`);
+    }
+  }
+  return { ok: !failed.length, updated, failed, problems };
+}
+
+/* Every shift in [startTime, endTime] (epoch seconds), following Connecteam's paging. */
+export async function listShifts(cfg, { startTime, endTime, fetchImpl = fetch, maxPages = 20 } = {}) {
+  const base = cfg.baseUrl || 'https://api.connecteam.com';
+  const out = [];
+  let offset = 0;
+  for (let page = 0; page < maxPages; page++) {
+    const url = `${base}/scheduler/v1/schedulers/${cfg.schedulerId}/shifts`
+      + `?startTime=${startTime}&endTime=${endTime}&limit=${LIST_PAGE}&offset=${offset}`;
+    const r = await fetchImpl(url, { headers: { 'X-API-KEY': cfg.apiKey }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const text = await r.text();
+    if (!r.ok) return { ok: false, shifts: out, error: `HTTP ${r.status}: ${text.slice(0, 300)}` };
+    let body; try { body = JSON.parse(text) } catch { return { ok: false, shifts: out, error: 'Connecteam sent back something that is not JSON' } }
+    const got = Array.isArray(body?.data?.shifts) ? body.data.shifts : [];
+    out.push(...got);
+    const next = Number(body?.paging?.offset);
+    if (got.length < LIST_PAGE || !Number.isFinite(next) || next <= offset) return { ok: true, shifts: out };
+    offset = next;
+  }
+  return { ok: false, shifts: out, error: 'too many shifts to read in one go' };
+}
+
+/* The titles Turn Board gives a property's shifts (see jobToShift). */
+export function ownShiftTitles(doorName) {
+  return [`Turnover — ${doorName}`, `⚡ Turnover — ${doorName}`];
 }

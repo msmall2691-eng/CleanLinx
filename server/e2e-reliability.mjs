@@ -122,15 +122,33 @@ const mailSrv = createServer((q, r) => {
 });
 await listen(mailSrv, 8862);
 
-let shiftSeq = 0; const ctPosts = [], ctDeletes = [];
+let shiftSeq = 0; const ctPosts = [], ctDeletes = [], ctPuts = [], ctGets = [];
+const ctShifts = new Map(); // what the fake Connecteam holds: id -> shift
+let putStatus = 200;
 const ctSrv = createServer((q, r) => {
   let b = ''; q.on('data', c => b += c);
   q.on('end', () => {
-    if (q.method === 'DELETE') { ctDeletes.push(q.url.split('?')[0].split('/').pop()); r.writeHead(200); r.end('{}'); return; }
-    const shifts = JSON.parse(b || '[]');
-    ctPosts.push(shifts);
-    r.writeHead(200, { 'Content-Type': 'application/json' });
-    r.end(JSON.stringify({ requestId: 'rq', data: { shifts: shifts.map(s => ({ ...s, id: 'sh' + (++shiftSeq) })) } }));
+    const u = new URL(q.url, 'http://x');
+    const send = (code, obj) => { r.writeHead(code, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(obj)); };
+    if (q.method === 'DELETE') { const id = u.pathname.split('/').pop(); ctDeletes.push(id); ctShifts.delete(id); return send(200, { data: { shiftId: id } }); }
+    if (q.method === 'GET') {
+      ctGets.push(q.url);
+      const a = +u.searchParams.get('startTime'), z = +u.searchParams.get('endTime');
+      const off = +u.searchParams.get('offset') || 0, lim = +u.searchParams.get('limit') || 10;
+      const all = [...ctShifts.values()].filter(s => s.startTime >= a && s.startTime <= z);
+      return send(200, { data: { shifts: all.slice(off, off + lim) }, paging: { offset: off + lim, total: all.length } });
+    }
+    const body = JSON.parse(b || '[]');
+    if (q.method === 'PUT') {
+      ctPuts.push(body);
+      if (putStatus !== 200) return send(putStatus, { detail: 'shift not found' });
+      const out = body.map(x => { const cur = ctShifts.get(x.shiftId); const { shiftId, ...rest } = x; const n = { ...cur, ...rest, id: shiftId }; ctShifts.set(shiftId, n); return n; });
+      return send(200, { requestId: 'rq', data: { shifts: out } });
+    }
+    ctPosts.push(body);
+    const made = body.map(s => ({ ...s, id: 'sh' + (++shiftSeq), creationTime: Math.floor(Date.now() / 1000) }));
+    made.forEach(s => ctShifts.set(s.id, s));
+    send(200, { requestId: 'rq', data: { shifts: made } });
   });
 });
 await listen(ctSrv, 8863);
@@ -185,11 +203,14 @@ t('a moved booking emails the cleaner once', moved.length === 1, `got ${moved.le
 t('the moved email says it moved', moved[0] && /moved/i.test(moved[0].subject), moved[0]?.subject);
 const changed = events('cleaning.changed');
 t('a moved booking sends cleaning.changed with the old date', changed.length === 1 && changed[0].previous_date === D(14), JSON.stringify(changed[0] || {}).slice(0, 300));
-t('Connecteam: the old shift is deleted', s3Shift && ctDeletes.includes(s3Shift), JSON.stringify(ctDeletes));
-t('Connecteam: a shift for the new date is created', ctPosts.flat().length === 4);
+const put = ctPuts.flat().find(x => x.shiftId === s3Shift);
+t('Connecteam: the moved shift is updated in place, keeping its ID', put && readStore().pushed['p1:s3']?.shiftId === s3Shift
+  && ctShifts.get(s3Shift)?.startTime === readStore().pushed['p1:s3'].startTime, JSON.stringify(put || {}).slice(0, 200));
+t('Connecteam: nothing is deleted or created for a move', ctDeletes.length === 0 && ctPosts.flat().length === 3);
 
 await run();
 t('polling again sends no repeat move alert', mails.length === before + 1 && events('cleaning.changed').length === 1);
+t('polling again does not update the shift again', ctPuts.length === 1);
 
 feed = cal(ev(D(2), D(5), 's1'), ev(D(8), D(10), 's2'));
 const s3New = readStore().pushed['p1:s3']?.shiftId;
@@ -202,26 +223,46 @@ const s1Before = mails.length;
 t('a cleaner never told about a booking hears nothing when it is cancelled',
   !mails.some(m => JSON.stringify(m).includes('s1')));
 
+// Moving back and forth, and cancelling a re-booked stay, each reach the cleaner.
+feed = cal(ev(D(2), D(5), 's1'), ev(D(8), D(10), 's2'), ev(D(12), D(14), 's3'));
+await run(); // re-booked: a new alert
+const flip = mails.length;
+feed = cal(ev(D(2), D(5), 's1'), ev(D(8), D(10), 's2'), ev(D(13), D(16), 's3'));
+await run();
+feed = cal(ev(D(2), D(5), 's1'), ev(D(8), D(10), 's2'), ev(D(12), D(14), 's3'));
+await run();
+feed = cal(ev(D(2), D(5), 's1'), ev(D(8), D(10), 's2'), ev(D(13), D(16), 's3'));
+await run();
+t('a booking moved back and forth is told each time', mails.slice(flip).filter(m => /moved/i.test(m.subject)).length === 3,
+  mails.slice(flip).map(m => m.subject).join(' | '));
+feed = cal(ev(D(2), D(5), 's1'), ev(D(8), D(10), 's2'));
+await run();
+t('cancelling a re-booked stay is told again', mailTo('cancel').length === 2, mails.map(m => m.subject).join(' | '));
+await run();
+t('and only once', mailTo('cancel').length === 2);
+const afterFlip = mails.length;
+
 console.log('\n=== 6. Failed sends are retried ===');
 mailStatus = 503; hookStatus = 503;
+const addedBefore = events('cleaning.added').length;
 feed = cal(ev(D(2), D(5), 's1'), ev(D(8), D(10), 's2'), ev(D(20), D(23), 's4'));
 await run();
 let q = readStore().retryQueue || [];
 t('a 503 from the email provider is queued for retry', q.some(i => i.kind === 'notify' && i.job?.id === 'p1:s4'), JSON.stringify(q).slice(0, 300));
 t('a 503 from Zapier is queued for retry', q.some(i => i.kind === 'hook' && i.payload?.event === 'cleaning.added'));
 await run();
-t('nothing is retried before its time', mails.length === s1Before && (readStore().retryQueue || []).length === q.length);
+t('nothing is retried before its time', mails.length === afterFlip && (readStore().retryQueue || []).length === q.length);
 
 mailStatus = 200; hookStatus = 200;
 const st = readStore();
 for (const i of st.retryQueue) i.nextAt = new Date(Date.now() - 1000).toISOString();
 writeFileSync(STORE, JSON.stringify(st));
 await run();
-t('the email goes out on retry', mails.length === s1Before + 1, `mails=${mails.length}`);
-t('the Zapier event goes out on retry', events('cleaning.added').length === 2);
+t('the email goes out on retry', mails.length === afterFlip + 1, `mails=${mails.length}`);
+t('the Zapier event goes out on retry', events('cleaning.added').length === addedBefore + 1);
 t('the retry queue is empty after success', (readStore().retryQueue || []).length === 0);
 await run();
-t('a delivered retry is not sent again', mails.length === s1Before + 1);
+t('a delivered retry is not sent again', mails.length === afterFlip + 1);
 
 mailStatus = 400;
 feed = cal(ev(D(2), D(5), 's1'), ev(D(8), D(10), 's2'), ev(D(20), D(23), 's4'), ev(D(25), D(27), 's5'));
@@ -240,7 +281,12 @@ t('two empty polls in a row cancel nothing', events('cleaning.cancelled').length
 const streak = readStore().doors?.p1?.emptyStreak;
 t('the property counts the empty copies it is holding back', streak === 2, `emptyStreak=${streak}`);
 await run();
-t('a third empty poll is accepted', events('cleaning.cancelled').length > cancelsBefore);
+t('a third empty poll within the hour is still held', events('cleaning.cancelled').length === cancelsBefore && ctDeletes.length === deletesBefore);
+const held = readStore();
+held.doors.p1.emptySince = new Date(Date.now() - 61 * 60 * 1000).toISOString();
+writeFileSync(STORE, JSON.stringify(held));
+await run();
+t('once it has stayed empty for an hour, it is accepted', events('cleaning.cancelled').length > cancelsBefore);
 t('accepting it removes the Connecteam shifts', ctDeletes.length > deletesBefore);
 
 feed = cal(ev(D(30), D(33), 'only'));
@@ -249,6 +295,65 @@ feed = cal();
 const c2 = events('cleaning.cancelled').length;
 await run();
 t('with one upcoming stay, an empty calendar is accepted at once', events('cleaning.cancelled').length === c2 + 1);
+
+console.log('\n=== 8. Connecteam: a refused update falls back to remove and resend ===');
+feed = cal(ev(D(15), D(18), 'm1'), ev(D(21), D(23), 'm2'));
+await run();
+const m1Id = readStore().pushed['p1:m1']?.shiftId;
+putStatus = 404;
+feed = cal(ev(D(15), D(19), 'm1'), ev(D(21), D(23), 'm2'));
+const postsBeforeFallback = ctPosts.flat().length;
+await run();
+putStatus = 200;
+const m1Now = readStore().pushed['p1:m1'];
+t('the old shift is removed', ctDeletes.includes(m1Id));
+t('a new shift is sent for the new date', ctPosts.flat().length === postsBeforeFallback + 1 && m1Now?.shiftId && m1Now.shiftId !== m1Id);
+
+console.log('\n=== 9. Connecteam: shifts sent by older versions (no saved ID) ===');
+const old = readStore();
+const keepId = old.pushed['p1:m2'].shiftId, movedId = old.pushed['p1:m1'].shiftId;
+// What an older version kept: only when each shift was sent.
+old.pushed = { 'p1:m1': old.pushed['p1:m1'].at, 'p1:m2': old.pushed['p1:m2'].at, 'p1:gone': old.pushed['p1:m2'].at };
+writeFileSync(STORE, JSON.stringify(old));
+// A shift for a booking cancelled before the upgrade, and one someone made by hand.
+const sentAt = Math.floor(Date.parse(old.pushed['p1:gone']) / 1000);
+const goneShift = { id: 'shGone', title: 'Turnover — Harbour Loft', startTime: ctShifts.get(keepId).startTime + 86400 * 3, endTime: ctShifts.get(keepId).endTime + 86400 * 3, creationTime: sentAt };
+ctShifts.set(goneShift.id, goneShift);
+// Same title, but made by hand a day earlier: never deleted.
+ctShifts.set('shSameTitle', { id: 'shSameTitle', title: 'Turnover — Harbour Loft', startTime: goneShift.startTime + 3600, endTime: goneShift.endTime + 3600, creationTime: sentAt - 86400 });
+// An older version's shift whose cleaner in Connecteam differs from the mapping now.
+ctShifts.set(keepId, { ...ctShifts.get(keepId), assignedUserIds: [999] });
+const putsBeforeLegacy = ctPuts.flat().length;
+ctShifts.set('shHand', { id: 'shHand', title: 'Deep clean — Harbour Loft', startTime: goneShift.startTime, endTime: goneShift.endTime });
+const getsBefore = ctGets.length, postsBeforeLegacy = ctPosts.flat().length;
+await run();
+let p = readStore().pushed;
+t('Connecteam is read to find the older shifts', ctGets.length === getsBefore + 1);
+t('a booking still there gets its shift ID back', p['p1:m2']?.shiftId === keepId && p['p1:m1']?.shiftId === movedId, JSON.stringify(p));
+t('the shift of a booking cancelled before the upgrade is removed', ctDeletes.includes('shGone') && !p['p1:gone']);
+t('a shift made by hand is left alone', ctShifts.has('shHand') && !ctDeletes.includes('shHand'));
+t('a same-titled shift with no sign Turn Board sent it is left alone', ctShifts.has('shSameTitle') && !ctDeletes.includes('shSameTitle'));
+t('and it is listed for removal by hand', /no booking matches/.test(readStore().connecteamLast?.problem || ''), readStore().connecteamLast?.problem);
+t('a matched shift with a different cleaner in Connecteam is updated',
+  ctPuts.flat().slice(putsBeforeLegacy).some(x => x.shiftId === keepId && x.assignedUserIds?.[0] === 111) && ctShifts.get(keepId).assignedUserIds[0] === 111);
+t('no shift is sent twice', ctPosts.flat().length === postsBeforeLegacy);
+await run();
+t('once matched, Connecteam is not read again', ctGets.length === getsBefore + 1);
+feed = cal(ev(D(21), D(23), 'm2'));
+await run();
+t('a matched older shift is removed when its booking is cancelled', ctDeletes.includes(movedId) && !readStore().pushed['p1:m1']);
+
+// More leftover shifts than bookings to explain them: nothing is deleted, it's listed instead.
+const o2 = readStore();
+o2.pushed = { 'p1:m2': o2.pushed['p1:m2'].at, 'p1:x': o2.pushed['p1:m2'].at };
+writeFileSync(STORE, JSON.stringify(o2));
+const extraA = { id: 'shA', title: 'Turnover — Harbour Loft', startTime: goneShift.startTime + 86400, endTime: goneShift.endTime + 86400 };
+const extraB = { id: 'shB', title: '⚡ Turnover — Harbour Loft', startTime: goneShift.startTime + 2 * 86400, endTime: goneShift.endTime + 2 * 86400 };
+ctShifts.set(extraA.id, extraA); ctShifts.set(extraB.id, extraB);
+await run();
+const last = readStore().connecteamLast || {};
+t('unclear leftovers are not deleted', ctShifts.has('shA') && ctShifts.has('shB'));
+t('unclear leftovers are reported for removal by hand', /by hand|no booking matches/i.test(last.problem || ''), last.problem);
 
 for (const s of [icalSrv, mailSrv, ctSrv, hookSrv]) s.close();
 rmSync(DIR, { recursive: true, force: true });
