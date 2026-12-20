@@ -1154,9 +1154,11 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land-illus-tag.ok{color:var(--ok);background:var(--ok-soft,rgba(52,168,83,.08));border:1px solid rgba(52,168,83,.2)}
 .land-illus-who{color:var(--fg2);font-size:13px}
 @media (max-width:480px){
-  /* phones: the cleaner's name drops under the property so nothing is cut off */
-  .land-illus-row{grid-template-columns:48px 1fr auto;gap:4px 10px;padding:12px 14px}
-  .land-illus-who{grid-column:2/-1;font-size:12.5px}
+  /* phones: the label and the cleaner's name stack under the property so nothing is cut off */
+  .land-illus-row{grid-template-columns:72px 1fr;gap:6px 10px;padding:12px 14px;align-items:start}
+  .land-illus-prop,.land-illus-tag,.land-illus-who{grid-column:2}
+  .land-illus-tag{justify-self:start}
+  .land-illus-who{font-size:12.5px}
 }
 .land-illus-float{position:absolute;right:24px;bottom:-16px;background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:12px;padding:10px 16px;box-shadow:0 4px 24px rgba(0,0,0,.1);font-size:13px;display:flex;align-items:center;gap:8px}
 .land-illus-float .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 3px var(--ok-soft,rgba(52,168,83,.12))}
@@ -4002,12 +4004,12 @@ function pageLogin(){
 
       <div class="land-split land-reveal-left">
         <div class="land-split-text">
-          <h3>Same-day turnovers stand out before they catch you</h3>
-          <p>Turn Board highlights same-day arrivals and short gaps so nothing catches you off guard.</p>
+          <h3>Know which cleans are same-day turnovers</h3>
+          <p>If the next guest checks in the same day, Turn Board marks the clean as a same-day turnover. Every other clean shows when the next guest arrives, so you can schedule it any time before then.</p>
           <ul>
-            <li>Same-day arrivals flagged in red automatically</li>
-            <li>Gap time calculated between checkout and check-in</li>
-            <li>Priority sorting puts urgent cleans at the top</li>
+            <li>Same-day turnovers marked automatically</li>
+            <li>Every clean shows when the next guest checks in</li>
+            <li>Same-day turnovers go to the top of the list</li>
           </ul>
         </div>
         <div class="land-split-visual">
@@ -4016,13 +4018,13 @@ function pageLogin(){
             <div class="land-illus-row">
               <div class="land-illus-date">Today</div>
               <div class="land-illus-prop"><i style="background:var(--ac)"></i>Harbour Studio</div>
-              <div class="land-illus-tag rush">Same-day</div>
+              <div class="land-illus-tag rush">Same-day turnover</div>
               <div class="land-illus-who">Maria L.</div>
             </div>
             <div class="land-illus-row">
               <div class="land-illus-date">Today</div>
               <div class="land-illus-prop"><i style="background:#e8a855"></i>Pine Lodge</div>
-              <div class="land-illus-tag ok">3h gap</div>
+              <div class="land-illus-tag ok">Next guest Fri</div>
               <div class="land-illus-who">Jake R.</div>
             </div>
           </div>
@@ -4032,7 +4034,7 @@ function pageLogin(){
       <div class="land-split reverse land-reveal-right">
         <div class="land-split-text">
           <h3>Your cleaners see only what they need</h3>
-          <p>Share a simple mobile view — no login required. Cleaners get their assignments, check-in times, and special instructions.</p>
+          <p>Share a simple mobile view — no login required. Cleaners get their cleans, checkout and next check-in times, and special instructions.</p>
           <ul>
             <li>Mobile-first cleaner view with one-tap directions</li>
             <li>Subscribable .ics calendar feed for any calendar app</li>
@@ -4045,14 +4047,14 @@ function pageLogin(){
             <div class="land-illus-row">
               <div class="land-illus-date">Today</div>
               <div class="land-illus-prop"><i style="background:var(--ac)"></i>Harbour Studio</div>
-              <div class="land-illus-tag rush">Same-day</div>
-              <div class="land-illus-who">2:00 PM</div>
+              <div class="land-illus-tag rush">Same-day turnover</div>
+              <div class="land-illus-who">Out 11 AM</div>
             </div>
             <div class="land-illus-row">
               <div class="land-illus-date">Tomorrow</div>
               <div class="land-illus-prop"><i style="background:#4abe8f"></i>Bay Cottage</div>
-              <div class="land-illus-tag ok">Standard</div>
-              <div class="land-illus-who">11:00 AM</div>
+              <div class="land-illus-tag ok">Next guest Sat</div>
+              <div class="land-illus-who">Out 10 AM</div>
             </div>
           </div>
         </div>
