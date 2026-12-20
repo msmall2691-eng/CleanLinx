@@ -1910,6 +1910,9 @@ label.f{font-size:13px}
   /* the brand bar already names the workspace, so the top bar shows just the page */
   .shell .crumbs .root,.shell .crumbs .sep,.shell .crumbs .mode-note{display:none}
   .shell .crumbs .cur{font-size:15px}
+  /* the page's buttons fit the phone: Export, Print and Sync show just their icons */
+  .shell .topbar-right{flex:1 1 auto;min-width:0;justify-content:flex-end;gap:4px}
+  .shell .topbar-right .btn.ghost>span,.shell .topbar-right #syncNow>span{display:none}
   .shell .search-wrap,.shell .search-wrap .search-in{width:100%}
   .shell .db-tools{flex:1 1 100%}
   /* 16px or larger keeps iPhone Safari from zooming in when a field is tapped */
@@ -1941,6 +1944,29 @@ label.f{font-size:13px}
 @media (max-width:760px){.tb-bar b[data-s],.tb-bar span[data-s]{font-size:0}
 .tb-bar b[data-s]::after,.tb-bar span[data-s]::after{content:attr(data-s)}
 .tb-bar b[data-s]::after{font-size:12.5px}.tb-bar span[data-s]::after{font-size:11.5px}}
+/* Other sites' calendar links on the property form */
+.xlinks{margin-top:18px;padding-top:16px;border-top:1px dashed var(--rule)}
+.xl-help{font-size:13px;color:var(--fg2);margin:2px 0 10px;max-width:68ch}
+.xl-row{margin-top:8px;align-items:center}
+.xl-tag,.src-tag{display:inline-block;font-size:11px;font-weight:600;line-height:1;padding:4px 7px;border-radius:999px;background:var(--sunk);color:var(--fg2);border:1px solid var(--rule);white-space:nowrap}
+.xl-saved{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--rule);border-radius:var(--r2);margin-top:8px;background:var(--surface)}
+.xl-saved .xl-site{font-weight:600;font-size:14px}
+.xl-saved .xl-st{font-size:13px;color:var(--fg2);flex:1}
+.xl-saved.gone .xl-site{text-decoration:line-through;color:var(--fg3)}
+.src-tag{margin-left:6px;vertical-align:1px;font-size:10.5px;padding:3px 6px}
+/* Clean details panel */
+.photo-modal{grid-template-columns:minmax(0,1fr)}
+.ji-card{max-width:520px;max-height:calc(100dvh - 48px);overflow:auto;justify-self:center}
+.ji-when{font-size:14px;font-weight:600;color:var(--fg);margin:-4px 0 12px}
+.ji{margin:0 0 14px;display:grid;gap:0}
+.ji-row{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:9px 0;border-top:1px solid var(--rule);font-size:13.5px}
+.ji-row dt{color:var(--fg2)}
+.ji-row dd{margin:0;color:var(--fg);overflow-wrap:anywhere}
+.job-row[data-job-info]{cursor:pointer}
+.job-row[data-job-info]:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.ev .ebody{display:flex;flex-direction:column;min-width:0}
+.ev .etm{font-weight:400;font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:760px){.ev .etm{display:none}.ji-row{grid-template-columns:96px 1fr}}
 </style>
 
 <a href="#canvas" class="skip-link">Skip to main content</a>
@@ -2068,11 +2094,42 @@ const clk=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(t||""));if(!m)return Stri
 const whenTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`:`After ${clk(j.from)}`;
 // Name the arrival date: "tomorrow" or "in 3 days" would read as from today, but it is counted from checkout.
 const ndate=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||""));if(!m)return "";const x=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],12));return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][x.getUTCDay()]+", "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][x.getUTCMonth()]+" "+x.getUTCDate()};
+/* A clean's title and its whole window, checkout to the next check-in. */
+const cleanTitle=j=>`${j.door} Turnover Clean`;
+const spanTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`
+  :j.next?`${clk(j.from)} – ${dowS(j.next)} ${clk(j.checkinAt||j.to)}`:`From ${clk(j.from)}`;
 const nextTxt=j=>{if(j.kind==="sameday")return `Same-day turn · check-in ${clk(j.to)}`;const n=ndate(j.next||j.nextArrival);return n?`Next check-in ${n}`:"No check-in booked yet"};
 const fmtPhone=v=>{const d=String(v||"").replace(/\D/g,"");const u=d.length===11&&d[0]==="1"?d.slice(1):d.length===10?d:"";return u?`(${u.slice(0,3)}) ${u.slice(3,6)}-${u.slice(6)}`:String(v||"")};
 const durTxt=m=>{m=+m||0;const h=Math.floor(m/60),r=m%60;return h&&r?`${h} hr ${r} min`:h?`${h} hr`:`${r} min`};
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const el=s=>document.querySelector(s);
+
+/* Other sites' calendar links for one property (Vrbo, Booking.com, direct).
+   Saved links show by site only; their addresses never come back to the page. */
+const MAX_EXTRA=3; let xlRowsShown=0;
+const siteOf=u=>{try{const h=new URL(u).hostname.toLowerCase();
+  return /(^|\.)airbnb\./.test(h)?"Airbnb":/(^|\.)(vrbo|homeaway|abritel|fewo-direkt|stayz|bookabach)\./.test(h)?"Vrbo":/(^|\.)booking\.com$/.test(h)?"Booking.com":"Calendar"}catch{return ""}};
+function extraLinksHtml(editP,lock){
+  const saved=editP?(editP.links||[]).filter(l=>!l.main):[];
+  const kept=saved.filter(l=>!form.rmLinks.has(l.index)).length;
+  const room=Math.max(0,MAX_EXTRA-kept);
+  const rows=Math.min(room,Math.max(form.xn,saved.length?0:1)); xlRowsShown=rows;
+  let h=`<div class="xlinks">
+    <div class="field-row"><label class="f" for="fX0">Same property on another site? <span class="muted">(optional)</span></label></div>
+    <p class="xl-help">Add its Vrbo, Booking.com or direct-booking calendar link. Each site copies the others' bookings in as blocked dates; Turn Board matches them up, so every guest gets a clean and only your own blocks stay blocked.</p>`;
+  for(const l of saved){
+    const gone=form.rmLinks.has(l.index);
+    h+=`<div class="xl-saved${gone?" gone":""}"><span class="xl-site">${esc(l.source)} link</span>
+      <span class="xl-st">${gone?"Will be removed when you save":l.failures?`Not reachable (${esc(l.error||"error")})`:"Connected"}</span>
+      <button type="button" class="btn ghost sm" data-rm-link="${l.index}" ${lock?"disabled":""}>${gone?"Keep":"Remove"}</button></div>`;
+  }
+  for(let i=0;i<rows;i++){
+    const v=form["x"+i]||"", site=siteOf(v.trim());
+    h+=`<div class="row xl-row"><input type="text" id="fX${i}" data-f="x${i}" value="${esc(v)}" placeholder="https://www.vrbo.com/icalendar/…" aria-label="Calendar link from another site" style="flex:1;min-width:240px" ${lock?"disabled":""}><span class="xl-tag"${site?"":" hidden"}>${esc(site)}</span></div>`;
+  }
+  if(rows<room) h+=`<button type="button" class="field-help" id="addXLink" ${lock?"disabled":""}>+ Add ${rows||saved.length?"another":"a"} site's link</button>`;
+  return h+`</div>`;
+}
 
 /* Muted Notion-friendly property swatch colors for instant visual scanning */
 const SWATCHES=["#2383e2","#0f7b6c","#9065b0","#d9730d","#ad1a72","#6940a5","#4d6461"];
@@ -2096,7 +2153,9 @@ function parseFeed(ics){
     const sum=g("SUMMARY")||"";
     // DTEND is EXCLUSIVE — it is checkout day, not the last night.
     out.push({uid:g("UID")||ymd(s)+"_"+ymd(e),summary:sum,firstNight:ymd(s),checkout:ymd(e),
-      isBlock:BLOCK.test(sum)});
+      isBlock:BLOCK.test(sum),src:g("X-TB-SOURCE")||"",
+      // Airbnb puts the reservation's page in DESCRIPTION; the host can open it from the clean's details.
+      resUrl:(/https:\/\/www\.airbnb\.[a-z.]+\/hosting\/reservations\/details\/[A-Za-z0-9]+/.exec(g("DESCRIPTION")||"")||[""])[0]});
   }
   return out.sort((a,b)=>a.firstNight.localeCompare(b.firstNight));
 }
@@ -2112,7 +2171,8 @@ function deriveJobs(p,events){
     if(nx){next=nx.firstNight;slack=dd(ev.checkout,nx.firstNight);kind=slack===0?"sameday":"flex"}
     jobs.push({id:p.id+":"+ev.uid,doorId:p.id,door:p.name,who:p.who||"",date:ev.checkout,kind,next,slack,
       minutes:+p.minutes||120,from:p.checkoutTime||"11:00",
-      to:kind==="sameday"?(p.checkinTime||"15:00"):"20:00",uid:ev.uid,
+      to:kind==="sameday"?(p.checkinTime||"15:00"):"20:00",uid:ev.uid,src:ev.src||"",
+      checkinAt:p.checkinTime||"15:00",stayFrom:ev.firstNight,nights:dd(ev.firstNight,ev.checkout),resUrl:ev.resUrl||"",
       linen:L,linenPick,linenStuck});
   }
   return jobs.sort((a,b)=>a.date.localeCompare(b.date));
@@ -2123,7 +2183,7 @@ const CLEAN_PATH=location.pathname.replace(/\/+$/,"")||"/";
 const URL_PARAMS=new URLSearchParams(location.search);
 let DB=null, props=[], sampleProps=[], shares=[], cleaners=[], sampleCleaners=[],
     completions={}, sampleCompletions={}, firebaseCfg=null, verifyResult=null,
-    preflight=null, preflightTesting=false, photoModal=null,
+    preflight=null, preflightTesting=false, photoModal=null, jobInfo=null,
     backupsList=null, backupsLoading=false,
     integ=null, integLoading=false, integError="", integSecret="",
     dismissedSetup=false,
@@ -2179,6 +2239,7 @@ const S={
 const form={
   address:"",access:"",
   name:"",client:"",who:"",ical:"",minutes:"120",co:"11:00",ci:"15:00",ics:"",checklist:DEFAULT_CHECKLIST_TEXT,
+  x0:"",x1:"",x2:"",xn:0,rmLinks:new Set(),
   shareName:"",shareProps:new Set(),
   cName:"",cEmail:"",cPhone:"",cEmailOn:true,cSmsOn:false,cSmsConsent:false,
   licenseKey:"",
@@ -2305,6 +2366,7 @@ document.addEventListener("keydown",e=>{
   if(e.ctrlKey||e.metaKey||e.altKey) return;
   const k=e.key.toLowerCase();
   if(kbModalOpen){ if(k==="escape") toggleKbModal(false); return; }
+  if(jobInfo&&k==="escape"){ document.getElementById("closeJobInfo")?.click(); return; }
   if(gPrefix){
     clearTimeout(gTimer); gPrefix=false;
     const nav={s:"schedule",p:"props",c:"cleaners",n:"notify",l:"share"}[k];
@@ -2499,13 +2561,13 @@ function pageSchedule(){
   const list=activeProps();
   const writable=canWrite();
   const topRight=list.length
-    ? `<button class="btn ghost sm" onclick="exportCSV()" title="Export CSV (E)">
+    ? `<button class="btn ghost sm" onclick="exportCSV()" title="Export CSV (E)" aria-label="Export CSV">
         <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13l4 4 4-4"/><path d="M10 3v14"/></svg>
         <span>Export</span></button>
-       <button class="btn ghost sm" onclick="printSchedule()" title="Print (P)">
+       <button class="btn ghost sm" onclick="printSchedule()" title="Print (P)" aria-label="Print">
         <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="12" width="12" height="5" rx="1"/><path d="M6 12V3h8v9"/><path d="M2 8h16v6H2z"/></svg>
         <span>Print</span></button>
-       ${writable&&srv?`<button class="btn subtle sm" id="syncNow" ${polling?"disabled":""}>${IC.sync}<span>${polling?"Syncing…":"Sync calendars"}</span></button>`:""}
+       ${writable&&srv?`<button class="btn subtle sm" id="syncNow" title="Sync calendars" aria-label="Sync calendars" ${polling?"disabled":""}>${IC.sync}<span>${polling?"Syncing…":"Sync calendars"}</span></button>`:""}
        ${writable&&!DEMO?`<button class="btn sm" data-go="props">${IC.plus}<span>Add property</span></button>`:""}`
     : "";
   setTopbar("Schedule", topRight);
@@ -2689,7 +2751,7 @@ function pageSchedule(){
             : `<span class="muted">On site</span>`;
         return `<tr>
           <td class="num">${esc(L.w===dowFull(j.date)?dowS(j.date)+", "+md(j.date):L.w+" · "+md(j.date))}</td>
-          <td><div class="cell-prop" style="--sw:${swatchFor(j.doorId)}"><i class="sw">${initials(j.door)}</i><span>${esc(j.door)}${j.client?`<span class="cell-client">${esc(j.client)}</span>`:""}</span></div></td>
+          <td><div class="cell-prop" style="--sw:${swatchFor(j.doorId)}"><i class="sw">${initials(j.door)}</i><span>${esc(j.door)}${j.src&&j.src!=="Calendar"?`<span class="src-tag" title="This guest booked on ${esc(j.src)}">${esc(j.src)}</span>`:""}${j.client?`<span class="cell-client">${esc(j.client)}</span>`:""}</span></div></td>
           <td>${urg}</td>
           <td class="num">${esc(whenTxt(j))}</td>
           <td>${j.who?esc(j.who):`<span class="muted">Unassigned</span>`}</td>
@@ -2734,8 +2796,8 @@ function pageSchedule(){
       </div>
       ${js.slice(0,3).map(j=>{
         const done=!!activeCompletions()[j.id];
-        return `<span class="ev${!done&&j.kind==="sameday"?" hot":""}" style="--sw:${swatchFor(j.doorId)}" title="${esc(j.door)}${!done&&j.kind==="sameday"?" · Same-day":""}">
-          <i class="edot"></i><span class="enm">${done?"✓ ":""}${esc(j.door)}</span>
+        return `<span class="ev${!done&&j.kind==="sameday"?" hot":""}" data-job-info="${esc(j.id)}" style="--sw:${swatchFor(j.doorId)}" title="${esc(cleanTitle(j)+" · "+spanTxt(j))}${!done&&j.kind==="sameday"?" · Same-day turn":""}">
+          <i class="edot"></i><span class="ebody"><span class="enm">${done?"✓ ":""}${esc(cleanTitle(j))}</span><span class="etm">${esc(spanTxt(j))}</span></span>
         </span>`;
       }).join("")}
       ${js.length>3?`<span class="ev more">+${js.length-3} more</span>`:""}
@@ -2798,10 +2860,10 @@ function jobRow(j){
   const act=notifyActionCell(j);
   /* Two lines: what and when on top, the details underneath. */
   const who=j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`;
-  return `<div class="job-row r2" draggable="true" data-job-id="${esc(j.id)}" style="--sw:${swatchFor(j.doorId)}">
+  return `<div class="job-row r2" draggable="true" data-job-id="${esc(j.id)}" data-job-info="${esc(j.id)}" tabindex="0" role="button" aria-label="${esc(cleanTitle(j)+", "+md(j.date)+", "+spanTxt(j))}. Open details" style="--sw:${swatchFor(j.doorId)}">
     <div class="job-l1">
-      <span class="job-prop"><i class="sw">${initials(j.door)}</i><span class="nm">${esc(j.door)}</span></span>
-      <span class="job-time">${esc(whenTxt(j))}</span>
+      <span class="job-prop"><i class="sw">${initials(j.door)}</i><span class="nm">${esc(cleanTitle(j))}</span>${j.src&&j.src!=="Calendar"?`<span class="src-tag" title="This guest booked on ${esc(j.src)}">${esc(j.src)}</span>`:""}</span>
+      <span class="job-time">${esc(spanTxt(j))}</span>
     </div>
     <div class="job-l2">
       <span class="job-details">${j.client?`<span>${esc(j.client)}</span><span class="dot">·</span>`:""}${urg}<span class="dot">·</span><span>${who}</span><span class="dot">·</span><span>${esc(dur(j.minutes))}</span></span>
@@ -2899,15 +2961,16 @@ function pageProps(){
               <b style="color:var(--ok)">Calendar link verified</b>
               <div class="preflight-stats">
                 <span>${preflight.guests} guest booking${preflight.guests===1?"":"s"}</span>
-                ${preflight.blocks?`<span>${preflight.blocks} personal block${preflight.blocks===1?"":"s"} (not guest stays)</span>`:""}
+                ${preflight.blocks?`<span>${preflight.blocks} blocked date range${preflight.blocks===1?"":"s"}</span>`:""}
                 <span>${preflight.upcoming} upcoming clean${preflight.upcoming===1?"":"s"}</span>
-                ${preflight.sameDayCount?`<span style="color:var(--hot)">${preflight.sameDayCount} same-day rush</span>`:""}
+                ${preflight.sameDayCount?`<span style="color:var(--same)">${preflight.sameDayCount} same-day turn${preflight.sameDayCount===1?"":"s"}</span>`:""}
               </div>
-              ${preflight.guests===0&&preflight.blocks>0?`<div style="margin-top:6px;font-size:13px;color:var(--fg2)">Your calendar has blocked dates but no guest reservations yet. Cleans will appear automatically when guests book.</div>`:""}
+              ${preflight.blocks>0?`<div style="margin-top:6px;font-size:13px;color:var(--fg2)">Blocked dates can be your own, or guests who booked on another site: Airbnb shows Vrbo stays as “Not available”, and those get no clean. If this property is on another site too, add that site's link below.</div>`:""}
               ${preflight.nextCheckout?`<div style="margin-top:4px">Next checkout: <b>${esc(md(preflight.nextCheckout))}</b>${preflight.preview?.length>1?" · Also "+preflight.preview.slice(1).map(p=>md(p.date)).join(", "):""}</div>`:""}
             </div>`
          : `<div class="preflight bad"><b>Could not read calendar:</b> ${esc(preflight.error||"Invalid feed")}</div>`)
-         : ""}`
+         : ""}
+       ${extraLinksHtml(editP,lockAdd)}`
     : `<label class="f" for="fIcs">Paste iCal calendar text</label>
        <textarea id="fIcs" data-f="ics" spellcheck="false" placeholder="BEGIN:VCALENDAR…" ${lockAdd?"disabled":""}>${esc(form.ics)}</textarea>`;
 
@@ -2931,7 +2994,7 @@ function pageProps(){
         ${[["","Pick a duration"],...["60","90","120","150","180","240","300","360"].map(v=>[v,durTxt(v)])].map(([v,l])=>`<option value="${v}"${String(form.minutes)===v?" selected":""}>${l}</option>`).join("")}
       </select></div>
       <div><label class="f" for="fCo">Checkout time</label><input type="time" id="fCo" data-f="co" value="${esc(form.co)}" step="900" ${lockAdd?"disabled":""}></div>
-      <div><label class="f" for="fCi">Next check-in</label><input type="time" id="fCi" data-f="ci" value="${esc(form.ci)}" step="900" ${lockAdd?"disabled":""}></div>
+      <div><label class="f" for="fCi">Check-in time</label><input type="time" id="fCi" data-f="ci" value="${esc(form.ci)}" step="900" ${lockAdd?"disabled":""}></div>
     </div>
     <div class="form-sec">For your cleaner</div>
     <div class="form-grid form-grid-2">
@@ -4471,7 +4534,7 @@ function render(){
         </div>
       </div>`
     : "";
-  el("#canvas").innerHTML=sampleBanner+page()+modalHtml;
+  el("#canvas").innerHTML=sampleBanner+page()+modalHtml+jobInfoHtml();
   /* A short fade only when the page itself changes, not on every filter or keystroke. */
   const pageKey=needLogin?"login":S.page;
   if(render.lastPage!==pageKey){
@@ -4516,7 +4579,7 @@ function mapDoors(doors){
     id:d.id,name:d.name,client:d.client||"",who:d.cleaner||d.who||"",minutes:d.minutes||120,
     checkoutTime:d.checkout||"11:00",checkinTime:d.checkin||"15:00",
     ics:d.ics||"",failures:d.failures||0,linen:d.linen||null,paused:!!d.paused,
-    address:d.address||"",access:d.access||"",checklist:d.checklist||null
+    address:d.address||"",access:d.access||"",checklist:d.checklist||null,links:d.links||[]
   }));
 }
 async function loadServer(){
@@ -4608,6 +4671,39 @@ async function saveDb(id,body){
   if(!DB) return false;
   try{ await DB.collection("doors").doc(id).set(body); return true }
   catch(e){ msg.add={text:"Couldn't save.",bad:true}; render(); return false }
+}
+
+/* ===== One clean's details ===== */
+function jobInfoHtml(){
+  if(!jobInfo) return "";
+  const j=jobsAll().find(x=>x.id===jobInfo);
+  if(!j){ jobInfo=null; return ""; }
+  const p=activeProps().find(x=>x.id===j.doorId)||{};
+  const comp=activeCompletions()[j.id]||null;
+  const row=(k,v)=>v?`<div class="ji-row"><dt>${k}</dt><dd>${v}</dd></div>`:"";
+  const list=(p.checklist&&p.checklist.length?p.checklist:[]);
+  const status=comp?`<span style="color:var(--ok)">Done · ${esc(fmtClock(comp.completedAt))}${comp.cleanerName?" by "+esc(comp.cleanerName):""}</span>`
+    :j.kind==="sameday"?`<span style="color:var(--same)">Same-day turn: must be done by ${esc(clk(j.to))}</span>`
+    :j.next?`Next guest checks in ${esc(ndate(j.next))} at ${esc(clk(j.checkinAt||"15:00"))}`:"No check-in booked yet";
+  return `<div class="photo-modal" id="jobInfoBack">
+    <div class="photo-card ji-card" role="dialog" aria-modal="true" aria-labelledby="jiTitle">
+      <div class="photo-card-hd"><b id="jiTitle">${esc(cleanTitle(j))}</b><button type="button" class="btn ghost sm" id="closeJobInfo">Close</button></div>
+      <div class="ji-when">${esc(ndate(j.date))} · ${esc(spanTxt(j))}</div>
+      <dl class="ji">
+        ${row("Status",status)}
+        ${row("Guest leaving",j.stayFrom?`${esc(ndate(j.stayFrom))} – ${esc(ndate(j.date))} · ${j.nights} night${j.nights===1?"":"s"}${j.src&&j.src!=="Calendar"?` · booked on ${esc(j.src)}`:""}`:"")}
+        ${row("Guests",`<span class="muted">Not in Airbnb or Vrbo calendar links${j.resUrl?". See the reservation for the guest count":""}</span>`)}
+        ${row("Cleaner",j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`)}
+        ${row("Takes about",esc(dur(j.minutes)))}
+        ${row("Address",p.address?esc(p.address):"")}
+        ${row("Getting in",p.access?esc(p.access):"")}
+        ${row("Linen",j.linenPick?`Pick up from ${esc(j.linenPick)}`:j.linenStuck?`<span style="color:var(--hot)">Dirty out, clean not back yet</span>`:"")}
+        ${row("Checklist",list.length?`${list.length} item${list.length===1?"":"s"}${comp&&comp.checklist?` · ${comp.checklist.filter(x=>x.done).length} done`:""}`:"")}
+        ${row("Cleaner's note",comp&&comp.note?`“${esc(comp.note)}”`:"")}
+      </dl>
+      ${j.resUrl?`<a class="btn subtle sm" href="${esc(j.resUrl)}" target="_blank" rel="noopener noreferrer">Open reservation on Airbnb</a>`:""}
+    </div>
+  </div>`;
 }
 
 /* ===== Event Wiring ===== */
@@ -4941,6 +5037,16 @@ function wire(){
       .catch(()=>{});
   });
   on("#closePhoto",()=>{ photoModal=null; render() });
+  document.querySelectorAll("[data-job-info]").forEach(r=>{
+    const open=e=>{ const hit=e.target.closest("button,a,select,input,textarea,label"); if(hit&&r.contains(hit)) return;
+      e.stopPropagation(); jobInfo=r.dataset.jobInfo; render(); el("#closeJobInfo")?.focus(); };
+    r.addEventListener("click",open);
+    if(r.classList.contains("ev")) return; // the day's button keeps the keyboard; a tap on a clean opens it
+    r.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target===r){ e.preventDefault(); open(e); } });
+  });
+  on("#closeJobInfo",()=>{ const id=jobInfo; jobInfo=null; render(); document.querySelector(`[data-job-info="${CSS.escape(id)}"][tabindex]`)?.focus(); });
+  const jb=el("#jobInfoBack");
+  if(jb) jb.addEventListener("click",e=>{ if(e.target===jb){ jobInfo=null; render() } });
   const pb=el("#photoBackdrop");
   if(pb) pb.addEventListener("click",e=>{ if(e.target===pb){ photoModal=null; render() } });
   on("[data-tog]",n=>{const id=n.dataset.tog; S.off.has(id)?S.off.delete(id):S.off.add(id); render()});
@@ -4999,6 +5105,10 @@ function wire(){
     render();
   });
 
+  on("#addXLink",()=>{ form.xn=Math.min(MAX_EXTRA,xlRowsShown+1); render(); el("#fX"+(form.xn-1))?.focus(); });
+  on("[data-rm-link]",n=>{ const i=+n.dataset.rmLink; form.rmLinks.has(i)?form.rmLinks.delete(i):form.rmLinks.add(i); render(); });
+  document.querySelectorAll(".xl-row input").forEach(i=>i.addEventListener("input",()=>{
+    const t=i.parentNode.querySelector(".xl-tag"), site=siteOf(i.value.trim()); t.textContent=site; t.hidden=!site; }));
   on("#testIcal",async()=>{
     const ical=(form.ical=el("#fIcal")?.value||"").trim();
     if(!ical){ preflight={ok:false,error:"Paste an iCal export link first."}; render(); return }
@@ -5041,7 +5151,8 @@ function wire(){
         if(!form.ical.trim() && !editingProp) throw new Error("Paste the iCal calendar link.");
         const j=await api("/api/setup/property",{...(editingProp?{id:editingProp}:{}),name:form.name.trim(),client:form.client.trim(),who:form.who.trim(),cleaner:form.who.trim(),
           minutes:+form.minutes||120,checkout:form.co.trim()||"11:00",checkin:form.ci.trim()||"15:00",
-          ical:form.ical.trim(),checklist:form.checklist,address:form.address,access:form.access});
+          ical:form.ical.trim(),checklist:form.checklist,address:form.address,access:form.access,
+          icalExtraAdd:[form.x0,form.x1,form.x2].map(v=>String(v||"").trim()).filter(Boolean),icalExtraRemove:[...form.rmLinks]});
         const head=editingProp?`Saved ${form.name.trim()}.`:j.calendar.upcoming>0
           ? `${form.name.trim()} added — ${j.calendar.upcoming} upcoming clean${j.calendar.upcoming===1?"":"s"} found.`
           : `${form.name.trim()} added. No guest reservations yet — cleans will appear automatically when guests book.`;
@@ -5056,14 +5167,14 @@ function wire(){
       }
       ok=true;
     }catch(e){ msg.add={text:e.message,bad:true} }
-    if(ok){ whoNew=false; editingProp=null; Object.assign(form,{name:"",client:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",address:"",access:"",checklist:DEFAULT_CHECKLIST_TEXT}); preflight=null; }
+    if(ok){ whoNew=false; editingProp=null; Object.assign(form,{name:"",client:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",address:"",access:"",checklist:DEFAULT_CHECKLIST_TEXT,x0:"",x1:"",x2:"",xn:0,rmLinks:new Set()}); preflight=null; }
     await refresh();
   });
 
   on("[data-edit-prop]",n=>{
     const p=props.find(x=>x.id===n.dataset.editProp); if(!p) return;
     editingProp=p.id; whoNew=false; preflight=null; delete msg.add;
-    Object.assign(form,{name:p.name,client:p.client||"",who:p.who||"",ical:"",ics:"",minutes:String(p.minutes||120),
+    Object.assign(form,{name:p.name,client:p.client||"",who:p.who||"",ical:"",ics:"",minutes:String(p.minutes||120),x0:"",x1:"",x2:"",xn:0,rmLinks:new Set(),
       co:p.checkoutTime||"11:00",ci:p.checkinTime||"15:00",address:p.address||"",access:p.access||"",
       checklist:(p.checklist&&p.checklist.length?p.checklist.join("\n"):DEFAULT_CHECKLIST_TEXT)});
     render();
@@ -5071,7 +5182,7 @@ function wire(){
   });
   on("#cancelProp",()=>{
     editingProp=null; preflight=null; delete msg.add;
-    Object.assign(form,{name:"",client:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",address:"",access:"",checklist:DEFAULT_CHECKLIST_TEXT});
+    Object.assign(form,{name:"",client:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",address:"",access:"",checklist:DEFAULT_CHECKLIST_TEXT,x0:"",x1:"",x2:"",xn:0,rmLinks:new Set()});
     render();
   });
   on("[data-client-for]",async n=>{

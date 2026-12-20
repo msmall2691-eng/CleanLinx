@@ -245,6 +245,7 @@ details.getin .gi{padding:0 13px 12px;font-size:14px;line-height:1.5;white-space
 :root[data-theme="dark"]{--same:#f6ad55;--same-soft:#2d2111;--same-rule:#55401f;--turn:#93b4ff;--turn-soft:#151f36;--turn-rule:#28385e}
 .job .urg-hot{color:var(--same)}
 .job .urg-calm{color:var(--turn)}
+.job .nm .src{display:inline-block;margin-left:8px;font-size:11px;font-weight:600;padding:3px 7px;border-radius:999px;background:var(--sunk,#f1f3f5);color:var(--fg-2,#6b6a66);vertical-align:2px}
 </style>
 
 <div class="topbar">
@@ -509,7 +510,7 @@ function jobCard(j){
   const door = (data.doors || []).find(d => d.id === j.doorId);
   const address = j.address || door?.address || "";
   const isToday = j.date === data.today;
-  return `<div class="job${isToday?" today":""}"><div class="top"><span class="nm">${esc(j.door)}</span>
+  return `<div class="job${isToday?" today":""}"><div class="top"><span class="nm">${esc(j.door)}${j.source&&j.source!=="Calendar"?`<span class="src">${esc(j.source)} guest</span>`:""}</span>
       <span class="when">${esc(whenTxt(j))}</span></div>
     <div class="sub">Takes about ${esc(dur(j.minutes))}</div>
     <div class="${j.kind==="sameday"?"urg-hot":"urg-calm"}">${esc(nextTxt(j))}</div>
