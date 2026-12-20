@@ -65,6 +65,16 @@ t('a blocked date is not a booking', !ov.some(o => o.b.firstNight === '2026-12-0
 t('stays that already ended are skipped', findOverlaps(dbl, { today: '2026-12-05' }).length === 0);
 const xs = findOverlaps(mergeFeeds([{ source: 'Airbnb', text: cal(ev('20261210', '20261213', 'a9@airbnb.com', 'Reserved')) },
   { source: 'Vrbo', text: cal(ev('20261211', '20261214', 'v9', 'Reserved - Kim')) }]));
+const sameDates = mergeFeeds([{ source: 'Airbnb', text: cal(ev('20261225', '20261228', 'a7@airbnb.com', 'Reserved')) },
+  { source: 'Vrbo', text: cal(ev('20261225', '20261228', 'v7-vrbo', 'Reserved - Lee')) }]);
+t('two sites with a booking on the exact same dates: still one clean', sameDates.filter(e => !e.isBlock).length === 1);
+const sd = findOverlaps(parseFeed(eventsToIcs(sameDates)));
+t('but flagged as a possible double booking', sd.length === 1 && sd[0].same === true && sd[0].a.source === 'Airbnb' && sd[0].b.source === 'Vrbo', JSON.stringify(sd));
+t('and the host can mark it as one guest', findOverlaps(parseFeed(eventsToIcs(sameDates)), { ok: { [sd[0]?.key]: true } }).length === 0);
+const echo = mergeFeeds([{ source: 'Airbnb', text: cal(ev('20261225', '20261228', 'a8@airbnb.com', 'Reserved')) },
+  { source: 'Vrbo', text: cal(ev('20261225', '20261228', 'a8@airbnb.com', 'Reserved')) }]);
+t('the same booking ID on both sites is one guest, not flagged', findOverlaps(parseFeed(eventsToIcs(echo))).length === 0);
+t('a copy inside one export is not flagged', findOverlaps(merged).length === 0);
 t('an Airbnb and a Vrbo guest on the same nights are named by site', xs.length === 1 && xs[0].a.source === 'Airbnb' && xs[0].b.source === 'Vrbo', JSON.stringify(xs));
 
 console.log('\n=== server: a property with two links ===');
@@ -130,6 +140,12 @@ try {
   const door4 = st4.doors.find(x => x.name === 'Keystone');
   t('a booking on nights the other link already booked is reported', door4.overlaps.length === 1
     && door4.overlaps[0].a.firstNight === `${d(9).slice(0, 4)}-${d(9).slice(4, 6)}-${d(9).slice(6)}`, JSON.stringify(door4.overlaps));
+  const okr = await (await post('/api/setup/property/overlap', { id: door4.id, key: door4.overlaps[0]?.key }, H)).json();
+  t('the host can hide a double booking they sorted out', okr.ok && okr.overlaps.length === 0, JSON.stringify(okr));
+  const st5 = await (await fetch(B + '/api/state', { headers: H })).json();
+  t('and it stays hidden', st5.doors.find(x => x.name === 'Keystone').overlaps.length === 0);
+  const badKey = await post('/api/setup/property/overlap', { id: door4.id, key: 'nope' }, H);
+  t('a malformed answer is refused', badKey.status === 400);
   airbnbDouble = false;
 
   const rm = await (await post('/api/setup/property', { id: door.id, name: 'Keystone', ical: '', icalExtraRemove: [0] }, H)).json();
