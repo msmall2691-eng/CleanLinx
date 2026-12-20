@@ -2264,7 +2264,8 @@ const server = createServer(async (req, res) => {
         if (!/^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(key)) return json(res, 400, { error: 'Which dates?' });
         const kind = b.kind === 'guest' || b.kind === 'owner' ? b.kind : null;
         const st = ctx.store.doors[door.id] || {};
-        const before = new Set(jobsFor(door, st, ctx).map(j => j.id));
+        const jobsBefore = jobsFor(door, st, ctx);
+        const before = new Set(jobsBefore.map(j => j.id));
         const answers = { ...(door.blockKinds || {}) };
         if (kind) answers[key] = kind; else delete answers[key];
         // Forget answers about stays that ended over a month ago.
@@ -2272,13 +2273,23 @@ const server = createServer(async (req, res) => {
         for (const k of Object.keys(answers)) if (k.split('_')[1] < old) delete answers[k];
         door.blockKinds = Object.keys(answers).length ? answers : undefined;
         ctx.saveConfig();
-        // A new guest stay is a new clean: tell the cleaner, as for any new booking.
-        const added = jobsFor(door, st, ctx).filter(j => !before.has(j.id) && j.date >= today(ctx));
+        // A new guest stay is a new clean, and taking one back cancels it: tell the
+        // cleaner and any connected app, as for a booking that came or went.
+        const jobsNow = jobsFor(door, st, ctx);
+        const nowIds = new Set(jobsNow.map(j => j.id));
+        const added = jobsNow.filter(j => !before.has(j.id) && j.date >= today(ctx));
+        const removed = jobsBefore.filter(j => !nowIds.has(j.id) && j.date >= today(ctx));
+        const at = new Date().toISOString();
+        const changes = [
+          ...added.map(j => ({ type: 'added', doorId: door.id, door: door.name, uid: j.uid, checkout: j.date, at })),
+          ...removed.map(j => ({ type: 'removed', doorId: door.id, door: door.name, uid: j.uid, at })),
+        ];
+        if (changes.length && hookSettings(ctx.config).on) await sendChangeHooks(ctx, door, changes, jobsBefore, { fetchImpl: fetch });
         const notified = [];
         if (added.length && notificationSettings(ctx).enabled) {
           for (const job of added) {
             const nr = await notifyForJob(job, { ctx, trigger: 'auto', fetchImpl: fetch });
-            if (nr.results?.length) notified.push(job.date);
+            if ((nr.results || []).some(x => x.status === 'sent' || x.status === 'preview')) notified.push(job.date);
           }
         }
         return json(res, 200, { ok: true, blocks: blockInfo(door, st, ctx), added: added.map(j => j.date), notified });

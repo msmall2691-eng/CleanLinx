@@ -51,6 +51,8 @@ const feeds = createServer((q, r) => {
     : cal(ev(d(1), d(3), 'a1@airbnb.com', 'Reserved'), ev(d(3), d(6), 'b1', 'Airbnb (Not available)'),
       ev(d(10), d(12), 'b2', 'Airbnb (Not available)'), ev(d(40), d(200), 'b3', 'Airbnb (Not available)')));
 }).listen(8899);
+const hooks = [];
+const catcher = createServer((q, r) => { let b = ''; q.on('data', c => b += c); q.on('end', () => { hooks.push(JSON.parse(b || '{}')); r.end('ok'); }); }).listen(8889);
 const srv = spawn('node', [new URL('./server.js', import.meta.url).pathname], {
   stdio: 'ignore',
   env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, ADMIN_PASSWORD: PW, SESSION_SECRET: 'blocks-secret',
@@ -64,6 +66,7 @@ try {
   const cl = await (await post('/api/setup/cleaner', { name: 'Rosa' }, H)).json();
   const add = await (await post('/api/setup/property', { name: 'Key', ical: 'http://localhost:8899/airbnb.ics', cleaner: 'Rosa' }, H)).json();
   const id = add.property.id;
+  t('a webhook can be set up', (await post('/api/setup/zapier', { url: 'http://127.0.0.1:8889/hooks/catch/1/x', on: true }, H)).status === 200);
   const state = async () => {
     const st = await (await fetch(B + '/api/state', { headers: H })).json();
     const door = st.doors.find(x => x.id === id);
@@ -85,6 +88,8 @@ try {
   t('the new clean says another site, as marked', s.jobs[1].source === 'Another site' && s.jobs[1].marked === true);
   t('the page gets the answer in its calendar copy', /X-TB-KIND:guest/.test(s.door.ics));
   t('one question left, one answered', s.door.blocks.questions.length === 1 && s.door.blocks.answered[0]?.kind === 'guest');
+  t('a connected app hears about the new clean', hooks.some(h => h.event === 'cleaning.added' && h.date === iso(d(6))), JSON.stringify(hooks));
+  t('the cleaner has no email or phone, so the host is not told they were', g.notified.length === 0);
   const cj = await (await fetch(B + '/api/c/' + cl.cleaner.token)).json();
   t("the cleaner's page shows the new clean", (cj.jobs || []).some(j => j.date === iso(d(6))), JSON.stringify((cj.jobs || []).map(j => j.date)));
 
@@ -95,12 +100,13 @@ try {
   await post('/api/setup/property/block', { id, key: guestKey, kind: null }, H);
   s = await state();
   t('"Ask again" takes the clean away and asks again', s.jobs.length === 1 && s.door.blocks.questions.length === 1);
+  t('and the connected app hears it was cancelled', hooks.some(h => h.event === 'cleaning.cancelled'), JSON.stringify(hooks.map(h => h.event)));
 
   await post('/api/setup/property', { id, name: 'Key', ical: '', icalExtraAdd: ['http://localhost:8899/vrbo.ics'], cleaner: 'Rosa' }, H);
   s = await state();
   t('with the Vrbo link added, nothing to ask and the guest is matched', s.door.blocks.questions.length === 0 && s.jobs.length === 2, JSON.stringify(s.door.blocks));
 } finally {
-  srv.kill(); feeds.close();
+  srv.kill(); feeds.close(); catcher.close();
 }
 console.log(fail ? `\n${fail} CHECK(S) FAILED` : '\nALL BLOCKED-STAY CHECKS PASSED');
 process.exit(fail ? 1 : 0);
