@@ -25,7 +25,10 @@ export async function validateHookUrl(raw, { lookupFn = dnsPromises.lookup } = {
   let u;
   try { u = new URL(s) } catch { return { ok: false, error: "That doesn't look like a web address." } }
   const allowLoopback = /^(1|true|yes)$/i.test(String(process.env.TB_TEST_ALLOW_LOOPBACK_ICAL || '').trim());
-  if (u.protocol !== 'https:' && !(allowLoopback && u.protocol === 'http:'))
+  // Tests may post to a local catcher over plain http; every other link must be https.
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const isLoopback = host === 'localhost' || host === '::1' || /^127(\.\d{1,3}){3}$/.test(host);
+  if (u.protocol !== 'https:' && !(allowLoopback && isLoopback && u.protocol === 'http:'))
     return { ok: false, error: 'The webhook link needs to start with https://' };
   const check = await validateSafeIcalUrl(s, { lookupFn });
   if (!check.ok) {
