@@ -45,7 +45,19 @@ li b{color:var(--fg)}
 .tbl tr:last-child td{border-bottom:0}
 .foot{margin-top:36px;padding-top:20px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;font-size:13px;color:var(--fg3)}
 .foot-links{display:flex;gap:16px;flex-wrap:wrap}
-@media (max-width:640px){.topbar{padding:0 16px}.wrap{padding:24px 16px 56px}h1{font-size:24px}}
+.top-links a{white-space:nowrap}
+@media (max-width:640px){.topbar{padding:0 16px}.wrap{padding:24px 16px 56px}h1{font-size:24px}
+  /* the legal pages are linked from the footer, so a phone's top bar keeps just the account links */
+  .top-links .legal-link{display:none}
+  /* the subprocessor table stacks into one card per company */
+  .tbl,.tbl tbody,.tbl tr,.tbl td{display:block}
+  .tbl thead{display:none}
+  .tbl tr{border-bottom:1px solid var(--rule);padding:10px 12px}
+  .tbl tr:last-child{border-bottom:0}
+  .tbl td{border:0;padding:2px 0}
+  .tbl td:first-child{font-weight:600;color:var(--fg)}
+  .tbl td:nth-child(2)::before{content:"Purpose: ";font-weight:600;color:var(--fg)}
+  .tbl td:nth-child(3)::before{content:"Data processed: ";font-weight:600;color:var(--fg)}}
 </style>
 </head>
 <body>
@@ -59,9 +71,9 @@ li b{color:var(--fg)}
       <span>Turn Board</span>
     </a>
     <nav class="top-links" aria-label="Legal navigation">
-      <a href="/privacy" ${activePage === 'privacy' ? 'aria-current="page"' : ''}>Privacy Policy</a>
-      <a href="/terms" ${activePage === 'terms' ? 'aria-current="page"' : ''}>Terms of Service</a>
-      <a href="/sms" ${activePage === 'sms' ? 'aria-current="page"' : ''}>SMS alerts</a>
+      <a class="legal-link" href="/privacy" ${activePage === 'privacy' ? 'aria-current="page"' : ''}>Privacy Policy</a>
+      <a class="legal-link" href="/terms" ${activePage === 'terms' ? 'aria-current="page"' : ''}>Terms of Service</a>
+      <a class="legal-link" href="/sms" ${activePage === 'sms' ? 'aria-current="page"' : ''}>SMS alerts</a>
       <a href="/signup">Get started</a>
       <a href="/login">Sign in</a>
     </nav>

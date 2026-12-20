@@ -1147,6 +1147,11 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land-illus-tag.rush{color:var(--hot);background:var(--hot-soft);border:1px solid var(--hot-rule)}
 .land-illus-tag.ok{color:var(--ok);background:var(--ok-soft,rgba(52,168,83,.08));border:1px solid rgba(52,168,83,.2)}
 .land-illus-who{color:var(--fg2);font-size:13px}
+@media (max-width:480px){
+  /* phones: the cleaner's name drops under the property so nothing is cut off */
+  .land-illus-row{grid-template-columns:48px 1fr auto;gap:4px 10px;padding:12px 14px}
+  .land-illus-who{grid-column:2/-1;font-size:12.5px}
+}
 .land-illus-float{position:absolute;right:24px;bottom:-16px;background:#fff;border:1px solid rgba(0,0,0,.06);border-radius:12px;padding:10px 16px;box-shadow:0 4px 24px rgba(0,0,0,.1);font-size:13px;display:flex;align-items:center;gap:8px}
 .land-illus-float .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 3px var(--ok-soft,rgba(52,168,83,.12))}
 .land-illus-float span{color:var(--fg2);font-weight:500}
@@ -1820,10 +1825,19 @@ label.f{font-size:13px}
 .canvas:has(>.auth-canvas){max-width:none;padding:0}
 .canvas>.auth-canvas{min-height:calc(100vh - 52px)}
 
+@media (max-width:380px){
+  /* the smallest phones: tighter buttons so the name, theme, Sign in and Get started fit on one line */
+  .shell .crumbs.public+.topbar-right{gap:2px}
+  .shell .crumbs.public+.topbar-right .btn.sm{padding-left:8px;padding-right:8px}
+}
 @media (max-width:760px){
   /* the brand bar already names the workspace, so the top bar shows just the page */
   .shell .crumbs .root,.shell .crumbs .sep,.shell .crumbs .mode-note{display:none}
   .shell .crumbs .cur{font-size:15px}
+  /* signed-out pages have no brand bar, so the top bar keeps the product name */
+  .shell .crumbs.public .root{display:inline-block;color:var(--fg);font-weight:700;font-size:15px;padding-left:0}
+  .shell .crumbs.public .sep,.shell .crumbs.public .cur{display:none}
+  .shell .crumbs.public{flex:none}
   /* the page's buttons fit the phone: Export, Print and Sync show just their icons */
   .shell .topbar-right{flex:1 1 auto;min-width:0;justify-content:flex-end;gap:4px}
   .shell .topbar-right .btn.ghost>span,.shell .topbar-right #syncNow>span{display:none}
@@ -1995,12 +2009,14 @@ let theme="light";
 try{const v=localStorage.getItem("tb-theme"); if(THEMES.includes(v)) theme=v}catch{}
 /* Stand-alone buttons name what a click does; the sidebar row shows the current setting. */
 const themeBtnTxt=()=>theme==="dark"?"Light mode":"Dark mode";
+/* Top-bar version: on phones the words hide and the icon stays, so the bar fits. */
+const themeTopBtn=()=>`<button class="btn ghost sm" data-theme-btn>${IC.theme}<span class="theme-txt">${themeBtnTxt()}</span></button>`;
 function applyTheme(){
   const r=document.documentElement;
   r.setAttribute("data-theme",theme);
   document.querySelectorAll("[data-theme-btn]").forEach(b=>{
-    const v=b.querySelector(".tag-val");
-    if(v) v.textContent=LABEL[theme]; else b.textContent=themeBtnTxt();
+    const v=b.querySelector(".tag-val"),t=b.querySelector(".theme-txt");
+    if(v) v.textContent=LABEL[theme]; else if(t) t.textContent=themeBtnTxt(); else b.textContent=themeBtnTxt();
     b.setAttribute("aria-label","Appearance: "+LABEL[theme]+". Click to change.");
   });
 }
@@ -2450,7 +2466,7 @@ function setTopbar(crumb, rightHtml){
   const roleNote=hostedMode && !needLogin && workspaceInfo && workspaceInfo.role!=="owner"
     ? `<span class="mode-note">· ${esc(ROLE_LABEL[workspaceInfo.role]||workspaceInfo.role)}</span>` : "";
   el("#topbar").innerHTML=`
-    <div class="crumbs">
+    <div class="crumbs${needLogin?" public":""}">
       <button class="root" data-go="schedule">${esc(rootName)}</button>
       ${crumb?`<span class="sep" aria-hidden="true">/</span><span class="cur">${esc(crumb)}</span>`:""}
       ${roleNote}
@@ -3852,7 +3868,7 @@ function pageLogin(){
   document.title=hostedMode && authView==="landing" && landPage!=="home" && landLabel ? `${landLabel} · Turn Board` : BASE_TITLE;
   if(hostedMode && authView==="landing"){
     setTopbar("",
-      `<button class="btn ghost sm" data-theme-btn>${themeBtnTxt()}</button>
+      `${themeTopBtn()}
        <button class="btn ghost sm" data-auth-view="login">Sign in</button>
        <button class="btn sm" data-auth-view="signup">Get started free</button>`);
     const navHtml=`<nav class="land-nav" aria-label="Site pages">${LAND_PAGES.map(([k,p,t])=>`<a href="${p}" data-land-go="${k}"${landPage===k?' aria-current="page"':""}>${t}</a>`).join("")}</nav>`;
@@ -4148,7 +4164,7 @@ function pageLogin(){
   if(hostedMode && authView==="forgot"){
     setTopbar("Reset password",
       `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
-       <button class="btn ghost sm" data-theme-btn>${themeBtnTxt()}</button>`);
+       ${themeTopBtn()}`);
     return `<div class="auth-canvas"><div class="login-wrap">
       <div class="page-hd">
         <div class="page-hd-top">
@@ -4176,7 +4192,7 @@ function pageLogin(){
   if(hostedMode && authView==="reset"){
     setTopbar("Choose new password",
       `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
-       <button class="btn ghost sm" data-theme-btn>${themeBtnTxt()}</button>`);
+       ${themeTopBtn()}`);
     return `<div class="auth-canvas"><div class="login-wrap">
       <div class="page-hd">
         <div class="page-hd-top">
@@ -4208,7 +4224,7 @@ function pageLogin(){
   if(hostedMode && authView==="verify"){
     setTopbar("Email verification",
       `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
-       <button class="btn ghost sm" data-theme-btn>${themeBtnTxt()}</button>`);
+       ${themeTopBtn()}`);
     return `<div class="auth-canvas"><div class="login-wrap">
       <div class="page-hd">
         <div class="page-hd-top">
@@ -4287,7 +4303,7 @@ function pageLogin(){
     </div></div>`;
   }
 
-  setTopbar("Sign in", `<button class="btn ghost sm" data-theme-btn>${themeBtnTxt()}</button>`);
+  setTopbar("Sign in", `${themeTopBtn()}`);
   return `<div class="auth-canvas"><div class="login-wrap">
     <div class="page-hd">
       <div class="page-hd-top">
