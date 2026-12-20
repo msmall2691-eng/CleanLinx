@@ -586,6 +586,9 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
         && (!at || !record.stripeEventAt || at <= record.stripeEventAt)) return ignore('event for a subscription that already ended');
     if (subId && current && subId !== current) {
       if (!active) return ignore('event for an older subscription');
+      // Only a subscription newer than the current one's last event replaces it: a late
+      // "active" for an older subscription must not take over from the current one.
+      if (at && record.stripeEventAt && at <= record.stripeEventAt) return ignore('older than the current subscription');
       record.stripeEventAt = 0; // a new subscription replaces the old one
     } else if (subId && subId === current) {
       if (at && record.stripeEventAt && at < record.stripeEventAt) return ignore('older than the last event applied');

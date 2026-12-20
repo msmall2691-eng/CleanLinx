@@ -146,7 +146,7 @@ const ctSrv = createServer((q, r) => {
       return send(200, { requestId: 'rq', data: { shifts: out } });
     }
     ctPosts.push(body);
-    const made = body.map(s => ({ ...s, id: 'sh' + (++shiftSeq) }));
+    const made = body.map(s => ({ ...s, id: 'sh' + (++shiftSeq), creationTime: Math.floor(Date.now() / 1000) }));
     made.forEach(s => ctShifts.set(s.id, s));
     send(200, { requestId: 'rq', data: { shifts: made } });
   });
@@ -316,8 +316,14 @@ const keepId = old.pushed['p1:m2'].shiftId, movedId = old.pushed['p1:m1'].shiftI
 old.pushed = { 'p1:m1': old.pushed['p1:m1'].at, 'p1:m2': old.pushed['p1:m2'].at, 'p1:gone': old.pushed['p1:m2'].at };
 writeFileSync(STORE, JSON.stringify(old));
 // A shift for a booking cancelled before the upgrade, and one someone made by hand.
-const goneShift = { id: 'shGone', title: 'Turnover — Harbour Loft', startTime: ctShifts.get(keepId).startTime + 86400 * 3, endTime: ctShifts.get(keepId).endTime + 86400 * 3 };
+const sentAt = Math.floor(Date.parse(old.pushed['p1:gone']) / 1000);
+const goneShift = { id: 'shGone', title: 'Turnover — Harbour Loft', startTime: ctShifts.get(keepId).startTime + 86400 * 3, endTime: ctShifts.get(keepId).endTime + 86400 * 3, creationTime: sentAt };
 ctShifts.set(goneShift.id, goneShift);
+// Same title, but made by hand a day earlier: never deleted.
+ctShifts.set('shSameTitle', { id: 'shSameTitle', title: 'Turnover — Harbour Loft', startTime: goneShift.startTime + 3600, endTime: goneShift.endTime + 3600, creationTime: sentAt - 86400 });
+// An older version's shift whose cleaner in Connecteam differs from the mapping now.
+ctShifts.set(keepId, { ...ctShifts.get(keepId), assignedUserIds: [999] });
+const putsBeforeLegacy = ctPuts.flat().length;
 ctShifts.set('shHand', { id: 'shHand', title: 'Deep clean — Harbour Loft', startTime: goneShift.startTime, endTime: goneShift.endTime });
 const getsBefore = ctGets.length, postsBeforeLegacy = ctPosts.flat().length;
 await run();
@@ -326,6 +332,10 @@ t('Connecteam is read to find the older shifts', ctGets.length === getsBefore + 
 t('a booking still there gets its shift ID back', p['p1:m2']?.shiftId === keepId && p['p1:m1']?.shiftId === movedId, JSON.stringify(p));
 t('the shift of a booking cancelled before the upgrade is removed', ctDeletes.includes('shGone') && !p['p1:gone']);
 t('a shift made by hand is left alone', ctShifts.has('shHand') && !ctDeletes.includes('shHand'));
+t('a same-titled shift with no sign Turn Board sent it is left alone', ctShifts.has('shSameTitle') && !ctDeletes.includes('shSameTitle'));
+t('and it is listed for removal by hand', /no booking matches/.test(readStore().connecteamLast?.problem || ''), readStore().connecteamLast?.problem);
+t('a matched shift with a different cleaner in Connecteam is updated',
+  ctPuts.flat().slice(putsBeforeLegacy).some(x => x.shiftId === keepId && x.assignedUserIds?.[0] === 111) && ctShifts.get(keepId).assignedUserIds[0] === 111);
 t('no shift is sent twice', ctPosts.flat().length === postsBeforeLegacy);
 await run();
 t('once matched, Connecteam is not read again', ctGets.length === getsBefore + 1);

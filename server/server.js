@@ -1173,9 +1173,9 @@ async function pollAll(fetchImpl = fetch, opts = {}) {
    cancel or move could not reach it. Read the shifts Connecteam has in the coming days
    and match them back:
    - a booking still there whose shift (same start and title) is found keeps that ID;
-   - for the rest of a property (cancelled, or moved before the upgrade), its leftover
-     Turn Board shifts that no booking claims are removed, but only when there are no
-     more of them than such bookings, so a shift someone made by hand is never touched.
+   - for the rest (cancelled, or moved before the upgrade), a leftover shift is removed
+     only when its title and Connecteam's creation time show this Turn Board sent it,
+     so a shift someone made by hand is never touched.
    Anything still unclear is listed for removal by hand, once. */
 const sameIds = (a, b) => [...(a || [])].map(String).sort().join() === [...(b || [])].map(String).sort().join();
 async function adoptLegacyShifts(ctx, { ct, pushedKey, everyJob, t, horizon, fetchImpl }) {
@@ -1204,36 +1204,46 @@ async function adoptLegacyShifts(ctx, { ct, pushedKey, everyJob, t, horizon, fet
       const hit = list.shifts.find(s => s && !claimed.has(String(s.id)) && s.startTime === sh.startTime && s.title === sh.title);
       if (hit) {
         claimed.add(String(hit.id));
+        // Record what Connecteam actually has, so a different end time or cleaner there
+        // is seen below as a change and updated.
         pushedKey[id] = { at: (typeof rec === 'string' ? rec : rec?.at) || at, shiftId: String(hit.id), date: job.date,
-          door: job.door, startTime: sh.startTime, endTime: sh.endTime, assignedUserIds: sh.assignedUserIds };
+          door: job.door, startTime: hit.startTime, endTime: Number(hit.endTime) || sh.endTime,
+          assignedUserIds: Array.isArray(hit.assignedUserIds) ? hit.assignedUserIds : sh.assignedUserIds };
         continue;
       }
     }
     const name = job?.door || (rec && typeof rec === 'object' && rec.door) || doorName(id);
     if (!unresolved.has(name)) unresolved.set(name, []);
-    unresolved.get(name).push(id);
+    unresolved.get(name).push({ id, sentAt: Date.parse(typeof rec === 'string' ? rec : rec?.at) || 0 });
   }
 
-  for (const [name, ids] of unresolved) {
+  /* A leftover shift is removed only with evidence that this Turn Board sent it: its
+     title is the property's Turn Board title AND Connecteam's creation time is within
+     a few minutes of when an unresolved record says it was sent. A same-titled shift
+     made by hand, or one with no creation time, is never deleted: it's listed instead. */
+  const SENT_WITHIN_MS = 10 * 60 * 1000;
+  const createdMs = s => { const v = Number(s?.creationTime); return !v ? 0 : v > 1e12 ? v : v * 1000; };
+  for (const [name, recs] of unresolved) {
     const titles = new Set(ownShiftTitles(name));
-    const stale = list.shifts.filter(s => s && titles.has(s.title) && !claimed.has(String(s.id)));
-    if (stale.length > ids.length) {
-      for (const id of ids) markUnmatched(id);
-      out.manual.push(`${name}: ${stale.length} Turn Board shift(s) in Connecteam no booking matches`);
-      continue;
-    }
-    let allGone = true;
-    for (const s of stale) {
+    const leftovers = list.shifts.filter(s => s && titles.has(s.title) && !claimed.has(String(s.id)));
+    const ownerOf = s => recs.find(r => r.sentAt && createdMs(s) && Math.abs(createdMs(s) - r.sentAt) <= SENT_WITHIN_MS);
+    const ours = leftovers.filter(ownerOf);
+    const unclear = leftovers.length - ours.length;
+    const cleared = new Set();
+    let failed = false;
+    for (const s of ours) {
       const d = await deleteShift(s.id, ct, { fetchImpl });
-      if (d.ok) { claimed.add(String(s.id)); out.removed.push({ id: String(s.id), reason: 'stale' }); }
-      else { allGone = false; out.problems.push(`couldn't remove an older ${name} shift: ${d.error}`); }
+      if (d.ok) { claimed.add(String(s.id)); cleared.add(ownerOf(s).id); out.removed.push({ id: String(s.id), reason: 'stale' }); }
+      else { failed = true; out.problems.push(`couldn't remove an older ${name} shift: ${d.error}`); }
     }
-    if (!allGone) continue; // try again next sync
-    // Old shifts removed: a booking still there is sent again with its time now.
-    // None found: it was removed in Connecteam by hand, so don't send it again.
-    for (const id of ids) {
-      if (!stale.length && everyJob.get(id)) markUnmatched(id);
-      else delete pushedKey[id];
+    if (failed) continue; // try again next sync
+    if (unclear) out.manual.push(`${name}: ${unclear} shift(s) titled like Turn Board's that no booking matches`);
+    // A record whose old shift was removed: a booking still there is sent again with its
+    // time now. One with nothing found: don't send it again (it may have been removed by
+    // hand), and a cancelled one is simply forgotten.
+    for (const { id } of recs) {
+      if (cleared.has(id) || !everyJob.get(id)) delete pushedKey[id];
+      else markUnmatched(id);
     }
   }
   return out;

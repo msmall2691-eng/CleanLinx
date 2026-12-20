@@ -291,6 +291,13 @@ try {
     assert.equal(st.json.user.plan, 'pro', `a late ${type} (${object.id}, ${object.status}) must not downgrade`);
   }
 
+  // A late "active" for an older subscription must not take over from the current one
+  {
+    const lateOld = JSON.stringify({ id: 'evt_late5', type: 'customer.subscription.updated', created: nowS - 7200,
+      data: { object: { id: 'sub_OLDER', customer: 'cus_alice_123', status: 'active' } } });
+    assert.equal((await req('/webhooks/stripe', { method: 'POST', rawBody: lateOld, headers: { 'Stripe-Signature': signStripe(lateOld) } })).status, 200);
+  }
+
   // Subscription cancelled webhook downgrades Alice to Free without deleting existing properties
   const cancelEvent = JSON.stringify({
     id: 'evt_2',
