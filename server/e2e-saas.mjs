@@ -4,7 +4,7 @@
    - tenant isolation across properties, shares, cleaners, and mutations
    - Free-tier 1-property limit (403 on 2nd property, edit allowed, delete frees slot)
    - public share links (/s/:token, .ics) and cleaner links (/c/:token) across tenants
-   - logout and /api/demo isolation */
+   - logout, and no public demo data */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
@@ -236,11 +236,8 @@ try {
   });
   assert.equal(replacement.status, 200, 'Deleting 1st property must free Free-tier slot');
 
-  // 9. /api/demo leaks no tenant emails, properties, or tokens
-  const demo = await req('/api/demo');
-  assert.equal(demo.status, 200);
-  assert.ok(!demo.text.includes('alice@example.com') && !demo.text.includes('bob@example.com'));
-  assert.ok(!demo.text.includes('Harbour Studio Updated'));
+  // 9. There is no public demo data to leak from
+  assert.equal((await req('/api/demo')).status, 404);
 
   // 10. Logout clears cookie
   const out = await req('/api/logout', { method: 'POST', cookie: aliceCookie });

@@ -4,8 +4,7 @@
    2. the cleaner's calendar feed works and leaves the door notes out;
    3. the host can see whether a cleaner has opened their link;
    4. the host gets one "clean done" email the first time a clean is marked
-      done, not again when the cleaner edits it;
-   5. the sample workspace shows one finished clean with a photo. */
+      done, not again when the cleaner edits it. */
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
@@ -124,13 +123,6 @@ try {
   await post(`/api/c/${rosa.token}/complete`, body);
   t('no done note when it is off', (await logNow()).filter(x => x.trigger === 'host-done').length === before + 1);
 
-  console.log('\n=== 3. Sample workspace ===');
-  const demo = await (await get('/api/demo')).json();
-  const comps = Object.values(demo.completions || {});
-  t('sample shows one finished clean', comps.length === 1, comps.length + '');
-  t('the finished clean has a photo', comps[0] && /^data:image\//.test(comps[0].photoDataUrl || ''));
-  t('the finished clean is on the schedule', comps[0] && demo.jobs.some(j => j.id === comps[0].jobId));
-  t('sample properties have addresses', demo.doors.every(x => x.address));
 } finally {
   srv.kill(); feeds.close();
 }

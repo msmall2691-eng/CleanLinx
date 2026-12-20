@@ -97,19 +97,11 @@ const anon2 = await (await get('/api/state')).json();
 t('a stranger still gets no schedule', !('doors' in anon2) && !('jobs' in anon2));
 t('and cannot harvest the share token', !JSON.stringify(anon2).includes(tok));
 
-console.log('\n=== the public demo shows samples, never your data ===');
-const demo = await (await get('/api/demo')).json();
-const demoText = JSON.stringify(demo);
-t('opens with no cookie', demo.demo === true && demo.jobs.length > 0, demo.jobs.length + ' cleans');
-// The real property above is called 'Seaside Flat A' and has a share token.
-// Neither may ever appear here: the demo builds its state from the samples alone.
-t('no real property in it', !demoText.includes('Seaside Flat A'));
-t('no share token in it', !demoText.includes(tok));
-t('no password in it', !demoText.includes(PW));
-t('offers nothing that writes', demo.canSetUp === false && demo.shares.length === 0);
-t('sample dates track today', demo.jobs.some(j => j.date >= new Date().toISOString().slice(0,10)));
-t('raw sample feed is a calendar', (await (await get('/sample.ics?unit=harbour')).text()).includes('BEGIN:VCALENDAR'));
-t('the demo page itself opens', (await get('/demo')).status === 200);
+console.log('\n=== no sample board or demo data ===');
+t('the old demo data is gone', (await get('/api/demo')).status === 404);
+t('so is the sample calendar', (await get('/sample.ics?unit=harbour')).status === 404);
+const oldDemo = await fetch(B + '/demo', { redirect: 'manual' });
+t('the old demo page sends people home', oldDemo.status === 301 && oldDemo.headers.get('location') === '/');
 
 console.log('\n=== behind the host proxy ===');
 const o = await (await get('/api/shares', { ...H, 'X-Forwarded-Proto':'https', 'X-Forwarded-Host':'turnboard.example.com' })).json();
