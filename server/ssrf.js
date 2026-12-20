@@ -4,9 +4,89 @@
    - Resolves hostnames via DNS and blocks private, loopback, link-local,
      multicast, reserved, IPv6 loopback/ULA/link-local, and IPv4-mapped IPs.
    - Manually follows redirects (max 5 hops) and re-validates every Location target.
+   - Connects only to the addresses it checked (no second DNS lookup to rebind),
+     and stops reading a calendar past MAX_ICAL_BYTES.
 */
 import { promises as dnsPromises } from 'node:dns';
 import { isIP } from 'node:net';
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+
+/* A calendar export is tens of kilobytes; anything far past this is not a calendar,
+   and every hosted account shares the server's memory. */
+export const MAX_ICAL_BYTES = Math.max(64 * 1024,
+  Number(process.env.ICAL_MAX_BYTES) || 5 * 1024 * 1024);
+
+export class TooLargeError extends Error {
+  constructor(limit) { super(`the calendar is larger than ${Math.round(limit / 1024 / 1024)} MB`); this.tooLarge = true; }
+}
+
+/* Read a fetch Response body as text, stopping as soon as it passes maxBytes. */
+export async function readLimitedText(r, maxBytes = MAX_ICAL_BYTES) {
+  const len = Number(r?.headers?.get?.('content-length'));
+  if (Number.isFinite(len) && len > maxBytes) throw new TooLargeError(maxBytes);
+  if (r?.body && typeof r.body.getReader === 'function') {
+    const reader = r.body.getReader();
+    const chunks = []; let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { try { await reader.cancel(); } catch {} throw new TooLargeError(maxBytes); }
+      chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  }
+  const text = await r.text();
+  if (Buffer.byteLength(text, 'utf8') > maxBytes) throw new TooLargeError(maxBytes);
+  return text;
+}
+
+/* An HTTP(S) request that can only connect to the addresses already checked.
+   fetch() would look the hostname up again, and a hostname that answers DNS
+   differently the second time (DNS rebinding) could then reach a private address.
+   The TLS certificate is still checked against the hostname. */
+export function pinnedRequest(url, { addresses, method = 'GET', headers = {}, body = null,
+  timeoutMs = 15000, maxBytes = MAX_ICAL_BYTES } = {}) {
+  const u = new URL(url);
+  const list = (addresses || []).map(a => ({ address: String(a.address), family: a.family || isIP(String(a.address)) }));
+  if (!list.length) return Promise.reject(new Error('no checked address to connect to'));
+  const lookup = (_host, opts, cb) => {
+    if (typeof opts === 'function') { cb = opts; opts = {}; }
+    if (opts && opts.all) cb(null, list);
+    else cb(null, list[0].address, list[0].family);
+  };
+  const doRequest = u.protocol === 'https:' ? httpsRequest : httpRequest;
+  return new Promise((resolve, reject) => {
+    const rq = doRequest(u, { method, headers, lookup, timeout: timeoutMs }, res => {
+      const chunks = []; let total = 0, tooBig = false;
+      const len = Number(res.headers['content-length']);
+      if (Number.isFinite(len) && len > maxBytes) { res.destroy(); return reject(new TooLargeError(maxBytes)); }
+      res.on('data', c => {
+        if (tooBig) return;
+        total += c.length;
+        if (total > maxBytes) { tooBig = true; res.destroy(); return reject(new TooLargeError(maxBytes)); }
+        chunks.push(c);
+      });
+      res.on('end', () => {
+        if (tooBig) return;
+        const text = Buffer.concat(chunks).toString('utf8');
+        const status = res.statusCode || 0;
+        resolve({
+          ok: status >= 200 && status < 300,
+          status,
+          headers: { get: name => { const v = res.headers[String(name).toLowerCase()]; return Array.isArray(v) ? v.join(', ') : (v ?? null); } },
+          text: async () => text,
+        });
+      });
+      res.on('error', reject);
+    });
+    rq.on('timeout', () => { const e = new Error('The calendar site took too long to answer.'); e.name = 'TimeoutError'; rq.destroy(e); });
+    rq.on('error', reject);
+    if (body != null) rq.write(body);
+    rq.end();
+  });
+}
 
 const BLOCKED_HOSTNAMES = new Set([
   'localhost',
@@ -55,6 +135,10 @@ export function isBlockedIpv4(ip, { allowLoopback = false } = {}) {
   if (b0 === 172 && b1 >= 16 && b1 <= 31) return true; // 172.16.0.0/12 (RFC 1918 private)
   if (b0 === 192 && b1 === 0 && ((n >>> 8) & 0xff) === 0) return true; // 192.0.0.0/24
   if (b0 === 192 && b1 === 168) return true;         // 192.168.0.0/16 (RFC 1918 private)
+  if (b0 === 192 && b1 === 0 && ((n >>> 8) & 0xff) === 2) return true;   // 192.0.2.0/24 (TEST-NET-1)
+  if (b0 === 198 && (b1 === 18 || b1 === 19)) return true;               // 198.18.0.0/15 (benchmarking)
+  if (b0 === 198 && b1 === 51 && ((n >>> 8) & 0xff) === 100) return true; // 198.51.100.0/24 (TEST-NET-2)
+  if (b0 === 203 && b1 === 0 && ((n >>> 8) & 0xff) === 113) return true;  // 203.0.113.0/24 (TEST-NET-3)
   if (b0 >= 224) return true;                        // 224.0.0.0/4 multicast + 240.0.0.0/4 reserved
   return false;
 }
@@ -133,6 +217,21 @@ export function isBlockedIp(rawIp, { allowLoopback = false } = {}) {
 
   // fc00::/7 Unique Local IPv6 addresses (fc00:: - fdff::)
   if ((g[0] & 0xfe00) === 0xfc00) return true;
+
+  // 6to4 (2002::/16) wraps an IPv4 address in groups 1-2: judge that address
+  if (g[0] === 0x2002) {
+    const v4 = `${g[1] >>> 8}.${g[1] & 0xff}.${g[2] >>> 8}.${g[2] & 0xff}`;
+    if (isBlockedIpv4(v4, { allowLoopback })) return true;
+  }
+
+  // Teredo (2001:0::/32) tunnels to an obfuscated IPv4 address; never a calendar host
+  if (g[0] === 0x2001 && g[1] === 0) return true;
+
+  // 2001:db8::/32 documentation prefix
+  if (g[0] === 0x2001 && g[1] === 0x0db8) return true;
+
+  // fec0::/10 deprecated site-local addresses
+  if ((g[0] & 0xffc0) === 0xfec0) return true;
 
   // fe80::/10 Link-local IPv6 addresses
   if ((g[0] & 0xffc0) === 0xfe80) return true;
@@ -236,6 +335,7 @@ export async function safeFetchIcal(
     headers = { 'User-Agent': 'turn-board/0.1 (calendar sync)' },
     timeoutMs = 15000,
     maxRedirects = 5,
+    maxBytes = MAX_ICAL_BYTES,
   } = {},
 ) {
   let currentUrl = String(rawUrl || '').trim();
@@ -248,11 +348,18 @@ export async function safeFetchIcal(
       throw err;
     }
 
-    const r = await fetchImpl(check.url, {
-      headers,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+    let r;
+    if (fetchImpl === fetch) {
+      // The real network: connect only to the addresses just checked.
+      r = await pinnedRequest(check.url, { addresses: check.addresses, headers, timeoutMs, maxBytes });
+    } else {
+      // An injected fetch (tests): keep the size cap on whatever it returns.
+      const raw = await fetchImpl(check.url, { headers, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
+      r = raw && raw.status >= 300 && raw.status < 400 ? raw : {
+        ok: raw.ok, status: raw.status, headers: raw.headers,
+        text: () => readLimitedText(raw, maxBytes),
+      };
+    }
 
     if (r && r.status >= 300 && r.status < 400) {
       const loc = r.headers?.get?.('location');

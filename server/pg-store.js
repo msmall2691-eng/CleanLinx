@@ -14,6 +14,37 @@ import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' 
 
 const { Pool } = pg;
 
+/* Postgres writes for one key run one after another, in the order they were asked
+   for. Without this two quick writes race, and the older one can land last. */
+const sqlLanes = new Map();
+export function sqlLane(key, task) {
+  const prev = sqlLanes.get(key) || Promise.resolve();
+  const run = prev.then(task);
+  const tail = run.catch(() => {});
+  sqlLanes.set(key, tail);
+  tail.then(() => { if (sqlLanes.get(key) === tail) sqlLanes.delete(key); });
+  return run;
+}
+
+/* Run task for key now, or, if it is already running, once more right after it ends.
+   Any number of calls made during a run collapse into that one extra run, and the
+   task reads its data when it starts, so the last write always holds the newest copy. */
+const latestRuns = new Map();
+export function runLatest(key, task, onError = () => {}) {
+  const st = latestRuns.get(key);
+  if (st) { st.again = true; return st.done; }
+  const me = { again: false, done: null };
+  latestRuns.set(key, me);
+  me.done = (async () => {
+    do {
+      me.again = false;
+      try { await task(); } catch (e) { onError(e); }
+    } while (me.again);
+    latestRuns.delete(key);
+  })();
+  return me.done;
+}
+
 /* Drizzle's query errors carry the full SQL and every parameter (workspace config with
    API keys and tokens, password hashes, photos) in their message. Log only the database
    driver's own code and message. */
@@ -645,7 +676,10 @@ export async function hydrateFromSql({
         ...(ws.storeJson && typeof ws.storeJson === 'object' ? ws.storeJson : {}),
       };
       if (!store.completions || typeof store.completions !== 'object') store.completions = {};
+      const undone = store.sqlPendingDeletes && typeof store.sqlPendingDeletes === 'object' ? store.sqlPendingDeletes : {};
       for (const comp of (completionsByWs.get(wsId) || [])) {
+        // Undone on the server, but its row's delete hadn't reached Postgres yet.
+        if (undone[comp.jobId] && !store.completions[comp.jobId]) continue;
         const existing = store.completions[comp.jobId];
         if (existing) {
           const rowPhoto = comp.photoDataUrl || '';

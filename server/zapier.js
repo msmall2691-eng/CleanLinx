@@ -15,7 +15,7 @@ import { createHmac } from 'node:crypto';
 import { promises as dnsPromises } from 'node:dns';
 import { validateSafeIcalUrl } from './ssrf.js';
 
-export const HOOK_EVENTS = ['cleaning.added', 'cleaning.cancelled'];
+export const HOOK_EVENTS = ['cleaning.added', 'cleaning.cancelled', 'cleaning.changed'];
 const LOG_MAX = 50;
 
 export async function validateHookUrl(raw, { lookupFn = dnsPromises.lookup } = {}) {
@@ -70,6 +70,8 @@ export function hookPayload(event, { job = null, change = null, workspace = '', 
     sent_at: new Date().toISOString(),
     workspace: workspace || '',
     ...f,
+    ...(change && change.was ? { previous_date: change.wasDate || '', previous_check_in: change.was.firstNight || '',
+      previous_checkout: change.was.checkout || '' } : {}),
     app_link: origin ? `${origin.replace(/\/+$/, '')}/` : '',
   };
 }
