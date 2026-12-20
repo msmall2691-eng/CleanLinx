@@ -482,6 +482,15 @@ function blockInfo(door, st, ctx) {
   return { questions, answered };
 }
 
+/* Guest counts the host typed in, by stay ("firstNight_checkout"). Calendar
+   links don't carry them. Kept on the property, like answers about blocks. */
+const MAX_GUESTS = 50;
+function guestCount(door, firstNight, checkout) {
+  if (!firstNight || !checkout) return null;
+  const n = (door.guestCounts || {})[`${firstNight}_${checkout}`];
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
 function jobsFor(door, stIn, ctx = singleCtx) {
   const st = stIn || (ctx ? ctx.store.doors[door.id] : null);
   if (!st || !st.ics) return [];
@@ -498,6 +507,7 @@ function jobsFor(door, stIn, ctx = singleCtx) {
     id: j.id, doorId: door.id, door: door.name, client: door.client || '', who: door.cleaner || door.who || '',
     date: j.date, kind: j.kind, slack: j.slackDays, next: j.nextArrival, blocked: j.blockedAfter, source: j.source || '', marked: !!j.marked,
     minutes: j.minutes, from: j.windowStart, to: j.windowEnd, uid: j.uid,
+    guests: guestCount(door, j.stayFrom, j.date), nextGuests: guestCount(door, j.nextArrival, j.nextCheckout),
     linen: L, linenPick, linenStuck, timezone: tz,
   }));
 }
@@ -1076,6 +1086,7 @@ function cleanerIcs(ctx, c, pageUrl = '') {
       `LOCATION:${esc(addr || j.door)}`,
       `DESCRIPTION:${esc(
         (j.kind === 'sameday' ? `Same-day: next guest arrives ${j.to}` : 'No guest arriving that day')
+        + (j.nextGuests ? `\nSet up for ${j.nextGuests} guest${j.nextGuests === 1 ? '' : 's'}` : '')
         + (pageUrl ? `\nChecklist and details: ${pageUrl}` : ''))}`,
       'END:VEVENT');
   }
@@ -2293,6 +2304,26 @@ const server = createServer(async (req, res) => {
           }
         }
         return json(res, 200, { ok: true, blocks: blockInfo(door, st, ctx), added: added.map(j => j.date), notified });
+      }
+      /* How many guests one stay has, typed in by the host: {id, key: "firstNight_checkout",
+         count: 1-50, or null/0 to clear}. Shown to the cleaner as who to set up for. */
+      if (part === 'property/guests' && req.method === 'POST') {
+        const b = await readBody(req);
+        const door = (ctx.config.doors || []).find(d => d.id === b.id);
+        if (!door) return json(res, 404, { error: 'No such property.' });
+        const key = String(b.key || '');
+        if (!/^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(key)) return json(res, 400, { error: 'Which stay?' });
+        const raw = b.count === null || b.count === undefined || b.count === '' ? 0 : Number(b.count);
+        if (!Number.isInteger(raw) || raw < 0 || raw > MAX_GUESTS)
+          return json(res, 400, { error: `Enter a whole number of guests, up to ${MAX_GUESTS}.` });
+        const counts = { ...(door.guestCounts || {}) };
+        if (raw) counts[key] = raw; else delete counts[key];
+        // Forget counts for stays that ended over a month ago.
+        const old = addDays(today(ctx), -31);
+        for (const k of Object.keys(counts)) if (k.split('_')[1] < old) delete counts[k];
+        door.guestCounts = Object.keys(counts).length ? counts : undefined;
+        ctx.saveConfig();
+        return json(res, 200, { ok: true, key, count: raw || null, guestCounts: door.guestCounts || {} });
       }
       if (part === 'property/delete' && req.method === 'POST') {
         const b = await readBody(req);

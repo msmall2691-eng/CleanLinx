@@ -245,6 +245,7 @@ details.getin .gi{padding:0 13px 12px;font-size:14px;line-height:1.5;white-space
 :root[data-theme="dark"]{--same:#f6ad55;--same-soft:#2d2111;--same-rule:#55401f;--turn:#93b4ff;--turn-soft:#151f36;--turn-rule:#28385e}
 .job .urg-hot{color:var(--same)}
 .job .urg-calm{color:var(--turn)}
+.job .guests{font-size:14px;font-weight:500;color:var(--fg);margin-top:4px}
 .job .nm .src{display:inline-block;margin-left:8px;font-size:11px;font-weight:600;padding:3px 7px;border-radius:999px;background:var(--sunk,#f1f3f5);color:var(--fg-2,#6b6a66);vertical-align:2px}
 </style>
 
@@ -298,6 +299,9 @@ const clk=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(t||""));if(!m)return Stri
 const whenTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`:`After ${clk(j.from)}`;
 // Name the arrival date: "tomorrow" or "in 3 days" would read as from today, but it is counted from checkout.
 const ndate=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||""));if(!m)return "";const x=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],12));return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][x.getUTCDay()]+", "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][x.getUTCMonth()]+" "+x.getUTCDate()};
+const gN=n=>`${n} guest${n===1?"":"s"}`;
+/* Guest counts come from the host; calendar links don't carry them. */
+const guestTxt=j=>[j.nextGuests?`Set up for ${gN(j.nextGuests)}`:"",j.guests?`${gN(j.guests)} leaving`:""].filter(Boolean).join(" · ");
 const nextTxt=j=>{if(j.kind==="sameday")return `Same-day turn · check-in ${clk(j.to)}`;const n=ndate(j.next||j.nextArrival);return n?`Next check-in ${n}`:"No check-in booked yet"};
 const durTxt=m=>{m=+m||0;const h=Math.floor(m/60),r=m%60;return h&&r?`${h} hr ${r} min`:h?`${h} hr${h===1?"":"s"}`:`${r} min`};
 const dur = m => durTxt(m);
@@ -514,6 +518,7 @@ function jobCard(j){
       <span class="when">${esc(whenTxt(j))}</span></div>
     <div class="sub">Takes about ${esc(dur(j.minutes))}</div>
     <div class="${j.kind==="sameday"?"urg-hot":"urg-calm"}">${esc(nextTxt(j))}</div>
+    ${guestTxt(j)?`<div class="guests">${esc(guestTxt(j))}</div>`:""}
     ${address?`<div class="place"><span class="addr">${esc(address)}</span><a class="dir" href="${esc(mapsUrl(address))}" target="_blank" rel="noopener">Directions</a></div>`:""}
     ${j.access?`<details class="getin"${isToday?" open":""}><summary>Getting in</summary><div class="gi">${esc(j.access)}</div></details>`:""}
     ${j.linenPick?`<div class="pick"><b>Collect clean linen first</b>${esc(j.linenPick)}</div>`:""}
