@@ -1182,8 +1182,10 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 
 /* === Landing: schedule-first hero (plain, product-led) === */
 .land-canvas{animation:none!important;background:var(--bg)!important;background-size:auto!important}
+/* the hero glow reaches past the edges; clip it so mid-size screens never scroll sideways */
+.land-canvas{overflow-x:clip}
 .land h1,.land h2,.land h3{font-family:"Plus Jakarta Sans",Inter,system-ui,sans-serif}
-.tb-top{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;align-items:end;padding:72px 0 36px;text-align:left}
+.tb-top{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;align-items:end;padding:56px 0 32px;text-align:left}
 .tb-top h1{font-size:clamp(38px,5.2vw,68px);font-weight:700;letter-spacing:-.035em;line-height:1.02;color:var(--fg);margin:0}
 .tb-top p{font-size:17px;line-height:1.6;color:var(--fg2);margin:0 0 22px;max-width:44ch}
 .tb-top .land-cta{justify-content:flex-start;margin:0}
@@ -1206,12 +1208,20 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 /* Demo schedule keys: colors are set in the "Schedule colors" layer at the end of this stylesheet. */
 :root{--blk-open-a:#f1f3f5;--blk-open-b:#ffffff;--blk-chip:rgba(255,255,255,.85)}
 :root[data-theme="dark"]{--blk-open-a:#262626;--blk-open-b:#1c1c1c;--blk-chip:rgba(0,0,0,.35)}
+.tb-sched-wrap{position:relative}
+.tb-bar{cursor:pointer;transition:box-shadow .15s var(--ease)}
+.tb-bar.tip-on{box-shadow:0 0 0 2px var(--ac)}
+.tb-pop{position:absolute;z-index:5;width:260px;max-width:100%;background:var(--surface);color:var(--fg2);border:1px solid var(--rule);border-radius:10px;box-shadow:0 10px 30px -10px rgba(15,23,42,.25);padding:12px 14px;font-size:13px;line-height:1.45;text-align:left}
+.tb-pop b{display:block;color:var(--fg);font-size:13.5px;margin-bottom:4px}
+.tb-pop p{margin:0}
+.tb-pop .tb-pop-who{margin-top:6px;color:var(--fg3);font-size:12.5px}
 .tb-bar.ok{background:var(--ok-soft);color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 22%,transparent)}
 .tb-bar.hot{background:var(--hot-soft);color:var(--hot);border:1px solid var(--hot-rule)}
 .tb-bar.open{background:repeating-linear-gradient(135deg,var(--blk-open-a) 0 6px,var(--blk-open-b) 6px 12px);color:var(--fg2);border:1px dashed var(--rule-strong)}
 .tb-bar i{background:var(--blk-chip)}
 @keyframes tb-in{to{opacity:1;transform:none}}
-.tb-legend{display:flex;gap:22px;margin-top:14px;font-size:13px;color:var(--fg2);flex-wrap:wrap}
+.tb-legend{display:flex;gap:6px 22px;margin:0 0 12px;font-size:13px;color:var(--fg2);flex-wrap:wrap}
+.tb-legend em{font-style:normal;color:var(--fg3);margin-left:auto}
 .tb-legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
 .tb-legend .l1::before{background:var(--ok-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 35%,transparent)}
 .tb-legend .l2::before{background:var(--hot-soft);box-shadow:inset 0 0 0 1px var(--hot-rule)}
@@ -1245,6 +1255,12 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land-nav a:hover{background:var(--hover);color:var(--fg)}
 .land-nav a[aria-current="page"]{color:var(--fg);font-weight:600;background:var(--sunk)}
 .land-nav a:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+/* one header on desktop: page links live in the top bar, next to the brand */
+.topbar .land-nav-top{border:0;padding:0;margin:0 auto 0 18px;gap:2px}
+.topbar .land-nav-top a{font-size:13.5px;padding:6px 10px}
+.land>.land-nav{display:none}
+.crumbs.public .root{color:var(--fg);font-weight:700}
+@media(max-width:1080px){.topbar .land-nav-top{display:none}.land>.land-nav{display:flex}}
 .land-page-hd{padding-top:56px}
 .land-page-hd h1{font-size:clamp(32px,4.2vw,44px);color:var(--fg);margin:0 0 12px;line-height:1.1}
 .land h1[tabindex="-1"]:focus{outline:none}
@@ -2485,7 +2501,7 @@ function renderRail(){
   foot.innerHTML=fh;
 }
 
-function setTopbar(crumb, rightHtml){
+function setTopbar(crumb, rightHtml, midHtml){
   const rootName=activeWorkspaceName();
   const roleNote=hostedMode && !needLogin && workspaceInfo && workspaceInfo.role!=="owner"
     ? `<span class="mode-note">· ${esc(ROLE_LABEL[workspaceInfo.role]||workspaceInfo.role)}</span>` : "";
@@ -2495,6 +2511,7 @@ function setTopbar(crumb, rightHtml){
       ${crumb?`<span class="sep" aria-hidden="true">/</span><span class="cur">${esc(crumb)}</span>`:""}
       ${roleNote}
     </div>
+    ${midHtml||""}
     <div class="topbar-right">${rightHtml||""}</div>`;
 }
 
@@ -3934,11 +3951,13 @@ function pageLogin(){
   const landLabel=(LAND_PAGES.find(x=>x[0]===landPage)||[])[2];
   document.title=hostedMode && authView==="landing" && landPage!=="home" && landLabel ? `${landLabel} · Turn Board` : BASE_TITLE;
   if(hostedMode && authView==="landing"){
+    /* Desktop: the page links sit in the top bar. Phones: the bar has no room, so they keep their own row. */
+    const navHtml=`<nav class="land-nav" aria-label="Site pages">${LAND_PAGES.map(([k,p,t])=>`<a href="${p}" data-land-go="${k}"${landPage===k?' aria-current="page"':""}>${t}</a>`).join("")}</nav>`;
     setTopbar("",
       `${themeTopBtn()}
        <button class="btn ghost sm" data-auth-view="login">Sign in</button>
-       <button class="btn sm" data-auth-view="signup">Get started free</button>`);
-    const navHtml=`<nav class="land-nav" aria-label="Site pages">${LAND_PAGES.map(([k,p,t])=>`<a href="${p}" data-land-go="${k}"${landPage===k?' aria-current="page"':""}>${t}</a>`).join("")}</nav>`;
+       <button class="btn sm" data-auth-view="signup">Get started free</button>`,
+      navHtml.replace('class="land-nav"','class="land-nav land-nav-top"'));
     const footHtml=`
       <footer class="land-foot" role="contentinfo">
         <span>Turn Board · Short-term rental turnover scheduling</span>
@@ -3958,7 +3977,7 @@ function pageLogin(){
       <div class="tb-top" aria-label="Hero">
         <h1>Your bookings<span class="tb-punct">,</span> turned into a cleaning schedule<span class="tb-punct">.</span></h1>
         <div>
-          <p>Connect Airbnb, Vrbo or any calendar link. Turn Board lays out every checkout-to-check-in window, flags same-day turns and ${SMS_LIVE?"texts or emails":"emails"} your cleaners where to be.</p>
+          <p>Connect Airbnb, Vrbo or any calendar link. Turn Board lays out every checkout-to-check-in window, flags same-day turns and ${SMS_LIVE?"texts or emails":"emails"} your cleaners where to be. Cleaners open their schedule from a link, no account needed.</p>
           <div class="land-cta">
             <button class="btn" data-auth-view="signup">Get started free</button>
             <button class="btn-secondary" data-auth-view="login">Sign in</button>
@@ -3967,6 +3986,7 @@ function pageLogin(){
         </div>
       </div>
       <div class="tb-sched-wrap">
+        <div class="tb-legend" aria-hidden="true"><span class="l2">Same-day turn: next guest arrives that day</span><span class="l1">Next check-in on a later day</span><span class="l3">No check-in booked yet</span><em>Tap a cleaning to see more</em></div>
         <div class="tb-sched" role="img" aria-label="Example schedule: four rentals over four days. Each cleaning shows its checkout time, when the next guest checks in, and the assigned cleaner. Same-day turns are amber, cleanings with the next check-in on a later day are blue, and cleanings with no check-in booked are gray">
           <div class="tb-sh" aria-hidden="true"><div></div><div>Thu 18</div><div>Fri 19</div><div>Sat 20</div><div>Sun 21</div></div>
           <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Harbour Studio</b><span>Portland</span></div><div class="tb-c"><div class="tb-bar ok" style="--d:0ms"><b data-s="Out 11 AM">Checkout 11 AM</b><span data-s="Check-in Fri">Next check-in Fri</span><i>ML</i></div></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar hot" style="--d:120ms"><b data-s="10 AM–3 PM">Clean 10 AM–3 PM</b><span data-s="Same-day">Same-day turn</span><i>JK</i></div></div><div class="tb-c"></div></div>
@@ -3974,7 +3994,6 @@ function pageLogin(){
           <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Pine Lodge</b><span>Bethel</span></div><div class="tb-c"><div class="tb-bar ok" style="--d:480ms"><b data-s="Out 10 AM">Checkout 10 AM</b><span data-s="Check-in Sat">Next check-in Sat</span><i>JK</i></div></div><div class="tb-c"></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar open" style="--d:660ms"><b data-s="Out 11 AM">Checkout 11 AM</b><span data-s="No check-in">No check-in booked</span><i>JK</i></div></div></div>
           <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Bay Cottage</b><span>Kennebunk</span></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar hot" style="--d:780ms"><b data-s="10 AM–3 PM">Clean 10 AM–3 PM</b><span data-s="Same-day">Same-day turn</span><i>AR</i></div></div><div class="tb-c"><div class="tb-bar ok" style="--d:840ms"><b data-s="Out 10 AM">Checkout 10 AM</b><span data-s="Check-in Mon">Next check-in Mon</span><i>AR</i></div></div><div class="tb-c"></div></div>
         </div>
-        <div class="tb-legend" aria-hidden="true"><span class="l2">Same-day turn: next guest checks in the same day</span><span class="l1">Next check-in on a later day</span><span class="l3">No check-in booked yet</span></div>
       </div>
 
       </div>
@@ -4637,6 +4656,48 @@ function jobInfoHtml(){
    what it is already wired to and only the latest handler runs. Without this,
    every render added one more listener and one click ran the handler many times. */
 const wiredNodes=new WeakMap();
+/* Hero sample schedule: hover (mouse) or tap a cleaning to see what it means.
+   The grid stays a picture for screen readers (its label says the same things),
+   so this is a pointer-only extra. */
+const HERO_WHO={ML:"Maya L.",JK:"Jake K.",AR:"Ana R."};
+let heroTipHide=()=>{}, heroTipDocWired=false;
+function wireHeroTips(){
+  const wrap=el(".tb-sched-wrap"); if(!wrap||wrap.dataset.tips) return;
+  wrap.dataset.tips="1";
+  const pop=document.createElement("div"); pop.className="tb-pop"; pop.hidden=true; wrap.appendChild(pop);
+  const days=[...wrap.querySelectorAll(".tb-sh>div")].map(d=>d.textContent.trim());
+  let cur=null;
+  const hide=()=>{ pop.hidden=true; cur?.classList.remove("tip-on"); cur=null };
+  const show=bar=>{
+    if(cur===bar) return; hide(); cur=bar; bar.classList.add("tip-on");
+    const row=bar.closest(".tb-sr"), cell=bar.closest(".tb-c");
+    const day=days[[...row.children].indexOf(cell)]||"";
+    const place=row.querySelector(".tb-p b")?.textContent||"";
+    const head=bar.querySelector("b").textContent, who=HERO_WHO[bar.querySelector("i").textContent]||"";
+    const t=head.replace(/^Clean |^Checkout /,"");
+    const what=bar.classList.contains("hot")
+      ? `Clean between ${t.replace("–"," and ")}. The next guest arrives the same day, so this one can't slip.`
+      : bar.classList.contains("open")
+        ? `Guest checks out at ${t}. No one is booked next yet, so there's no rush.`
+        : `Guest checks out at ${t}. ${bar.querySelector("span").textContent.replace("Next check-in","The next guest checks in")}, so there's time to spare.`;
+    pop.innerHTML=`<b>${esc(place)} · ${esc(day)}</b><p>${esc(what)}</p><p class="tb-pop-who">${esc(who)} gets an email about this clean.</p>`;
+    pop.hidden=false;
+    const w=wrap.getBoundingClientRect(), r=bar.getBoundingClientRect(), pw=pop.offsetWidth;
+    let left=r.left-w.left+r.width/2-pw/2; left=Math.max(0,Math.min(left,w.width-pw));
+    pop.style.left=left+"px"; pop.style.top=(r.bottom-w.top+8)+"px";
+  };
+  wrap.querySelectorAll(".tb-bar").forEach(bar=>{
+    bar.addEventListener("pointerenter",e=>{ if(e.pointerType==="mouse") show(bar) });
+    bar.addEventListener("pointerleave",e=>{ if(e.pointerType==="mouse") hide() });
+    bar.addEventListener("click",e=>{ e.stopPropagation(); cur===bar?hide():show(bar) });
+  });
+  heroTipHide=()=>{ if(cur) hide() };
+  if(!heroTipDocWired){ heroTipDocWired=true;
+    document.addEventListener("click",e=>{ if(!e.target.closest?.(".tb-pop,.tb-bar")) heroTipHide() });
+    document.addEventListener("keydown",e=>{ if(e.key==="Escape") heroTipHide() });
+  }
+  wrap.querySelector(".tb-sched")?.addEventListener("scroll",hide,{passive:true});
+}
 function wire(){
   const on=(sel,fn,ev="click")=>document.querySelectorAll(sel).forEach(n=>{
     let m=wiredNodes.get(n); if(!m){ m=new Map(); wiredNodes.set(n,m) }
@@ -4677,6 +4738,7 @@ function wire(){
     });
   });
 
+  wireHeroTips();
   on("[data-land-go]",(n,e)=>{
     if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button) return;
     e.preventDefault();
