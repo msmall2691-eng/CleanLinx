@@ -149,6 +149,25 @@ export function mergeFeeds(feeds) {
     .sort((a, b) => a.firstNight.localeCompare(b.firstNight));
 }
 
+/* Two guest stays at one property whose nights overlap: a double booking,
+   usually one guest on Airbnb and one on Vrbo before the sites synced. A stay
+   that checks out the day the next one arrives is a same-day turn, not an
+   overlap. Only stays that haven't ended yet (checkout after today) count. */
+export function findOverlaps(events, { today = '' } = {}) {
+  const g = events.filter((e) => !e.isBlock && (!today || e.checkout > today));
+  const out = [];
+  for (let i = 0; i < g.length; i++) {
+    for (let j = i + 1; j < g.length; j++) {
+      const a = g[i], b = g[j];
+      if (a.firstNight < b.checkout && b.firstNight < a.checkout) {
+        const one = (e) => ({ source: e.source || 'Calendar', firstNight: e.firstNight, checkout: e.checkout });
+        out.push({ a: one(a), b: one(b) });
+      }
+    }
+  }
+  return out;
+}
+
 /* Write merged events back out as one calendar, so everything that reads a
    property's calendar text sees every site at once. */
 export function eventsToIcs(events) {

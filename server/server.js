@@ -16,7 +16,7 @@ import { createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseFeed, deriveJobs, mergeFeeds, eventsToIcs, sourceOf, blocksToAsk, applyBlockAnswers } from '../turnover-core.js';
+import { parseFeed, deriveJobs, mergeFeeds, eventsToIcs, sourceOf, blocksToAsk, applyBlockAnswers, findOverlaps } from '../turnover-core.js';
 import { pushShifts, deleteShift, jobToShift } from './connecteam.js';
 import { hookSettings, hookPayload, deliverHook, logHook as logZapier, validateHookUrl, maskHookUrl, HOOK_EVENTS } from './zapier.js';
 import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
@@ -2061,6 +2061,7 @@ const server = createServer(async (req, res) => {
           return { ...d, ical: undefined, icalExtra: undefined, links: linkSummary(d, st), paused: pausedDoors.has(d.id),
             ics: hasGuestAnswers(d) && st.ics ? eventsToIcs(doorEvents(d, st)) : (st.ics || ''),
             blocks: blockInfo(d, st, ctx),
+            overlaps: st.ics ? findOverlaps(doorEvents(d, st), { today: today(ctx) }).slice(0, 20) : [],
             checklist: normalizeChecklist(d.checklist),
             events: st.ics ? parseFeed(st.ics).length : 0,
             failures: st.failures || 0, lastOk: st.lastOk || null, linen: st.linen || null };

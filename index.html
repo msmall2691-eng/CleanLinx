@@ -19,7 +19,7 @@
 <link rel="icon" href="/icon-v2.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-v2-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","screenshot":"https://turn-board.app/og-image.png","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free","description":"1 property, 25 cleaner emails/month"},{"@type":"Offer","price":"19","priceCurrency":"USD","name":"Pro","description":"Unlimited properties, 500 emails + 250 SMS/month","priceSpecification":{"@type":"UnitPriceSpecification","price":"19","priceCurrency":"USD","billingDuration":"P1M"}}],"featureList":"iCal sync, same-day turnover flags, cleaner share links, email & SMS alerts, team access"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","screenshot":"https://turn-board.app/og-image.png","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free","description":"1 property, 25 cleaner emails/month"},{"@type":"Offer","price":"19","priceCurrency":"USD","name":"Pro","description":"Unlimited properties, 500 cleaner emails/month","priceSpecification":{"@type":"UnitPriceSpecification","price":"19","priceCurrency":"USD","billingDuration":"P1M"}}],"featureList":"iCal sync, same-day turnover flags, cleaner share links, email alerts, team access"}</script>
 <link rel="dns-prefetch" href="https://fonts.googleapis.com">
 <link rel="dns-prefetch" href="https://fonts.gstatic.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -549,6 +549,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .preflight-stats{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:4px;color:var(--fg);font-weight:500}
 .access-in{min-height:42px!important;height:42px}
 .cell-sub{display:block;font-size:12px;color:var(--fg3);font-weight:400}
+.overlap-line .ov-row{display:block;margin-top:4px}
 .cal-cell{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .cal-cell>*{white-space:nowrap}
 .cell-sites{color:var(--fg);font-weight:500}
@@ -2628,6 +2629,7 @@ function pageSchedule(){
     </div>`;
   }
 
+  h+=overlapHtml();
   h+=blockAskHtml();
 
   // Booking change callout
@@ -2867,7 +2869,7 @@ function pageProps(){
   </div>`;
 
   if(atLimit && !isPro){
-    h+=`<div class="upgrade-nudge"><div class="upgrade-nudge-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l7 14H3z"/></svg></div><div class="upgrade-nudge-text"><b>You've reached your free property limit.</b> Upgrade to Pro for unlimited properties, SMS alerts, and custom branding.</div><button class="btn sm" data-go="billing">Upgrade to Pro</button></div>`;
+    h+=`<div class="upgrade-nudge"><div class="upgrade-nudge-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l7 14H3z"/></svg></div><div class="upgrade-nudge-text"><b>You've reached your free property limit.</b> Upgrade to Pro for unlimited properties, more cleaner emails, and custom branding.</div><button class="btn sm" data-go="billing">Upgrade to Pro</button></div>`;
   }
 
   if(!writable){
@@ -3008,6 +3010,8 @@ function propTable(){
         ? `<span class="muted" title="Paused on the Free plan. Upgrade to Pro to turn it back on.">Paused · Free plan</span>`
         : p.failures
         ? `<span class="urg-hot">${p.failures} failed check${p.failures===1?"":"s"}</span>`
+        : p.overlaps&&p.overlaps.length
+        ? `<span class="urg-hot" title="Two guest stays are on the same nights. Check both sites.">Possible double booking</span>`
         : `<span class="urg-ok">Synced</span>`;
       /* one property can have several sites' links; name them so a second link doesn't look like a second property */
       const links=p.links&&p.links.length?p.links:[{source:"Calendar",main:true}];
@@ -4029,7 +4033,7 @@ function pageLogin(){
               <div class="land-illus-date">Today</div>
               <div class="land-illus-prop"><i style="background:#e8a855"></i>Pine Lodge</div>
               <div class="land-illus-tag ok">Next guest Fri</div>
-              <div class="land-illus-who">Jake R.</div>
+              <div class="land-illus-who">Jake K.</div>
             </div>
           </div>
         </div>
@@ -4410,7 +4414,7 @@ function mapDoors(doors){
     id:d.id,name:d.name,client:d.client||"",who:d.cleaner||d.who||"",minutes:d.minutes||120,
     checkoutTime:d.checkout||"11:00",checkinTime:d.checkin||"15:00",
     ics:d.ics||"",failures:d.failures||0,linen:d.linen||null,paused:!!d.paused,
-    address:d.address||"",access:d.access||"",checklist:d.checklist||null,links:d.links||[],
+    address:d.address||"",access:d.access||"",checklist:d.checklist||null,links:d.links||[],overlaps:d.overlaps||[],
     blocks:d.blocks||{questions:[],answered:[]},guests:d.guestCounts||{}
   }));
 }
@@ -4490,6 +4494,19 @@ async function saveDb(id,body){
    Vrbo as "Not available", just like the host's own block. So we ask, once. */
 let blockAskAll=false;
 const stayTxt=(a,b)=>{const n=dd(a,b);return `${ndate(a)} – ${ndate(b)} · ${n} night${n===1?"":"s"}`};
+/* Two guest stays at one property on the same nights: almost always a double
+   booking across sites, before Airbnb and Vrbo synced. The host fixes it on the
+   sites; we only point it out. */
+function overlapHtml(){
+  const os=activeProps().filter(p=>!p.paused&&!S.off.has(p.id))
+    .flatMap(p=>(p.overlaps||[]).map(o=>({...o,p})));
+  if(!os.length) return "";
+  const stay=x=>`${x.source&&x.source!=="Calendar"?esc(x.source)+" stay":"Stay"} ${esc(ndate(x.firstNight))} – ${esc(ndate(x.checkout))}`;
+  return `<div class="callout hot overlap-line">
+    <span><b>${os.length===1?"Possible double booking.":`${os.length} possible double bookings.`}</b> These guest stays are on the same nights. Check both sites and cancel or move one.
+      ${os.slice(0,3).map(o=>`<span class="ov-row"><b>${esc(o.p.name)}</b>: ${stay(o.a)} and ${stay(o.b)}</span>`).join("")}${os.length>3?`<span class="ov-row">and ${os.length-3} more</span>`:""}</span>
+  </div>`;
+}
 function blockAskHtml(){
   if(!srv||!canWrite()) return "";
   const qs=activeProps().filter(p=>!p.paused&&!S.off.has(p.id))
