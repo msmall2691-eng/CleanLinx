@@ -505,6 +505,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .job-urg{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .job-urg.hot{color:var(--hot)}
 .job-urg.ok{color:var(--ok);font-weight:500}
+.job-urg.go,.ntbl .urg-go{color:var(--fg);font-weight:600;white-space:nowrap}
+.job-urg.go::before,.ntbl .urg-go::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:1px}
 .job-meta{font-size:13px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .job-time{font-family:var(--fm);font-size:12.5px;color:var(--fg2);white-space:nowrap;text-align:right}
 .job-act{display:flex;align-items:center;justify-content:flex-end}
@@ -2178,7 +2180,7 @@ function deriveJobs(p,events){
 const CLEAN_PATH=location.pathname.replace(/\/+$/,"")||"/";
 const URL_PARAMS=new URLSearchParams(location.search);
 let DB=null, props=[], shares=[], cleaners=[],
-    completions={}, firebaseCfg=null, verifyResult=null,
+    completions={}, starts={}, firebaseCfg=null, verifyResult=null,
     preflight=null, preflightTesting=false, qsBusy=false, qsLink="", photoModal=null, jobInfo=null,
     backupsList=null, backupsLoading=false,
     integ=null, integLoading=false, integError="", integSecret="",
@@ -2215,7 +2217,7 @@ function setToday(d){
 const DEFAULT_CHECKLIST_TEXT="Strip and remake all beds\nSanitize bathroom and kitchen\nRestock essentials and toiletries\nLock up and check thermostat";
 function fmtClock(iso){
   if(!iso) return "";
-  try{ return new Date(iso).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}); }
+  try{ return new Date(iso).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}); }
   catch{ return String(iso).slice(11,16); }
 }
 
@@ -2251,6 +2253,8 @@ const activeProps=()=>props;
 const activeCleaners=()=>cleaners;
 const activeNotify=()=>notifyState;
 const activeCompletions=()=>completions;
+/* A cleaner tapped "I'm starting this clean" on their page (and it isn't done yet). */
+const startOf=j=>(!completions[j.id]&&starts[j.id])||null;
 
 function applyBranding(){
   const b=(!needLogin && workspaceInfo?.branding) ? workspaceInfo.branding : (domainBrand||null);
@@ -2764,6 +2768,8 @@ function pageSchedule(){
         const comp=activeCompletions()[j.id]||null;
         const urg=comp
           ? `<span class="urg-ok">Done · ${esc(fmtClock(comp.completedAt))}</span>${(comp.hasPhoto||comp.photoDataUrl)?` <button type="button" class="link-btn" data-view-photo="${esc(j.id)}">Photo</button>`:""}`
+          : startOf(j)
+            ? `<span class="urg-go">Started · ${esc(fmtClock(startOf(j).startedAt))}</span>`
           : j.kind==="sameday"
             ? `<span class="urg-hot">${esc(nextTxt(j))}</span>`
             : `<span class="urg-ok">${esc(nextTxt(j))}</span>`;
@@ -2818,9 +2824,10 @@ function pageSchedule(){
         ${js.length?`<span class="mc-ct">${js.length}</span>`:""}
       </div>
       ${js.slice(0,3).map(j=>{
-        const done=!!activeCompletions()[j.id];
-        return `<span class="ev${!done&&j.kind==="sameday"?" hot":""}" data-job-info="${esc(j.id)}" style="--sw:${swatchFor(j.doorId)}" title="${esc(cleanTitle(j)+" · "+spanTxt(j))}${!done&&j.kind==="sameday"?" · Same-day turn":""}">
-          <i class="edot"></i><span class="ebody"><span class="enm">${done?"✓ ":""}${esc(cleanTitle(j))}</span><span class="etm">${esc(spanTxt(j))}</span></span>
+        const done=!!activeCompletions()[j.id], st=startOf(j);
+        const tm=st?"Started "+fmtClock(st.startedAt):spanTxt(j);
+        return `<span class="ev${!done&&j.kind==="sameday"?" hot":""}" data-job-info="${esc(j.id)}" style="--sw:${swatchFor(j.doorId)}" title="${esc(cleanTitle(j)+" · "+tm)}${!done&&j.kind==="sameday"?" · Same-day turn":""}">
+          <i class="edot"></i><span class="ebody"><span class="enm">${done?"✓ ":""}${esc(cleanTitle(j))}</span><span class="etm">${esc(tm)}</span></span>
         </span>`;
       }).join("")}
       ${js.length>3?`<span class="ev more">+${js.length-3} more</span>`:""}
@@ -2862,6 +2869,8 @@ function jobRow(j){
   const comp=activeCompletions()[j.id]||null;
   const urg=comp
     ? `<span class="job-urg ok">Done · ${esc(fmtClock(comp.completedAt))}</span>`
+    : startOf(j)
+      ? `<span class="job-urg go">Started · ${esc(fmtClock(startOf(j).startedAt))}</span>`
     : j.kind==="sameday"
       ? `<span class="job-urg hot">${esc(nextTxt(j))}</span>`
       : `<span class="job-urg ok">${esc(nextTxt(j))}</span>`;
@@ -4134,7 +4143,7 @@ function pageLogin(){
         </figure>
         <div class="land-split-text">
           <h3>Know every room is ready</h3>
-          <p>Each cleaner gets their turns on their phone, works through the checklist, and marks the clean done.</p>
+          <p>Each cleaner gets their turns on their phone, taps Start when they begin, works through the checklist, and marks the clean done.</p>
           <ul>
             <li>Done time logged on every turnover</li>
             <li>Optional proof photo from the cleaner's phone</li>
@@ -4502,6 +4511,7 @@ async function loadServer(){
   props=mapped;
   cleaners=s.cleaners||[];
   completions=s.completions||{};
+  starts=s.starts||{};
   notifyState=s.notifications||notifyState;
   if(!msg.nrule && s.notifications) form.replyTo=s.notifications.replyTo||"";
   return s;
@@ -4623,7 +4633,9 @@ function jobInfoHtml(){
   const comp=activeCompletions()[j.id]||null;
   const row=(k,v)=>v?`<div class="ji-row"><dt>${k}</dt><dd>${v}</dd></div>`:"";
   const list=(p.checklist&&p.checklist.length?p.checklist:[]);
+  const st=startOf(j);
   const status=comp?`<span style="color:var(--ok)">Done · ${esc(fmtClock(comp.completedAt))}${comp.cleanerName?" by "+esc(comp.cleanerName):""}</span>`
+    :st?`<span class="job-urg go">Started at ${esc(fmtClock(st.startedAt))}${st.cleanerName?" by "+esc(st.cleanerName):""}</span>${j.kind==="sameday"?` · must be done by ${esc(clk(j.to))}`:""}`
     :j.kind==="sameday"?`<span style="color:var(--same)">Same-day turn: must be done by ${esc(clk(j.to))}</span>`
     :j.next?`Next guest checks in ${esc(ndate(j.next))} at ${esc(clk(j.checkinAt||"15:00"))}`:"No check-in booked yet";
   return `<div class="photo-modal" id="jobInfoBack">
@@ -5595,7 +5607,7 @@ function wire(){
     try{
       await api("/api/account/delete",{password,confirmText});
       authToken=null; currentUser=null; workspaceInfo=null; workspacesList=[]; teamState={members:[],invites:[]};
-      props=[]; shares=[]; cleaners=[]; completions={}; backupsList=null; integ=null; integSecret="";
+      props=[]; shares=[]; cleaners=[]; completions={}; starts={}; backupsList=null; integ=null; integSecret="";
       form.delPw=""; form.delConfirm="";
       needLogin=true; authView="landing"; msg={};
       try{ history.replaceState(null,"","/") }catch{}
