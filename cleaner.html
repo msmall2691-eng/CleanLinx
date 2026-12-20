@@ -245,6 +245,7 @@ details.getin .gi{padding:0 13px 12px;font-size:14px;line-height:1.5;white-space
 :root[data-theme="dark"]{--same:#f6ad55;--same-soft:#2d2111;--same-rule:#55401f;--turn:#93b4ff;--turn-soft:#151f36;--turn-rule:#28385e}
 .job .urg-hot{color:var(--same)}
 .job .urg-calm{color:var(--turn)}
+.job .nm .src{display:inline-block;margin-left:8px;font-size:11px;font-weight:600;padding:3px 7px;border-radius:999px;background:var(--sunk,#f1f3f5);color:var(--fg-2,#6b6a66);vertical-align:2px}
 </style>
 
 <div class="topbar">
@@ -509,7 +510,7 @@ function jobCard(j){
   const door = (data.doors || []).find(d => d.id === j.doorId);
   const address = j.address || door?.address || "";
   const isToday = j.date === data.today;
-  return `<div class="job${isToday?" today":""}"><div class="top"><span class="nm">${esc(j.door)}</span>
+  return `<div class="job${isToday?" today":""}"><div class="top"><span class="nm">${esc(j.door)}${j.source&&j.source!=="Calendar"?`<span class="src">${esc(j.source)} guest</span>`:""}</span>
       <span class="when">${esc(whenTxt(j))}</span></div>
     <div class="sub">Takes about ${esc(dur(j.minutes))}</div>
     <div class="${j.kind==="sameday"?"urg-hot":"urg-calm"}">${esc(nextTxt(j))}</div>
@@ -702,6 +703,22 @@ function wire(){
 }
 
 const tb0=document.getElementById("themeBtn"); if(tb0) tb0.onclick=cycleTheme;
+/* Keep the list current: check again every 5 minutes while the page is open,
+   and when the cleaner comes back to it. This reads Turn Board's own copy, so it
+   adds no Airbnb or Vrbo syncing. It waits while they're typing or finishing a clean. */
+let lastLoad = Date.now();
+async function refresh(){
+  if(!data || document.hidden) return;
+  const a = document.activeElement;
+  if(a && a.matches("input,textarea,select")) return;
+  if(Object.values(compOpen).some(Boolean)) return;
+  const before = JSON.stringify(data);
+  try { await load(); } catch { return; }
+  lastLoad = Date.now();
+  if(JSON.stringify(data) !== before) render();
+}
+setInterval(refresh, 5*60e3);
+document.addEventListener("visibilitychange", () => { if(!document.hidden && Date.now()-lastLoad > 60e3) refresh(); });
 load().then(render).catch(e => {
   el("#who").textContent = "Turn Board";
   el("#app").innerHTML = `<div class="none">${esc(e.message)}<br><br>Ask whoever sent you this link for a new one.</div>`;

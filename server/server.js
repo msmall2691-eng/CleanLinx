@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, statSyn
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sampleFeed, SAMPLE_UNITS } from './sample-feed.js';
-import { parseFeed, deriveJobs } from '../turnover-core.js';
+import { parseFeed, deriveJobs, mergeFeeds, eventsToIcs, sourceOf } from '../turnover-core.js';
 import { pushShifts } from './connecteam.js';
 import { hookSettings, hookPayload, deliverHook, logHook as logZapier, validateHookUrl, maskHookUrl, HOOK_EVENTS } from './zapier.js';
 import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
@@ -359,41 +359,100 @@ const cleanName = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().replace(/\.
 const sameName = (a, b) => !!cleanName(a) && cleanName(a) === cleanName(b);
 
 /* ---------- polling & jobs (tenant-scoped) ---------- */
-async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx) {
+/* A property's other calendar links (Vrbo, Booking.com, direct), besides door.ical. */
+const MAX_EXTRA_LINKS = 3;
+function extraLinks(door) {
+  return (Array.isArray(door.icalExtra) ? door.icalExtra : [])
+    .map(u => String(u || '').trim()).filter(Boolean).slice(0, MAX_EXTRA_LINKS);
+}
+/* What the dashboard may know about a property's calendar links: which sites, and
+   whether each is working. Never the addresses, which work like passwords. */
+/* After merging: how many stays and true owner blocks the property has. */
+function mergedSummary(st) {
+  if (!st || !st.extra) return null;
+  const ev = parseFeed(st.ics || '');
+  const guests = ev.filter(e => !e.isBlock);
+  const bySite = {};
+  for (const g of guests) bySite[g.source || 'Calendar'] = (bySite[g.source || 'Calendar'] || 0) + 1;
+  return { guests: guests.length, blocks: ev.length - guests.length, bySite };
+}
+function linkSummary(door, st) {
+  const extra = (st && st.extra) || [];
+  return [{ source: sourceOf(door.ical), main: true, failures: (st && st.failures) || 0 },
+    ...extraLinks(door).map((url, i) => {
+      const x = extra.find(e => e.url === url) || {};
+      return { source: sourceOf(url), index: i, failures: x.failures || 0, error: x.failures ? (x.error || 'not reachable') : null };
+    })];
+}
+async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx, { scheduled = false } = {}) {
   const st = ctx.store.doors[door.id] ||= { seenUids: null, ics: '', failures: 0, lastOk: null, linen: null };
-  st.lastTry = new Date().toISOString();
-  try {
-    const r = await safeFetchIcal(door.ical, {
-      fetchImpl,
-      headers: { 'User-Agent': 'turn-board/0.1 (calendar sync)' },
-      timeoutMs: 20000,
-    });
+  const now = () => new Date().toISOString();
+  const grab = async (url) => {
+    const r = await safeFetchIcal(url, { fetchImpl, headers: { 'User-Agent': 'turn-board/0.1 (calendar sync)' }, timeoutMs: 20000 });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const text = await r.text();
-    const events = parseFeed(text);
-    if (!events.length && text.indexOf('BEGIN:VCALENDAR') === -1) throw new Error('not an iCal document');
-
-    st.failures = 0;
-    st.lastOk = new Date().toISOString();
-    st.ics = text;
-
-    const guestUids = events.filter(e => !e.isBlock).map(e => e.uid);
-    const changes = [];
-    if (st.seenUids) {
-      const seen = new Set(st.seenUids);
-      const now = new Map(events.filter(e => !e.isBlock).map(e => [e.uid, e]));
-      for (const [uid, e] of now) if (!seen.has(uid))
-        changes.push({ type: 'added', doorId: door.id, door: door.name, uid,
-          firstNight: e.firstNight, checkout: e.checkout, at: new Date().toISOString() });
-      for (const uid of seen) if (!now.has(uid))
-        changes.push({ type: 'removed', doorId: door.id, door: door.name, uid, at: new Date().toISOString() });
+    if (!parseFeed(text).length && text.indexOf('BEGIN:VCALENDAR') === -1) throw new Error('not an iCal document');
+    return text;
+  };
+  /* Each link is fetched, paced and kept on its own: an Airbnb outage never
+     stops a healthy Vrbo link from updating, and the reverse. The main link's
+     last good copy is kept apart from the merged schedule (st.ics). */
+  if (st.mainIcs === undefined) st.mainIcs = st.ics || '';
+  let fresh = false, mainError = null;
+  if (!scheduled || feedDue(st)) {
+    st.lastTry = now();
+    try {
+      st.mainIcs = await grab(door.ical);
+      Object.assign(st, { failures: 0, lastOk: now() });
+      fresh = true;
+    } catch (err) {
+      st.failures = (st.failures || 0) + 1;
+      mainError = String(err.message || err);
     }
-    st.seenUids = guestUids;
-    return { ok: true, events: events.length, changes };
-  } catch (err) {
-    st.failures = (st.failures || 0) + 1;
-    return { ok: false, error: String(err.message || err), changes: [] };
   }
+  const extras = extraLinks(door);
+  if (extras.length) {
+    const prev = new Map((st.extra || []).map(x => [x.url, x]));
+    const next = [];
+    for (const url of extras) {
+      const x = { ...(prev.get(url) || { ics: '', failures: 0, lastOk: null }), url, source: sourceOf(url) };
+      if (!scheduled || feedDue(x)) {
+        x.lastTry = now();
+        try {
+          Object.assign(x, { ics: await grab(url), failures: 0, lastOk: now(), error: null });
+          fresh = true;
+        } catch (e) {
+          Object.assign(x, { failures: (x.failures || 0) + 1, error: String(e.message || e) });
+        }
+      }
+      next.push(x);
+    }
+    st.extra = next;
+  } else {
+    delete st.extra;
+  }
+  if (!fresh) return { ok: false, error: mainError || 'no link was due', changes: [] };
+
+  st.ics = st.extra
+    ? eventsToIcs(mergeFeeds([{ source: sourceOf(door.ical), text: st.mainIcs },
+        ...st.extra.filter(x => x.ics).map(x => ({ source: x.source, text: x.ics }))]))
+    : st.mainIcs;
+  const events = parseFeed(st.ics);
+  const guestUids = events.filter(e => !e.isBlock).map(e => e.uid);
+  const changes = [];
+  if (st.seenUids) {
+    const seen = new Set(st.seenUids);
+    const live = new Map(events.filter(e => !e.isBlock).map(e => [e.uid, e]));
+    for (const [uid, e] of live) if (!seen.has(uid))
+      changes.push({ type: 'added', doorId: door.id, door: door.name, uid,
+        firstNight: e.firstNight, checkout: e.checkout, at: now() });
+    for (const uid of seen) if (!live.has(uid))
+      changes.push({ type: 'removed', doorId: door.id, door: door.name, uid, at: now() });
+  }
+  st.seenUids = guestUids;
+  return mainError
+    ? { ok: false, error: mainError, events: events.length, changes }
+    : { ok: true, events: events.length, changes };
 }
 
 /* Which client a property belongs to. Optional; mostly used by cleaners who
@@ -416,7 +475,7 @@ function jobsFor(door, stIn, ctx = singleCtx) {
   const tz = door.timezone || ctx?.config?.timezone || 'America/New_York';
   return jobs.map(j => ({
     id: j.id, doorId: door.id, door: door.name, client: door.client || '', who: door.cleaner || door.who || '',
-    date: j.date, kind: j.kind, slack: j.slackDays, next: j.nextArrival, blocked: j.blockedAfter,
+    date: j.date, kind: j.kind, slack: j.slackDays, next: j.nextArrival, blocked: j.blockedAfter, source: j.source || '',
     minutes: j.minutes, from: j.windowStart, to: j.windowEnd, uid: j.uid,
     linen: L, linenPick, linenStuck, timezone: tz,
   }));
@@ -577,7 +636,7 @@ function resolveCleaner(ctx, typed) {
 function cleanerNote(r) {
   if (r.how === 'near') return `Assigned to ${r.name}, your saved cleaner.`;
   if (r.how === 'ambiguous') return `More than one saved cleaner could be "${r.name}" (${r.options.join(', ')}). Type the full name so the right one gets alerts.`;
-  if (r.how === 'unknown') return `"${r.name}" isn't one of your saved cleaners yet, so they won't get a schedule link or alerts. Add them under Notifications with the same name.`;
+  if (r.how === 'unknown') return `"${r.name}" isn't one of your saved cleaners yet, so they won't get a schedule link or alerts. Add them on the Cleaners page with the same name.`;
   return '';
 }
 function logNotification(ctx, entry) {
@@ -755,10 +814,11 @@ async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
     if (paused.has(door.id)) continue;
     // Scheduled syncs pace links that keep failing (see feed-backoff.js);
     // a manual sync always tries.
-    if (scheduled && !feedDue(ctx.store.doors[door.id])) continue;
+    const fst = ctx.store.doors[door.id];
+    if (scheduled && !feedDue(fst) && !(fst?.extra || []).some(x => feedDue(x))) continue;
     const hooks = hookSettings(ctx.config);
     const jobsBefore = hooks.on ? jobsFor(door, null, ctx) : [];
-    const r = await pollDoor(door, fetchImpl, ctx);
+    const r = await pollDoor(door, fetchImpl, ctx, { scheduled });
     out.push({ door: door.name, ...r });
     if (r.changes.length) {
       ctx.store.changes ||= [];
@@ -1816,7 +1876,7 @@ const server = createServer(async (req, res) => {
         lastPoll: ctx.store.lastPoll,
         doors: (ctx.config.doors || []).map(d => {
           const st = ctx.store.doors[d.id] || {};
-          return { ...d, ical: undefined, ics: st.ics || '', paused: pausedDoors.has(d.id),
+          return { ...d, ical: undefined, icalExtra: undefined, links: linkSummary(d, st), ics: st.ics || '', paused: pausedDoors.has(d.id),
             checklist: normalizeChecklist(d.checklist),
             events: st.ics ? parseFeed(st.ics).length : 0,
             failures: st.failures || 0, lastOk: st.lastOk || null, linen: st.linen || null };
@@ -2075,7 +2135,7 @@ const server = createServer(async (req, res) => {
           pollMinutes: ctx.config.pollMinutes || 30,
           properties: (ctx.config.doors || []).map(d => {
             const st = ctx.store.doors[d.id] || {};
-            return { ...d, events: st.ics ? parseFeed(st.ics).length : 0,
+            return { ...d, links: linkSummary(d, st), events: st.ics ? parseFeed(st.ics).length : 0,
               failures: st.failures || 0, lastOk: st.lastOk || null };
           }),
           cleaners: (ctx.config.cleaners || []).map(c => ({ name: c.name, token: c.token, link: `/c/${c.token}`,
@@ -2128,10 +2188,23 @@ const server = createServer(async (req, res) => {
         const icalUrl = door && !String(b.ical || '').trim() ? door.ical : b.ical;
         const check = await inspectCalendar(icalUrl || '', fetch, ctx);
         if (!check.ok) return json(res, 400, { error: check.error });
+        /* Other sites' links: keep the saved ones not removed, then add new ones. */
+        const drop = new Set((Array.isArray(b.icalExtraRemove) ? b.icalExtraRemove : []).map(Number));
+        const extra = (door ? extraLinks(door) : []).filter((_, i) => !drop.has(i));
+        for (const raw of (Array.isArray(b.icalExtraAdd) ? b.icalExtraAdd : [])) {
+          const u = String(raw || '').trim();
+          if (!u) continue;
+          if (u === String(icalUrl || '').trim() || extra.includes(u)) continue;
+          if (extra.length >= MAX_EXTRA_LINKS)
+            return json(res, 400, { error: `A property can have up to ${MAX_EXTRA_LINKS + 1} calendar links.` });
+          const c2 = await inspectCalendar(u, fetch, ctx);
+          if (!c2.ok) return json(res, 400, { error: `The ${sourceOf(u)} link didn't work: ${c2.error}` });
+          extra.push(u);
+        }
         const pick = resolveCleaner(ctx, b.cleaner || b.who || '');
         const isNewDoor = !door;
         const prevCleaner = door ? (door.cleaner || door.who || '') : '';
-        const fields = { name, ical: icalUrl, client: cleanClient(b.client !== undefined ? b.client : door?.client), who: pick.name, cleaner: pick.name,
+        const fields = { name, ical: icalUrl, icalExtra: extra.length ? extra : undefined, client: cleanClient(b.client !== undefined ? b.client : door?.client), who: pick.name, cleaner: pick.name,
           minutes: Math.max(15, +b.minutes || 120), checkout: b.checkout || '11:00',
           checkin: b.checkin || '15:00', externalId: (b.externalId !== undefined ? b.externalId : door?.externalId) || undefined,
           address: cleanText(b.address !== undefined ? b.address : door?.address, 200).replace(/,?\s*\n\s*/g, ', '),
@@ -2144,7 +2217,8 @@ const server = createServer(async (req, res) => {
         ctx.saveStore();
         const newlyAssigned = pick.cleaner && (isNewDoor || !sameName(prevCleaner, pick.name));
         const intro = newlyAssigned ? await sendScheduleIntro(ctx, pick.cleaner, { origin: originOf(req) }) : null;
-        return json(res, 200, { ok: true, property: door, calendar: check,
+        return json(res, 200, { ok: true, property: { ...door, ical: undefined, icalExtra: undefined, links: linkSummary(door, ctx.store.doors[door.id]) },
+          calendar: check, merged: mergedSummary(ctx.store.doors[door.id]),
           cleaner: { name: pick.name, matched: !!pick.cleaner, how: pick.how, options: pick.options, note: cleanerNote(pick) },
           intro, introNote: newlyAssigned ? introNote(intro, pick.name) : '' });
       }

@@ -86,10 +86,80 @@ export function parseFeed(icsText) {
       lastNight: addDays(ymd(e), -1),
       isBlock: BLOCK_RE.test(summary),
       nights: dayDiff(ymd(s), ymd(e)),
+      source: get('X-TB-SOURCE') || '',
     });
   }
   events.sort((a, b) => a.firstNight.localeCompare(b.firstNight));
   return events;
+}
+
+/* ---------- 1b. Several calendars for one property ---------- */
+
+/* Which site a calendar link belongs to, from its address. */
+export function sourceOf(url) {
+  let host = '';
+  try { host = new URL(String(url)).hostname.toLowerCase(); } catch { return 'Calendar'; }
+  if (/(^|\.)airbnb\./.test(host)) return 'Airbnb';
+  if (/(^|\.)(vrbo|homeaway|abritel|fewo-direkt|stayz|bookabach)\./.test(host)) return 'Vrbo';
+  if (/(^|\.)booking\.com$/.test(host)) return 'Booking.com';
+  return 'Calendar';
+}
+
+/* Hosts sync their sites with each other, so a Vrbo guest shows up in the
+   Airbnb export as "Airbnb (Not available)", and an Airbnb guest can show up
+   in Vrbo's export as "Blocked". Read on its own, that block hides a real
+   guest: no clean for their checkout, and no same-day flag before them.
+
+   With every site's link for a property we can tell them apart: a block that
+   lines up with a guest stay on another site (within a day at each end, as
+   sync can shift a date) is that stay's mirror and is dropped. A block that
+   matches nothing is a real owner block. A guest that appears twice with the same
+   dates (on two sites, or twice in one export) is one stay, kept once.
+
+   feeds: [{ source, text }] in the order the host added them. */
+export function mergeFeeds(feeds) {
+  const all = [];
+  feeds.forEach((f, i) => {
+    for (const ev of parseFeed(f.text || '')) all.push({ ...ev, source: ev.source || f.source || 'Calendar', feed: i });
+  });
+  const near = (a, b) => Math.abs(dayDiff(a, b)) <= 1;
+  const guests = [];
+  for (const g of all.filter((e) => !e.isBlock)) {
+    const twin = guests.find((o) => o.uid === g.uid
+      || (o.firstNight === g.firstNight && o.checkout === g.checkout));
+    if (!twin) { guests.push(g); continue; }
+    // Same stay on two sites: keep the copy from the site that took the booking,
+    // which is the one whose UID carries that site's name (e.g. "...@airbnb.com").
+    const own = (e) => new RegExp(e.source.replace(/\W.*$/, ''), 'i').test(e.uid);
+    if (!own(twin) && own(g)) guests[guests.indexOf(twin)] = g;
+  }
+  const blocks = [];
+  for (const b of all.filter((e) => e.isBlock)) {
+    const mirror = guests.some((g) => g.feed !== b.feed && near(b.firstNight, g.firstNight) && near(b.checkout, g.checkout));
+    if (mirror) continue;
+    if (blocks.some((o) => o.feed !== b.feed && o.firstNight === b.firstNight && o.checkout === b.checkout)) continue;
+    blocks.push(b);
+  }
+  return [...guests, ...blocks]
+    .map(({ feed, ...e }) => e)
+    .sort((a, b) => a.firstNight.localeCompare(b.firstNight));
+}
+
+/* Write merged events back out as one calendar, so everything that reads a
+   property's calendar text sees every site at once. */
+export function eventsToIcs(events) {
+  const d = (s) => s.replace(/-/g, '');
+  // Summary and description are still in the feed's own escaped form; only strip line breaks.
+  const one = (s) => String(s || '').replace(/[\r\n]+/g, ' ');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//turn-board//merged//EN'];
+  for (const e of events) {
+    lines.push('BEGIN:VEVENT', `UID:${e.uid}`, `DTSTART;VALUE=DATE:${d(e.firstNight)}`, `DTEND;VALUE=DATE:${d(e.checkout)}`,
+      `SUMMARY:${one(e.summary)}`, `X-TB-SOURCE:${one(e.source).replace(/[^\w. -]/g, '')}`);
+    if (e.description) lines.push(`DESCRIPTION:${one(e.description)}`);
+    lines.push('END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
 }
 
 /* ---------- 2. Turnover derivation ---------- */
@@ -141,6 +211,7 @@ export function deriveJobs(property, events) {
       windowEnd: kind === 'sameday' ? property.checkinTime : '20:00',
       guestNights: ev.nights,
       uid: ev.uid,
+      source: ev.source || '',
       // The naive reading — DTEND as "last night" — lands here instead.
       naiveDate: ev.lastNight,
     });
