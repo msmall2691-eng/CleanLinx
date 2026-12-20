@@ -22,17 +22,6 @@ For full production deployment and environment variables, see [DEPLOY.md](DEPLOY
 - **Hosted SaaS mode (`HOSTED_MODE=true`)**: Public landing page, email/password signup (`bcryptjs`), password reset (`/reset`), isolated tenant directories (`${DATA_DIR}/tenants/{userId}/`), Free (1 property, 25 emails/mo) vs Pro (unlimited properties, 500 emails + 250 SMS/mo, custom domains), Stripe Checkout + Billing Portal + Pro license keys, team workspaces (Owner / Co-host / Viewer), and workspace branding.
 - **Self-hosted single-tenant mode (default)**: One workspace protected by `ADMIN_PASSWORD` with unlimited properties and no signup system.
 
-## The demo
-
-`/demo` is the same board against a generated sample calendar — public, read-only, and safe to
-link from a website. It builds its state from the samples alone and touches neither your config
-nor your stored schedule, so there is no path from it to a real property or a share link.
-
-The sample is a real iCal document (`/sample.ics?unit=harbour`), counted from today's date so it
-never goes stale, and it runs through the same parser your own feed would. It shows the cases
-worth seeing: same-day turns, a checkout into the owner's own block that is *not* a rush, and one
-cleaner holding two properties on the same day.
-
 ## How a clean gets worked out
 
 The parts that are easy to get wrong, and that this gets right:

@@ -16,7 +16,6 @@ import { createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sampleFeed, SAMPLE_UNITS } from './sample-feed.js';
 import { parseFeed, deriveJobs, mergeFeeds, eventsToIcs, sourceOf, blocksToAsk, applyBlockAnswers } from '../turnover-core.js';
 import { pushShifts } from './connecteam.js';
 import { hookSettings, hookPayload, deliverHook, logHook as logZapier, validateHookUrl, maskHookUrl, HOOK_EVENTS } from './zapier.js';
@@ -138,15 +137,6 @@ function saveJson(p, obj) {
 let tenantMgr = null;
 let licenseStore = null;
 let singleCtx = null;
-
-/* Sample workspace only: addresses, door notes and one proof photo (a drawing, not
-   a real home) so the sample shows every part of a property and a finished clean. */
-const SAMPLE_PLACES = {
-  harbour: { address: '100 Sample Way, Unit 3', access: 'Lockbox on the railing, code is in the welcome email. Park in spot 3.' },
-  cedar: { address: '200 Sample Way', access: 'Side door keypad. Supply closet is past the laundry room.' },
-  lakeview: { address: '300 Sample Way, Loft B', access: 'Key in the gray box by the garage. Take the outside stairs.' },
-};
-const SAMPLE_PHOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 220'%3E%3Crect width='320' height='220' fill='#e9eef6'/%3E%3Crect y='150' width='320' height='70' fill='#cdd6e3'/%3E%3Crect x='212' y='40' width='70' height='60' rx='4' fill='#bcd3f2'/%3E%3Crect x='215' y='43' width='64' height='54' fill='#dbe8fa'/%3E%3Crect x='40' y='110' width='170' height='55' rx='8' fill='#ffffff'/%3E%3Crect x='40' y='96' width='170' height='22' rx='8' fill='#f4f6fa'/%3E%3Crect x='52' y='86' width='54' height='22' rx='9' fill='#ffffff' stroke='#d5dbe5'/%3E%3Crect x='116' y='86' width='54' height='22' rx='9' fill='#ffffff' stroke='#d5dbe5'/%3E%3Crect x='40' y='128' width='170' height='10' fill='#3b82f6' opacity='.55'/%3E%3Crect x='34' y='70' width='8' height='100' rx='3' fill='#94a3b8'/%3E%3Crect x='232' y='120' width='40' height='45' rx='4' fill='#94a3b8'/%3E%3Ccircle cx='252' cy='112' r='10' fill='#fde68a'/%3E%3C/svg%3E";
 
 const DEFAULT_CHECKLIST = [
   'Strip and remake all beds',
@@ -1825,65 +1815,6 @@ const server = createServer(async (req, res) => {
       return json(res, 404, { error: 'not found' });
     }
 
-    /* ---- Public demo (strictly isolated from all tenant/real data) ---- */
-    if (url.pathname === '/api/demo') {
-      const now = new Date().toISOString();
-      const doors = [], jobs = [];
-      for (const [key, u] of Object.entries(SAMPLE_UNITS)) {
-        const ics = sampleFeed(key);
-        const linen = key === 'harbour'
-          ? { status: 'offsite', where: 'Soap & Suds on 4th', note: 'Two bags, ready after 10am',
-              by: 'Rosa M.', via: 'phone', at: now }
-          : null;
-        const st = { ics, linen, failures: 0, lastOk: now, seenUids: null };
-        const door = { id: key, name: u.name, who: u.who, cleaner: u.cleaner,
-          minutes: u.minutes, checkout: u.checkout, checkin: u.checkin,
-          address: SAMPLE_PLACES[key]?.address || '', access: SAMPLE_PLACES[key]?.access || '' };
-        doors.push({ ...door, ics, events: parseFeed(ics).length, failures: 0, lastOk: now, linen, checklist: [...DEFAULT_CHECKLIST] });
-        jobs.push(...jobsFor(door, st, null));
-      }
-      jobs.sort((a, b) => a.date.localeCompare(b.date));
-      const sampleCleaners = [
-        { name: 'Rosa M.', email: 'rosa@example.com', phone: '+15550101234', channels: ['email', 'sms'], notifyEnabled: true, link: '',
-          firstSeenAt: now, lastSeenAt: now },
-        { name: 'Ade K.', email: 'ade@example.com', phone: '', channels: ['email'], notifyEnabled: true, link: '',
-          firstSeenAt: null, lastSeenAt: null },
-      ];
-      /* One finished clean, so the sample shows what a done turnover looks like. */
-      const sampleDone = {};
-      const doneJob = jobs.find(j => j.doorId === 'lakeview') || null;
-      if (doneJob) {
-        sampleDone[doneJob.id] = { jobId: doneJob.id, doorId: 'lakeview', doorName: doneJob.door, date: doneJob.date,
-          cleanerName: 'Ade K.', checklist: DEFAULT_CHECKLIST.map(label => ({ label, done: true })),
-          note: 'Left two spare towels in the hall closet.', photoDataUrl: SAMPLE_PHOTO, hasPhoto: true,
-          completedAt: now };
-      }
-      const firstHarbour = jobs.find(j => j.doorId === 'harbour' && j.kind === 'sameday') || jobs[0];
-      const sampleLog = firstHarbour ? [
-        { id: 'sm1', at: now, trigger: 'auto', door: firstHarbour.door, date: firstHarbour.date, kind: firstHarbour.kind,
-          cleaner: 'Rosa M.', channel: 'sms', to: '+15550101234', status: 'preview', provider: 'twilio',
-          summary: `Turn Board: SAME-DAY ${firstHarbour.door} on ${firstHarbour.date}, ${firstHarbour.from}-${firstHarbour.to}. Pick up linen: Soap & Suds on 4th.` },
-        { id: 'sm2', at: now, trigger: 'auto', door: firstHarbour.door, date: firstHarbour.date, kind: firstHarbour.kind,
-          cleaner: 'Rosa M.', channel: 'email', to: 'rosa@example.com', status: 'preview', provider: 'resend',
-          summary: `[Same-Day Turn] ${firstHarbour.door} — ${firstHarbour.date} (${firstHarbour.from}–${firstHarbour.to})` },
-      ] : [];
-      return json(res, 200, { demo: true, hostedMode: HOSTED_MODE, lastPoll: now, doors, jobs,
-        completions: sampleDone,
-        changes: [], cleaners: sampleCleaners, shares: [],
-        notifications: { enabled: true, sameDayOnly: false, includeLinenNotes: true,
-          providers: providerStatus(), log: sampleLog, notified: {} },
-        webhook: { configured: false, signed: false, path: null },
-        hookLog: [], canSetUp: false, needLogin: false });
-    }
-
-    if (url.pathname === '/sample.ics') {
-      const text = sampleFeed(url.searchParams.get('unit') || 'harbour');
-      if (!text) return json(res, 404, { error: 'unknown sample unit', known: Object.keys(SAMPLE_UNITS) });
-      res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8',
-        'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
-      return res.end(text);
-    }
-
     /* ---- One proof photo, loaded on demand by the board ---- */
     if (url.pathname === '/api/completion-photo' && req.method === 'GET') {
       const auth = getAdminContext(req);
@@ -2885,7 +2816,9 @@ const server = createServer(async (req, res) => {
 
     /* ---- UI files (strict explicit allowlist — never serve server/, data, or dotfiles) ---- */
     if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {
-      const isSpaRoute = url.pathname === '/' || url.pathname === '/demo' || url.pathname === '/demo/'
+      // The public sample board is gone; old links land on the home page.
+      if (url.pathname === '/demo' || url.pathname === '/demo/') { res.writeHead(301, { Location: '/' }); return res.end(); }
+      const isSpaRoute = url.pathname === '/'
         || SITE_PAGE_PATHS.has(url.pathname.replace(/\/+$/, ''))
         || url.pathname === '/login' || url.pathname === '/signup' || url.pathname === '/reset'
         || url.pathname === '/verify' || url.pathname.startsWith('/invite/');

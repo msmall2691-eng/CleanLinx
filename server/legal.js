@@ -72,7 +72,6 @@ li b{color:var(--fg)}
       <span>Turn Board — Cleaning turnover workspace</span>
       <div class="foot-links">
         <a href="/">Home</a>
-        <a href="/demo">Live sample</a>
         <a href="/privacy">Privacy Policy</a>
         <a href="/terms">Terms of Service</a>
         <a href="/sms">SMS alerts</a>
