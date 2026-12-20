@@ -549,6 +549,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .preflight-stats{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:4px;color:var(--fg);font-weight:500}
 .access-in{min-height:42px!important;height:42px}
 .cell-sub{display:block;font-size:12px;color:var(--fg3);font-weight:400}
+.cal-cell{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.cal-cell>*{white-space:nowrap}
+.cell-sites{color:var(--fg);font-weight:500}
+.prop-tbl .link-btn{margin-top:2px;font-size:12.5px;text-align:left;padding:0}
 .form-note{font-size:12.5px;color:var(--fg2);margin:8px 0 0}
 .setup-txt{display:flex;align-items:flex-start;gap:0;min-width:0}
 .setup-t{display:block}
@@ -2856,7 +2860,7 @@ function pageProps(){
     ${hostedMode && currentUser?`<div class="plan-meta">
       <b>${isPro?"Pro plan":"Free plan"}</b>
       <span>·</span>
-      <span>${isPro?`${props.length} propert${props.length===1?"y":"ies"} · Unlimited`:`${props.length} of ${propLimit} property used`}</span>
+      <span>${isPro?`${props.length} propert${props.length===1?"y":"ies"} · Unlimited`:`${props.length} of ${propLimit} property used · extra site links are free`}</span>
     </div>`:""}
   </div>`;
 
@@ -2889,6 +2893,7 @@ function pageProps(){
   h+=`<div class="panel" id="propForm">
     <h2>${editP?`Edit ${esc(editP.name)}`:"Add a property"}</h2>
     <p class="lead">${editP?"Change anything below and save. Leave the calendar link empty to keep the one you have.":"Paste the calendar link from Airbnb or Vrbo. Turn Board finds every checkout and makes it a cleaning."}</p>
+    ${editP||!props.length?"":`<p class="xl-help">One property is one rental. If a rental you already added is also listed on another site, don't add it again: use <b>+ Add a site</b> next to it in the list below.</p>`}
 
     <details class="ntoggle">
       <summary>Where do I find my Airbnb or Vrbo iCal link?</summary>
@@ -2992,7 +2997,7 @@ function propTable(){
       <th>Checkout · check-in</th>
       <th>Takes about</th>
       <th>Upcoming</th>
-      <th>Feed Status</th>
+      <th>Calendars</th>
       ${writable?`<th style="text-align:right">Actions</th>`:""}
     </tr></thead>
     <tbody>${list.map((p,i)=>{
@@ -3002,6 +3007,13 @@ function propTable(){
         : p.failures
         ? `<span class="urg-hot">${p.failures} failed check${p.failures===1?"":"s"}</span>`
         : `<span class="urg-ok">Synced</span>`;
+      /* one property can have several sites' links; name them so a second link doesn't look like a second property */
+      const links=p.links&&p.links.length?p.links:[{source:"Calendar",main:true}];
+      const named=[...new Set(links.map(l=>l.source).filter(x=>x&&x!=="Calendar"))];
+      const sites=links.length===1?esc(named[0]||"1 calendar link")
+        :`${links.length} calendar links${named.length?" · "+named.map(esc).join(" + "):""}`;
+      const addSite=writable&&srv&&!p.paused&&links.length<MAX_EXTRA+1
+        ?`<button type="button" class="link-btn" data-edit-prop="${esc(p.id)}" data-add-site="1">+ Add a site</button>`:"";
       return `<tr>
         <td class="crew-name"><div class="cell-prop" style="--sw:${SWATCHES[i%SWATCHES.length]}"><i class="sw">${initials(p.name)}</i><span>${esc(p.name)}${p.address?`<span class="cell-sub">${esc(p.address)}</span>`:""}</span></div></td>
         <td data-label="Client">${writable&&srv
@@ -3011,7 +3023,7 @@ function propTable(){
         <td class="num" data-label="Times">Out ${esc(clk(p.checkoutTime||"11:00"))} · In ${esc(clk(p.checkinTime||"15:00"))}</td>
         <td class="num" data-label="Takes about">${esc(dur(+p.minutes||120))}</td>
         <td class="num" data-label="Upcoming">${up.length} clean${up.length===1?"":"s"}</td>
-        <td data-label="Feed">${status}</td>
+        <td data-label="Calendars"><div class="cal-cell"><span class="cell-sites">${sites}</span><span class="cell-sub">${status}</span>${addSite}</div></td>
         ${writable?`<td class="crew-acts" style="text-align:right;white-space:nowrap">${srv?`<button class="btn ghost sm" data-edit-prop="${esc(p.id)}">Edit</button> `:""}<button class="btn danger sm" data-del="${esc(p.id)}">Remove</button></td>`:""}
       </tr>`;
     }).join("")}</tbody></table></div>`;
@@ -3665,7 +3677,7 @@ function pageBilling(){
       </div>
       <p class="plan-sub">Everything you need to run turnovers for a single rental property.</p>
       <ul class="plan-list">
-        <li>1 active Airbnb or Vrbo property</li>
+        <li>1 active rental property, with its Airbnb, Vrbo and other calendar links</li>
         <li>Automatic calendar polling & change alerts</li>
         <li>25 automated cleaner emails per month</li>
         <li>Unlimited share links & .ics calendar feeds</li>
@@ -4118,7 +4130,7 @@ function pageLogin(){
           <div class="plan-card-hd"><h2>Free</h2><span class="plan-price">$0</span></div>
           <p class="plan-sub">For solo hosts running a single Airbnb or Vrbo rental.</p>
           <ul class="plan-list">
-            <li>1 active rental property</li>
+            <li>1 active rental property, with its Airbnb, Vrbo and other calendar links</li>
             <li>Live calendar polling &amp; booking change alerts</li>
             <li>25 automated cleaner emails / month</li>
             <li>Unlimited share links &amp; .ics subscriptions</li>
@@ -5040,8 +5052,10 @@ function wire(){
     Object.assign(form,{name:p.name,client:p.client||"",who:p.who||"",ical:"",ics:"",minutes:String(p.minutes||120),x0:"",x1:"",x2:"",xn:0,rmLinks:new Set(),
       co:p.checkoutTime||"11:00",ci:p.checkinTime||"15:00",address:p.address||"",access:p.access||"",
       checklist:(p.checklist&&p.checklist.length?p.checklist.join("\n"):DEFAULT_CHECKLIST_TEXT)});
+    if(n.dataset.addSite) form.xn=1;
     render();
     el("#propForm")?.scrollIntoView({behavior:"smooth",block:"start"});
+    if(n.dataset.addSite) setTimeout(()=>el("#fX0")?.focus({preventScroll:true}),350);
   });
   on("#cancelProp",()=>{
     editingProp=null; preflight=null; delete msg.add;
