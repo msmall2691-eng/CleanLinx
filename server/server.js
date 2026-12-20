@@ -2061,7 +2061,7 @@ const server = createServer(async (req, res) => {
           return { ...d, ical: undefined, icalExtra: undefined, links: linkSummary(d, st), paused: pausedDoors.has(d.id),
             ics: hasGuestAnswers(d) && st.ics ? eventsToIcs(doorEvents(d, st)) : (st.ics || ''),
             blocks: blockInfo(d, st, ctx),
-            overlaps: st.ics ? findOverlaps(doorEvents(d, st), { today: today(ctx) }).slice(0, 20) : [],
+            overlaps: st.ics ? findOverlaps(doorEvents(d, st), { today: today(ctx), ok: d.overlapOk || {} }).slice(0, 20) : [],
             checklist: normalizeChecklist(d.checklist),
             events: st.ics ? parseFeed(st.ics).length : 0,
             failures: st.failures || 0, lastOk: st.lastOk || null, linen: st.linen || null };
@@ -2457,6 +2457,25 @@ const server = createServer(async (req, res) => {
           }
         }
         return json(res, 200, { ok: true, blocks: blockInfo(door, st, ctx), added: added.map(j => j.date), notified });
+      }
+      /* The host checked a possible double booking and it's fine (one guest the
+         sites copied, or already sorted out): {id, key}. Stops the warning for
+         those exact dates; a new or changed booking is warned about again. */
+      if (part === 'property/overlap' && req.method === 'POST') {
+        const b = await readBody(req);
+        const door = (ctx.config.doors || []).find(d => d.id === b.id);
+        if (!door) return json(res, 404, { error: 'No such property.' });
+        const key = String(b.key || '');
+        if (!/^(\d{4}-\d{2}-\d{2}_){3}\d{4}-\d{2}-\d{2}$/.test(key)) return json(res, 400, { error: 'Which stays?' });
+        const okMap = { ...(door.overlapOk || {}) };
+        okMap[key] = true;
+        // Forget answers about stays that ended over a month ago.
+        const old = addDays(today(ctx), -31);
+        for (const k of Object.keys(okMap)) if (k.split('_')[3] < old && k.split('_')[1] < old) delete okMap[k];
+        door.overlapOk = okMap;
+        ctx.saveConfig();
+        const st = ctx.store.doors[door.id] || {};
+        return json(res, 200, { ok: true, overlaps: st.ics ? findOverlaps(doorEvents(door, st), { today: today(ctx), ok: okMap }).slice(0, 20) : [] });
       }
       /* How many guests one stay has, typed in by the host: {id, key: "firstNight_checkout",
          count: 1-50, or null/0 to clear}. Shown to the cleaner as who to set up for. */
