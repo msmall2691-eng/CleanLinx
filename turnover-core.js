@@ -91,6 +91,8 @@ export function parseFeed(icsText) {
       marked: (get('X-TB-KIND') || '').toLowerCase() === 'guest',
       nights: dayDiff(ymd(s), ymd(e)),
       source: get('X-TB-SOURCE') || '',
+      // Turn Board's own mark: another site has a separate booking on these exact dates.
+      alsoOn: get('X-TB-ALSO') || '',
     });
   }
   events.sort((a, b) => a.firstNight.localeCompare(b.firstNight));
@@ -135,7 +137,11 @@ export function mergeFeeds(feeds) {
     // Same stay on two sites: keep the copy from the site that took the booking,
     // which is the one whose UID carries that site's name (e.g. "...@airbnb.com").
     const own = (e) => new RegExp(e.source.replace(/\W.*$/, ''), 'i').test(e.uid);
-    if (!own(twin) && own(g)) guests[guests.indexOf(twin)] = g;
+    const keep = !own(twin) && own(g) ? g : twin, other = keep === g ? twin : g;
+    // Two sites each listing a booking on these dates, under different IDs, may be
+    // two guests: one clean either way, but the host is asked to check.
+    const alsoOn = other.feed !== keep.feed && other.uid !== keep.uid ? other.source : (twin.alsoOn || '');
+    guests[guests.indexOf(twin)] = { ...keep, alsoOn };
   }
   const blocks = [];
   for (const b of all.filter((e) => e.isBlock)) {
@@ -147,6 +153,26 @@ export function mergeFeeds(feeds) {
   return [...guests, ...blocks]
     .map(({ feed, ...e }) => e)
     .sort((a, b) => a.firstNight.localeCompare(b.firstNight));
+}
+
+/* Two guest stays at one property whose nights overlap: a double booking,
+   usually one guest on Airbnb and one on Vrbo before the sites synced. A stay
+   that checks out the day the next one arrives is a same-day turn, not an
+   overlap. Only stays that haven't ended yet (checkout after today) count. */
+export function findOverlaps(events, { today = '', ok = {} } = {}) {
+  const g = events.filter((e) => !e.isBlock && (!today || e.checkout > today));
+  const out = [];
+  const one = (e, source) => ({ source: source || e.source || 'Calendar', firstNight: e.firstNight, checkout: e.checkout });
+  const add = (o) => { o.key = `${o.a.firstNight}_${o.a.checkout}_${o.b.firstNight}_${o.b.checkout}`; if (!ok[o.key]) out.push(o); };
+  // The same dates on two sites (merged into one stay above): possibly two guests.
+  for (const e of g) if (e.alsoOn) add({ a: one(e), b: one(e, e.alsoOn), same: true });
+  for (let i = 0; i < g.length; i++) {
+    for (let j = i + 1; j < g.length; j++) {
+      const a = g[i], b = g[j];
+      if (a.firstNight < b.checkout && b.firstNight < a.checkout) add({ a: one(a), b: one(b) });
+    }
+  }
+  return out;
 }
 
 /* Write merged events back out as one calendar, so everything that reads a
@@ -161,6 +187,7 @@ export function eventsToIcs(events) {
       `SUMMARY:${one(e.summary)}`, `X-TB-SOURCE:${one(e.source).replace(/[^\w. -]/g, '')}`);
     if (e.description) lines.push(`DESCRIPTION:${one(e.description)}`);
     if (e.marked) lines.push('X-TB-KIND:guest');
+    if (e.alsoOn) lines.push(`X-TB-ALSO:${one(e.alsoOn).replace(/[^\w. -]/g, '')}`);
     lines.push('END:VEVENT');
   }
   lines.push('END:VCALENDAR');

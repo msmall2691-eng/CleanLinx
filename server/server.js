@@ -16,7 +16,7 @@ import { createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseFeed, deriveJobs, mergeFeeds, eventsToIcs, sourceOf, blocksToAsk, applyBlockAnswers } from '../turnover-core.js';
+import { parseFeed, deriveJobs, mergeFeeds, eventsToIcs, sourceOf, blocksToAsk, applyBlockAnswers, findOverlaps } from '../turnover-core.js';
 import { pushShifts, deleteShift, updateShifts, listShifts, ownShiftTitles, zonedToEpochSeconds, LIST_MAX_DAYS, jobToShift } from './connecteam.js';
 import { hookSettings, hookPayload, deliverHook, logHook as logZapier, validateHookUrl, maskHookUrl, HOOK_EVENTS } from './zapier.js';
 import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
@@ -1602,6 +1602,27 @@ function freeId(ctx, base) {
   return id;
 }
 
+/* The name a calendar export gives itself (X-WR-CALNAME), when it's a real
+   name and not the site's generic label. Used to name a property the host
+   added by pasting only its link. */
+function calendarName(text) {
+  const m = /^X-WR-CALNAME(?:;[^:\r\n]*)?:(.*)$/mi.exec(String(text || ''));
+  if (!m) return '';
+  const n = m[1].replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!n || /^(calendar|ical|reservations?|bookings?|airbnb|vrbo|homeaway|booking\.com)( calendar| ical)?$/i.test(n) || /:\/\//.test(n)) return '';
+  return n;
+}
+/* A name for a property added from its link alone: the calendar's own name,
+   or the site's ("Airbnb rental"), numbered if that's taken. The host can
+   rename it any time. */
+function nameFromLink(ctx, url, calName) {
+  const site = sourceOf(url);
+  const base = calName || (site === 'Calendar' ? 'My rental' : `${site} rental`);
+  const taken = new Set((ctx.config.doors || []).map(d => String(d.name || '').toLowerCase()));
+  if (!taken.has(base.toLowerCase())) return base;
+  for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
+}
+
 async function inspectCalendar(urlStr, fetchImpl = fetch, ctx = null) {
   try {
     const r = await safeFetchIcal(urlStr, {
@@ -1621,6 +1642,7 @@ async function inspectCalendar(urlStr, fetchImpl = fetch, ctx = null) {
     }, events).filter(j => j.date >= today(ctx)).sort((a, b) => a.date.localeCompare(b.date));
     return {
       ok: true,
+      calName: calendarName(text),
       events: events.length,
       guests: guests.length,
       upcoming: future.length,
@@ -2254,6 +2276,7 @@ const server = createServer(async (req, res) => {
           return { ...d, ical: undefined, icalExtra: undefined, links: linkSummary(d, st), paused: pausedDoors.has(d.id),
             ics: hasGuestAnswers(d) && st.ics ? eventsToIcs(doorEvents(d, st)) : (st.ics || ''),
             blocks: blockInfo(d, st, ctx),
+            overlaps: st.ics ? findOverlaps(doorEvents(d, st), { today: today(ctx), ok: d.overlapOk || {} }).slice(0, 20) : [],
             checklist: normalizeChecklist(d.checklist),
             events: st.ics ? parseFeed(st.ics).length : 0,
             failures: st.failures || 0, lastOk: st.lastOk || null, linen: st.linen || null };
@@ -2547,10 +2570,11 @@ const server = createServer(async (req, res) => {
       }
       if (part === 'property' && req.method === 'POST') {
         const b = await readBody(req);
-        const name = String(b.name || '').trim();
-        if (!name) return json(res, 400, { error: 'Give the property a name.' });
+        let name = String(b.name || '').trim();
         ctx.config.doors ||= [];
         let door = b.id ? ctx.config.doors.find(d => d.id === b.id) : null;
+        // A new property may come with only its link: it's named from the calendar below.
+        if (!name && (door || !String(b.ical || '').trim())) return json(res, 400, { error: 'Give the property a name.' });
 
         // Enforce Free-tier 1-property limit in hosted multi-tenant mode when adding a new property.
         if (HOSTED_MODE && !door && ctx.workspaceOwner) {
@@ -2570,6 +2594,7 @@ const server = createServer(async (req, res) => {
         const icalUrl = door && !String(b.ical || '').trim() ? door.ical : b.ical;
         const check = await inspectCalendar(icalUrl || '', fetch, ctx);
         if (!check.ok) return json(res, 400, { error: check.error });
+        if (!name) name = nameFromLink(ctx, icalUrl, check.calName);
         /* Other sites' links: keep the saved ones not removed, then add new ones. */
         const drop = new Set((Array.isArray(b.icalExtraRemove) ? b.icalExtraRemove : []).map(Number));
         const extra = (door ? extraLinks(door) : []).filter((_, i) => !drop.has(i));
@@ -2652,6 +2677,25 @@ const server = createServer(async (req, res) => {
           }
         }
         return json(res, 200, { ok: true, blocks: blockInfo(door, st, ctx), added: added.map(j => j.date), notified });
+      }
+      /* The host checked a possible double booking and it's fine (one guest the
+         sites copied, or already sorted out): {id, key}. Stops the warning for
+         those exact dates; a new or changed booking is warned about again. */
+      if (part === 'property/overlap' && req.method === 'POST') {
+        const b = await readBody(req);
+        const door = (ctx.config.doors || []).find(d => d.id === b.id);
+        if (!door) return json(res, 404, { error: 'No such property.' });
+        const key = String(b.key || '');
+        if (!/^(\d{4}-\d{2}-\d{2}_){3}\d{4}-\d{2}-\d{2}$/.test(key)) return json(res, 400, { error: 'Which stays?' });
+        const okMap = { ...(door.overlapOk || {}) };
+        okMap[key] = true;
+        // Forget answers about stays that ended over a month ago.
+        const old = addDays(today(ctx), -31);
+        for (const k of Object.keys(okMap)) if (k.split('_')[3] < old && k.split('_')[1] < old) delete okMap[k];
+        door.overlapOk = okMap;
+        ctx.saveConfig();
+        const st = ctx.store.doors[door.id] || {};
+        return json(res, 200, { ok: true, overlaps: st.ics ? findOverlaps(doorEvents(door, st), { today: today(ctx), ok: okMap }).slice(0, 20) : [] });
       }
       /* How many guests one stay has, typed in by the host: {id, key: "firstNight_checkout",
          count: 1-50, or null/0 to clear}. Shown to the cleaner as who to set up for. */

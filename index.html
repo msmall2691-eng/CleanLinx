@@ -19,7 +19,7 @@
 <link rel="icon" href="/icon-v2.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-v2-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","screenshot":"https://turn-board.app/og-image.png","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free","description":"1 property, 25 cleaner emails/month"},{"@type":"Offer","price":"19","priceCurrency":"USD","name":"Pro","description":"Unlimited properties, 500 emails + 250 SMS/month","priceSpecification":{"@type":"UnitPriceSpecification","price":"19","priceCurrency":"USD","billingDuration":"P1M"}}],"featureList":"iCal sync, same-day turnover flags, cleaner share links, email & SMS alerts, team access"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","screenshot":"https://turn-board.app/og-image.png","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free","description":"1 property, 25 cleaner emails/month"},{"@type":"Offer","price":"19","priceCurrency":"USD","name":"Pro","description":"Unlimited properties, 500 cleaner emails/month","priceSpecification":{"@type":"UnitPriceSpecification","price":"19","priceCurrency":"USD","billingDuration":"P1M"}}],"featureList":"iCal sync, same-day turnover flags, cleaner share links, email alerts, team access"}</script>
 <link rel="dns-prefetch" href="https://fonts.googleapis.com">
 <link rel="dns-prefetch" href="https://fonts.gstatic.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -549,6 +549,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .preflight-stats{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:4px;color:var(--fg);font-weight:500}
 .access-in{min-height:42px!important;height:42px}
 .cell-sub{display:block;font-size:12px;color:var(--fg3);font-weight:400}
+.overlap-line .ov-row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
+.overlap-line .ov-row .btn{flex:none}
+.quick-start .qs-row{display:flex;gap:8px;flex-wrap:wrap}
+.quick-start .qs-row input{flex:1;min-width:220px}
 .cal-cell{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .cal-cell>*{white-space:nowrap}
 .cell-sites{color:var(--fg);font-weight:500}
@@ -2156,7 +2160,7 @@ const CLEAN_PATH=location.pathname.replace(/\/+$/,"")||"/";
 const URL_PARAMS=new URLSearchParams(location.search);
 let DB=null, props=[], shares=[], cleaners=[],
     completions={}, firebaseCfg=null, verifyResult=null,
-    preflight=null, preflightTesting=false, photoModal=null, jobInfo=null,
+    preflight=null, preflightTesting=false, qsBusy=false, qsLink="", photoModal=null, jobInfo=null,
     backupsList=null, backupsLoading=false,
     integ=null, integLoading=false, integError="", integSecret="",
     dismissedSetup=false,
@@ -2498,7 +2502,7 @@ function setupChecklist(){
   const names=new Set((cleaners||[]).map(c=>cleanNm(c.name)));
   const assigned=(cleaners||[]).filter(c=>props.some(p=>p.who && cleanNm(p.who)===cleanNm(c.name)));
   const steps=[
-    {done:props.length>0, go:"props", btn:"Add property", t:"Add your first property", d:"Paste its Airbnb or Vrbo calendar link. Turn Board finds every checkout."},
+    {done:props.length>0, go:"props", btn:quickStartHtml()?"":"Add property", t:"Add your first property", d:quickStartHtml()?"Paste its Airbnb or Vrbo calendar link in the box above.":"Paste its Airbnb or Vrbo calendar link. Turn Board finds every checkout."},
     {done:assigned.length>0, go:props.length&&(cleaners||[]).length?"props":"cleaners", btn:(cleaners||[]).length?"Pick a cleaner":"Add cleaner", t:"Add a cleaner and pick them on a property", d:"They get an email or text when a cleaning is booked."},
     {done:assigned.some(c=>c.firstSeenAt), go:"cleaners", btn:"Get their link", t:"Send your cleaner their schedule link", d:"Copy it from their card. This step ticks itself once they open it."},
     {done:((notifyState&&notifyState.log)||[]).some(l=>!/^host-/.test(l.trigger||"") && l.status!=="failed" && l.status!=="blocked"), go:"cleaners", btn:"Send a test", t:"See your first alert go out", d:"Send a test from their card, or wait for the next booking."},
@@ -2515,10 +2519,34 @@ function setupChecklist(){
     <div class="setup-steps">${steps.map((x,i)=>`
       <div class="setup-row ${x.done?"done":""}${i===nextI?" next":""}">
         <span class="setup-txt"><span class="st-ic">${x.done?"✓":i+1}</span><span><span class="setup-t">${esc(x.t)}</span>${i===nextI?`<span class="setup-d">${esc(x.d)}</span>`:""}</span></span>
-        ${x.done?"":`<button type="button" class="btn ${i===nextI?"":"subtle "}sm" data-go="${x.go}">${esc(x.btn)}</button>`}
+        ${x.done||!x.btn?"":`<button type="button" class="btn ${i===nextI?"":"subtle "}sm" data-go="${x.go}">${esc(x.btn)}</button>`}
       </div>`).join("")}
     </div>
     <div class="setup-ft"><button type="button" class="linkbtn" data-go="guide">How Turn Board works</button></div>
+  </div>`;
+}
+
+/* First run: one box, one link. The property is named from its calendar and
+   gets the usual times; everything else can be set later on Properties. */
+function quickStartHtml(){
+  if(!srv || needLogin || !canWrite() || props.length) return "";
+  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
+  return `<div class="panel quick-start" id="quickStart">
+    <h2>Paste one calendar link to start</h2>
+    <p class="lead">Copy your rental's calendar export link from Airbnb or Vrbo and paste it here. Turn Board finds every checkout and builds your schedule. You can rename the rental and pick a cleaner after.</p>
+    <form class="row qs-row" id="qsForm">
+      <label class="sr-only" for="qsLink">Calendar link</label>
+      <input type="url" id="qsLink" value="${esc(qsLink)}" placeholder="https://www.airbnb.com/calendar/ical/…" autocomplete="off" inputmode="url" ${qsBusy?"disabled":""}>
+      <button type="submit" class="btn" id="qsGo" ${qsBusy?"disabled":""}>${qsBusy?"Reading your calendar…":"Build my schedule"}</button>
+    </form>
+    ${M("qs")}
+    <details class="ntoggle" style="margin:10px 0 0">
+      <summary>Where do I find my calendar link?</summary>
+      <div class="t-body">
+        <div><b>Airbnb:</b> Open your listing → <em>Calendar</em> → <em>Availability</em> → <em>Connect to another website</em> → <em>Export calendar</em> → copy the <code>.ics</code> link.</div>
+        <div><b>Vrbo:</b> Open your property → <em>Calendar</em> → <em>Import / Export</em> → <em>Export calendar</em> → copy the link.</div>
+      </div>
+    </details>
   </div>`;
 }
 
@@ -2550,8 +2578,9 @@ function pageSchedule(){
   if(!list.length){
     /* One way to add a property: the setup checklist's button when it shows,
        otherwise the button here. */
+    const quick=quickStartHtml();
     const setup=setupChecklist();
-    if(setup) return header + setup;
+    if(quick||setup) return header + quick + setup;
     return header + `
       <div class="onboard">
         <div class="onboard-hero">
@@ -2588,7 +2617,10 @@ function pageSchedule(){
   const sameDayCount=shownUp.filter(j=>j.kind==="sameday").length;
   const nextJob=shownUp[0]||null;
 
-  let h=header + setupChecklist();
+  let h=header;
+  if(msg.qsDone) h+=`<div class="callout qs-done"><span>${esc(msg.qsDone.text)}</span>
+    <span class="callout-act"><button type="button" class="btn subtle sm" data-edit-prop="${esc(msg.qsDone.id)}" data-go-props="1">Edit details</button></span></div>`;
+  h+=setupChecklist();
 
 
   /* Summary: four things a host acts on, not totals. Counted from every
@@ -2628,6 +2660,7 @@ function pageSchedule(){
     </div>`;
   }
 
+  h+=overlapHtml();
   h+=blockAskHtml();
 
   // Booking change callout
@@ -2867,7 +2900,7 @@ function pageProps(){
   </div>`;
 
   if(atLimit && !isPro){
-    h+=`<div class="upgrade-nudge"><div class="upgrade-nudge-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l7 14H3z"/></svg></div><div class="upgrade-nudge-text"><b>You've reached your free property limit.</b> Upgrade to Pro for unlimited properties, SMS alerts, and custom branding.</div><button class="btn sm" data-go="billing">Upgrade to Pro</button></div>`;
+    h+=`<div class="upgrade-nudge"><div class="upgrade-nudge-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l7 14H3z"/></svg></div><div class="upgrade-nudge-text"><b>You've reached your free property limit.</b> Upgrade to Pro for unlimited properties, more cleaner emails, and custom branding.</div><button class="btn sm" data-go="billing">Upgrade to Pro</button></div>`;
   }
 
   if(!writable){
@@ -2906,7 +2939,7 @@ function pageProps(){
     </details>
 
     <div class="form-grid form-grid-2">
-      <div><label class="f" for="fName">Property name</label><input type="text" id="fName" data-f="name" value="${esc(form.name)}" placeholder="Harbour Studio" ${lockAdd?"disabled":""}></div>
+      <div><label class="f" for="fName">Property name${editP||!srv?"":` <span class="muted">(optional)</span>`}</label><input type="text" id="fName" data-f="name" value="${esc(form.name)}" placeholder="${editP||!srv?"Harbour Studio":"Leave blank to use the calendar's name"}" ${lockAdd?"disabled":""}></div>
       <div><label class="f" for="fClient">Client <span class="muted">(optional)</span></label><input type="text" id="fClient" data-f="client" value="${esc(form.client)}" placeholder="e.g. Smith family" list="clientNameList" autocomplete="off" maxlength="80" ${lockAdd?"disabled":""}>
         <datalist id="clientNameList">${clientList().map(c=>`<option value="${esc(c)}"></option>`).join("")}</datalist></div>
     </div>`;
@@ -3008,6 +3041,8 @@ function propTable(){
         ? `<span class="muted" title="Paused on the Free plan. Upgrade to Pro to turn it back on.">Paused · Free plan</span>`
         : p.failures
         ? `<span class="urg-hot">${p.failures} failed check${p.failures===1?"":"s"}</span>`
+        : p.overlaps&&p.overlaps.length
+        ? `<span class="urg-hot" title="Two guest stays are on the same nights. Check both sites.">Possible double booking</span>`
         : `<span class="urg-ok">Synced</span>`;
       /* one property can have several sites' links; name them so a second link doesn't look like a second property */
       const links=p.links&&p.links.length?p.links:[{source:"Calendar",main:true}];
@@ -4029,7 +4064,7 @@ function pageLogin(){
               <div class="land-illus-date">Today</div>
               <div class="land-illus-prop"><i style="background:#e8a855"></i>Pine Lodge</div>
               <div class="land-illus-tag ok">Next guest Fri</div>
-              <div class="land-illus-who">Jake R.</div>
+              <div class="land-illus-who">Jake K.</div>
             </div>
           </div>
         </div>
@@ -4410,7 +4445,7 @@ function mapDoors(doors){
     id:d.id,name:d.name,client:d.client||"",who:d.cleaner||d.who||"",minutes:d.minutes||120,
     checkoutTime:d.checkout||"11:00",checkinTime:d.checkin||"15:00",
     ics:d.ics||"",failures:d.failures||0,linen:d.linen||null,paused:!!d.paused,
-    address:d.address||"",access:d.access||"",checklist:d.checklist||null,links:d.links||[],
+    address:d.address||"",access:d.access||"",checklist:d.checklist||null,links:d.links||[],overlaps:d.overlaps||[],
     blocks:d.blocks||{questions:[],answered:[]},guests:d.guestCounts||{}
   }));
 }
@@ -4490,6 +4525,26 @@ async function saveDb(id,body){
    Vrbo as "Not available", just like the host's own block. So we ask, once. */
 let blockAskAll=false;
 const stayTxt=(a,b)=>{const n=dd(a,b);return `${ndate(a)} – ${ndate(b)} · ${n} night${n===1?"":"s"}`};
+/* Two guest stays at one property on the same nights: almost always a double
+   booking across sites, before Airbnb and Vrbo synced. The host fixes it on the
+   sites; we only point it out. */
+function overlapHtml(){
+  const os=activeProps().filter(p=>!p.paused&&!S.off.has(p.id))
+    .flatMap(p=>(p.overlaps||[]).map(o=>({...o,p})));
+  if(!os.length) return "";
+  const site=x=>x.source&&x.source!=="Calendar"?esc(x.source):"";
+  const stay=x=>`${site(x)?site(x)+" stay":"Stay"} ${esc(ndate(x.firstNight))} – ${esc(ndate(x.checkout))}`;
+  const can=srv&&canWrite();
+  const row=o=>o.same
+    ? `<span class="ov-row"><span><b>${esc(o.p.name)}</b>: ${site(o.a)&&site(o.b)?`${site(o.a)} and ${site(o.b)} both have`:"Two calendars both have"} a booking ${esc(ndate(o.a.firstNight))} – ${esc(ndate(o.a.checkout))}. If that's two guests, it's a double booking. If your sites copied one guest, it's fine.</span>
+        ${can?`<button type="button" class="btn subtle sm" data-ov-ok="${esc(o.p.id)}|${esc(o.key)}">It's one guest</button>`:""}</span>`
+    : `<span class="ov-row"><span><b>${esc(o.p.name)}</b>: ${stay(o.a)} and ${stay(o.b)}</span>
+        ${can?`<button type="button" class="btn subtle sm" data-ov-ok="${esc(o.p.id)}|${esc(o.key)}">Sorted, hide this</button>`:""}</span>`;
+  return `<div class="callout hot overlap-line">
+    <span><b>${os.length===1?"Possible double booking.":`${os.length} possible double bookings.`}</b> These guest stays are on the same nights. Check both sites and cancel or move one.
+      ${os.slice(0,3).map(row).join("")}${os.length>3?`<span class="ov-row">and ${os.length-3} more</span>`:""}</span>
+  </div>`;
+}
 function blockAskHtml(){
   if(!srv||!canWrite()) return "";
   const qs=activeProps().filter(p=>!p.paused&&!S.off.has(p.id))
@@ -4990,6 +5045,27 @@ function wire(){
   on("[data-rm-link]",n=>{ const i=+n.dataset.rmLink; form.rmLinks.has(i)?form.rmLinks.delete(i):form.rmLinks.add(i); render(); });
   document.querySelectorAll(".xl-row input").forEach(i=>i.addEventListener("input",()=>{
     const t=i.parentNode.querySelector(".xl-tag"), site=siteOf(i.value.trim()); t.textContent=site; t.hidden=!site; }));
+  on("#qsLink",n=>{ qsLink=n.value },"input");
+  on("#qsForm",async(n,e)=>{
+    e?.preventDefault?.();
+    const ical=(qsLink=(el("#qsLink")?.value||"").trim());
+    if(!ical){ msg.qs={text:"Paste your calendar link first.",bad:true}; render(); return }
+    qsBusy=true; delete msg.qs; render();
+    try{
+      const j=await api("/api/setup/property",{ical});
+      const up=j.calendar?.upcoming||0;
+      msg.qsDone={id:j.property.id,text:`Added ${j.property.name}${up?` with ${up} upcoming clean${up===1?"":"s"}`:". No upcoming bookings yet; cleans appear when guests book"}. Times are set to checkout 11 AM and check-in 3 PM. Rename it, change the times or pick a cleaner with Edit details.`};
+      qsLink="";
+    }catch(err){ msg.qs={text:err.message,bad:true} }
+    qsBusy=false;
+    await refresh();
+  },"submit");
+  on("[data-ov-ok]",async n=>{
+    const [id,key]=n.dataset.ovOk.split("|"); n.disabled=true;
+    try{ const r=await api("/api/setup/property/overlap",{id,key}); const p=props.find(x=>x.id===id); if(p) p.overlaps=r.overlaps||[]; }
+    catch(e){ n.disabled=false; n.textContent="Didn't save, try again"; n.title=e.message; return }
+    render();
+  });
   on("#testIcal",async()=>{
     const ical=(form.ical=el("#fIcal")?.value||"").trim();
     if(!ical){ preflight={ok:false,error:"Paste an iCal export link first."}; render(); return }
@@ -5020,7 +5096,7 @@ function wire(){
 
   on("#add",async n=>{
     for(const i of document.querySelectorAll("[data-f]")) form[i.dataset.f]=i.value;
-    if(!form.name.trim()){msg.add={text:"Give the property a name first.",bad:true};render();return}
+    if(!form.name.trim() && (editingProp || !srv || !form.ical.trim())){msg.add={text:"Give the property a name first.",bad:true};render();return}
     // "rosa m", "Rosa M. " and plain "Rosa" should all reach the Rosa M. contact.
     const typedWho=form.who.trim().replace(/\s+/g," ");
     const matchWho=matchCleaner(typedWho).c;
@@ -5034,9 +5110,10 @@ function wire(){
           minutes:+form.minutes||120,checkout:form.co.trim()||"11:00",checkin:form.ci.trim()||"15:00",
           ical:form.ical.trim(),checklist:form.checklist,address:form.address,access:form.access,
           icalExtraAdd:[form.x0,form.x1,form.x2].map(v=>String(v||"").trim()).filter(Boolean),icalExtraRemove:[...form.rmLinks]});
-        const head=editingProp?`Saved ${form.name.trim()}.`:j.calendar.upcoming>0
-          ? `${form.name.trim()} added — ${j.calendar.upcoming} upcoming clean${j.calendar.upcoming===1?"":"s"} found.`
-          : `${form.name.trim()} added. No guest reservations yet — cleans will appear automatically when guests book.`;
+        const nm=j.property?.name||form.name.trim();
+        const head=editingProp?`Saved ${nm}.`:j.calendar.upcoming>0
+          ? `${nm} added — ${j.calendar.upcoming} upcoming clean${j.calendar.upcoming===1?"":"s"} found.`
+          : `${nm} added. No guest reservations yet — cleans will appear automatically when guests book.`;
         const miss=j.cleaner&&(j.cleaner.how==="unknown"||j.cleaner.how==="ambiguous");
         msg.add={text:[head,j.cleaner&&j.cleaner.note,j.introNote].filter(Boolean).join(" "),warn:!!miss};
       }else{
@@ -5059,6 +5136,7 @@ function wire(){
       co:p.checkoutTime||"11:00",ci:p.checkinTime||"15:00",address:p.address||"",access:p.access||"",
       checklist:(p.checklist&&p.checklist.length?p.checklist.join("\n"):DEFAULT_CHECKLIST_TEXT)});
     if(n.dataset.addSite) form.xn=1;
+    if(n.dataset.goProps){ S.page="props"; delete msg.qsDone; }
     render();
     el("#propForm")?.scrollIntoView({behavior:"smooth",block:"start"});
     if(n.dataset.addSite) setTimeout(()=>el("#fX0")?.focus({preventScroll:true}),350);
