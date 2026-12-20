@@ -384,68 +384,75 @@ function linkSummary(door, st) {
       return { source: sourceOf(url), index: i, failures: x.failures || 0, error: x.failures ? (x.error || 'not reachable') : null };
     })];
 }
-async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx) {
+async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx, { scheduled = false } = {}) {
   const st = ctx.store.doors[door.id] ||= { seenUids: null, ics: '', failures: 0, lastOk: null, linen: null };
-  st.lastTry = new Date().toISOString();
-  try {
-    const r = await safeFetchIcal(door.ical, {
-      fetchImpl,
-      headers: { 'User-Agent': 'turn-board/0.1 (calendar sync)' },
-      timeoutMs: 20000,
-    });
+  const now = () => new Date().toISOString();
+  const grab = async (url) => {
+    const r = await safeFetchIcal(url, { fetchImpl, headers: { 'User-Agent': 'turn-board/0.1 (calendar sync)' }, timeoutMs: 20000 });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const text = await r.text();
     if (!parseFeed(text).length && text.indexOf('BEGIN:VCALENDAR') === -1) throw new Error('not an iCal document');
-
-    st.failures = 0;
-    st.lastOk = new Date().toISOString();
-    st.ics = text;
-    /* Other sites' links for the same property (Vrbo, Booking.com, direct).
-       One failing keeps its last good copy and is reported on its own, so a
-       Vrbo outage never blanks the Airbnb schedule. */
-    const extras = extraLinks(door);
-    if (extras.length) {
-      const prev = new Map((st.extra || []).map(x => [x.url, x]));
-      const next = [];
-      for (const url of extras) {
-        const was = prev.get(url) || { url, ics: '', failures: 0, lastOk: null };
-        const x = { ...was, url, source: sourceOf(url) };
+    return text;
+  };
+  /* Each link is fetched, paced and kept on its own: an Airbnb outage never
+     stops a healthy Vrbo link from updating, and the reverse. The main link's
+     last good copy is kept apart from the merged schedule (st.ics). */
+  if (st.mainIcs === undefined) st.mainIcs = st.ics || '';
+  let fresh = false, mainError = null;
+  if (!scheduled || feedDue(st)) {
+    st.lastTry = now();
+    try {
+      st.mainIcs = await grab(door.ical);
+      Object.assign(st, { failures: 0, lastOk: now() });
+      fresh = true;
+    } catch (err) {
+      st.failures = (st.failures || 0) + 1;
+      mainError = String(err.message || err);
+    }
+  }
+  const extras = extraLinks(door);
+  if (extras.length) {
+    const prev = new Map((st.extra || []).map(x => [x.url, x]));
+    const next = [];
+    for (const url of extras) {
+      const x = { ...(prev.get(url) || { ics: '', failures: 0, lastOk: null }), url, source: sourceOf(url) };
+      if (!scheduled || feedDue(x)) {
+        x.lastTry = now();
         try {
-          const rx = await safeFetchIcal(url, { fetchImpl, headers: { 'User-Agent': 'turn-board/0.1 (calendar sync)' }, timeoutMs: 20000 });
-          if (!rx.ok) throw new Error(`HTTP ${rx.status}`);
-          const tx = await rx.text();
-          if (tx.indexOf('BEGIN:VCALENDAR') === -1) throw new Error('not an iCal document');
-          Object.assign(x, { ics: tx, failures: 0, lastOk: new Date().toISOString(), error: null });
+          Object.assign(x, { ics: await grab(url), failures: 0, lastOk: now(), error: null });
+          fresh = true;
         } catch (e) {
           Object.assign(x, { failures: (x.failures || 0) + 1, error: String(e.message || e) });
         }
-        next.push(x);
       }
-      st.extra = next;
-      st.ics = eventsToIcs(mergeFeeds([{ source: sourceOf(door.ical), text },
-        ...next.filter(x => x.ics).map(x => ({ source: x.source, text: x.ics }))]));
-    } else {
-      delete st.extra;
+      next.push(x);
     }
-    const events = parseFeed(st.ics);
-
-    const guestUids = events.filter(e => !e.isBlock).map(e => e.uid);
-    const changes = [];
-    if (st.seenUids) {
-      const seen = new Set(st.seenUids);
-      const now = new Map(events.filter(e => !e.isBlock).map(e => [e.uid, e]));
-      for (const [uid, e] of now) if (!seen.has(uid))
-        changes.push({ type: 'added', doorId: door.id, door: door.name, uid,
-          firstNight: e.firstNight, checkout: e.checkout, at: new Date().toISOString() });
-      for (const uid of seen) if (!now.has(uid))
-        changes.push({ type: 'removed', doorId: door.id, door: door.name, uid, at: new Date().toISOString() });
-    }
-    st.seenUids = guestUids;
-    return { ok: true, events: events.length, changes };
-  } catch (err) {
-    st.failures = (st.failures || 0) + 1;
-    return { ok: false, error: String(err.message || err), changes: [] };
+    st.extra = next;
+  } else {
+    delete st.extra;
   }
+  if (!fresh) return { ok: false, error: mainError || 'no link was due', changes: [] };
+
+  st.ics = st.extra
+    ? eventsToIcs(mergeFeeds([{ source: sourceOf(door.ical), text: st.mainIcs },
+        ...st.extra.filter(x => x.ics).map(x => ({ source: x.source, text: x.ics }))]))
+    : st.mainIcs;
+  const events = parseFeed(st.ics);
+  const guestUids = events.filter(e => !e.isBlock).map(e => e.uid);
+  const changes = [];
+  if (st.seenUids) {
+    const seen = new Set(st.seenUids);
+    const live = new Map(events.filter(e => !e.isBlock).map(e => [e.uid, e]));
+    for (const [uid, e] of live) if (!seen.has(uid))
+      changes.push({ type: 'added', doorId: door.id, door: door.name, uid,
+        firstNight: e.firstNight, checkout: e.checkout, at: now() });
+    for (const uid of seen) if (!live.has(uid))
+      changes.push({ type: 'removed', doorId: door.id, door: door.name, uid, at: now() });
+  }
+  st.seenUids = guestUids;
+  return mainError
+    ? { ok: false, error: mainError, events: events.length, changes }
+    : { ok: true, events: events.length, changes };
 }
 
 /* Which client a property belongs to. Optional; mostly used by cleaners who
@@ -807,10 +814,11 @@ async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
     if (paused.has(door.id)) continue;
     // Scheduled syncs pace links that keep failing (see feed-backoff.js);
     // a manual sync always tries.
-    if (scheduled && !feedDue(ctx.store.doors[door.id])) continue;
+    const fst = ctx.store.doors[door.id];
+    if (scheduled && !feedDue(fst) && !(fst?.extra || []).some(x => feedDue(x))) continue;
     const hooks = hookSettings(ctx.config);
     const jobsBefore = hooks.on ? jobsFor(door, null, ctx) : [];
-    const r = await pollDoor(door, fetchImpl, ctx);
+    const r = await pollDoor(door, fetchImpl, ctx, { scheduled });
     out.push({ door: door.name, ...r });
     if (r.changes.length) {
       ctx.store.changes ||= [];

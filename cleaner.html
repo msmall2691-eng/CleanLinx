@@ -703,6 +703,22 @@ function wire(){
 }
 
 const tb0=document.getElementById("themeBtn"); if(tb0) tb0.onclick=cycleTheme;
+/* Keep the list current: check again every 5 minutes while the page is open,
+   and when the cleaner comes back to it. This reads Turn Board's own copy, so it
+   adds no Airbnb or Vrbo syncing. It waits while they're typing or finishing a clean. */
+let lastLoad = Date.now();
+async function refresh(){
+  if(!data || document.hidden) return;
+  const a = document.activeElement;
+  if(a && a.matches("input,textarea,select")) return;
+  if(Object.values(compOpen).some(Boolean)) return;
+  const before = JSON.stringify(data);
+  try { await load(); } catch { return; }
+  lastLoad = Date.now();
+  if(JSON.stringify(data) !== before) render();
+}
+setInterval(refresh, 5*60e3);
+document.addEventListener("visibilitychange", () => { if(!document.hidden && Date.now()-lastLoad > 60e3) refresh(); });
 load().then(render).catch(e => {
   el("#who").textContent = "Turn Board";
   el("#app").innerHTML = `<div class="none">${esc(e.message)}<br><br>Ask whoever sent you this link for a new one.</div>`;

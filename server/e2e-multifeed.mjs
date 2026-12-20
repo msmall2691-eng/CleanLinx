@@ -62,12 +62,13 @@ const PW = 'multifeed-pw-512', PORT = 8798, B = `http://localhost:${PORT}`;
 const pad = n => String(n).padStart(2, '0');
 const ymd = x => x.getFullYear() + pad(x.getMonth() + 1) + pad(x.getDate());
 const d = n => ymd(new Date(Date.now() + n * 864e5));
-let vrboUp = true;
+let vrboUp = true, airbnbUp = true, vrboExtra = false;
 const feeds = createServer((q, r) => {
   if (q.url.startsWith('/vrbo') && !vrboUp) { r.writeHead(503); return r.end(); }
+  if (q.url.startsWith('/airbnb') && !airbnbUp) { r.writeHead(503); return r.end(); }
   r.writeHead(200, { 'Content-Type': 'text/calendar' });
   r.end(q.url.startsWith('/vrbo')
-    ? cal(ev(d(3), d(6), 'v-live', 'Reserved - Sam'), ev(d(1), d(3), 'm-live', 'Blocked'))
+    ? cal(ev(d(3), d(6), 'v-live', 'Reserved - Sam'), ev(d(1), d(3), 'm-live', 'Blocked'), ...(vrboExtra ? [ev(d(9), d(12), 'v-new', 'Reserved - Lee')] : []))
     : cal(ev(d(1), d(3), 'a-live@airbnb.com', 'Reserved'), ev(d(3), d(6), 'mb-live', 'Airbnb (Not available)')));
 }).listen(8898);
 const srv = spawn('node', [HERE + 'server.js'], {
@@ -101,6 +102,16 @@ try {
   const door2 = st2.doors.find(x => x.name === 'Keystone');
   t('a Vrbo outage keeps the last good copy', st2.jobs.filter(j => j.doorId === door2.id).length === 2);
   t('and is reported on that link only', door2.failures === 0 && door2.links[1].failures >= 1, JSON.stringify(door2.links));
+
+  vrboUp = true; airbnbUp = false; vrboExtra = true;
+  await post('/api/poll', {}, H);
+  const st3 = await (await fetch(B + '/api/state', { headers: H })).json();
+  const door3 = st3.doors.find(x => x.name === 'Keystone');
+  const jobs3 = st3.jobs.filter(j => j.doorId === door3.id);
+  t('an Airbnb outage still lets a new Vrbo booking through', jobs3.length === 3, JSON.stringify(jobs3.map(j => j.date)));
+  t('and keeps the last good Airbnb guest', jobs3.some(j => j.kind === 'sameday'));
+  t('the outage is reported on the main link', door3.links[0].failures >= 1 && door3.links[1].failures === 0, JSON.stringify(door3.links));
+  airbnbUp = true;
 
   const rm = await (await post('/api/setup/property', { id: door.id, name: 'Keystone', ical: '', icalExtraRemove: [0] }, H)).json();
   t('removing the Vrbo link leaves one link', rm.ok && rm.property.links.length === 1);
