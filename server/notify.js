@@ -146,6 +146,48 @@ export function formatTurnoverEmail(job, { cleanerName, cleanerUrl, includeLinen
   return { subject, text: textLines.join('\n'), html };
 }
 
+/* A cleaning the cleaner was already told about was cancelled, or moved to a new day.
+   change = { type: 'cancelled' | 'moved', wasDate } */
+export function formatChangeEmail(job, change, { cleanerName, cleanerUrl, workspaceName = 'Turn Board' } = {}) {
+  const brand = String(workspaceName || 'Turn Board').trim().slice(0, 60) || 'Turn Board';
+  const cancelled = change.type === 'cancelled';
+  const subject = cancelled
+    ? `Cancelled: ${job.door}, ${fmtDate(job.date)}`
+    : `Moved: ${job.door}, now ${fmtDate(job.date)}`;
+  const lead = cancelled
+    ? `The booking was cancelled, so the cleaning on ${fmtDate(job.date)} is off. You don't need to go.`
+    : `The booking's dates changed. The cleaning moved from ${fmtDate(change.wasDate)} to ${fmtDate(job.date)}.`;
+  const rows = [['Property', job.door]];
+  if (cancelled) rows.push(['Was on', fmtDate(job.date)]);
+  else rows.push(['Was on', fmtDate(change.wasDate)], ['Now', `${fmtDate(job.date)}, ${cleanWindowLabel(job)}`]);
+  const text = [`Hi ${cleanerName || job.who || 'there'},`, '', lead, '',
+    ...rows.map(([k, v]) => `${(k + ':').padEnd(10)}${v}`),
+    ...(cleanerUrl ? ['', `View your schedule: ${cleanerUrl}`] : []), '', `— ${brand}`].join('\n');
+  const safeUrl = cleanerUrl && /^https?:\/\//i.test(cleanerUrl) ? cleanerUrl : '';
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f7f7f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#37352f;">
+    <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e9e9e7;border-radius:8px;padding:24px;">
+      <div style="font-size:12px;font-weight:600;color:#6b6a66;margin-bottom:8px;">${escHtml(brand)}</div>
+      <h1 style="margin:0 0 8px;font-size:20px;line-height:1.3;color:#37352f;">${escHtml(cancelled ? 'Cleaning cancelled' : 'Cleaning moved')}</h1>
+      <p style="margin:0 0 18px;font-size:14px;color:#6b6a66;">${escHtml(lead)}</p>
+      <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:16px;">${rows.map(([k, v]) => `<tr><td style="padding:8px 0;border-top:1px solid #e9e9e7;color:#6b6a66;width:110px;">${escHtml(k)}</td><td style="padding:8px 0;border-top:1px solid #e9e9e7;">${escHtml(v)}</td></tr>`).join('')}</table>
+      ${safeUrl ? `<p style="margin:20px 0 0;"><a href="${escHtml(safeUrl)}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">Open my turns</a></p>` : ''}
+    </div>
+  </body></html>`;
+  return { subject, text, html };
+}
+
+export function formatChangeSms(job, change, { cleanerUrl, workspaceName = 'Turn Board' } = {}) {
+  const brand = String(workspaceName || 'Turn Board').trim().slice(0, 40) || 'Turn Board';
+  const parts = [change.type === 'cancelled'
+    ? `${brand}: CANCELLED - ${job.door} on ${fmtDate(job.date)}. The booking was cancelled, no need to go.`
+    : `${brand}: MOVED - ${job.door} cleaning is now ${fmtDate(job.date)}, ${cleanWindowLabel(job)} (was ${fmtDate(change.wasDate)}).`];
+  if (cleanerUrl && /^https?:\/\//i.test(cleanerUrl)) parts.push(cleanerUrl);
+  const bodyText = parts.join(' ');
+  const maxBody = 480 - SMS_STOP_FOOTER.length - 1;
+  const trimmed = bodyText.length > maxBody ? bodyText.slice(0, Math.max(0, maxBody - 3)).trimEnd() + '...' : bodyText;
+  return `${trimmed} ${SMS_STOP_FOOTER}`;
+}
+
 /* One message with the cleanings already on the calendar, sent when a cleaner
    is first assigned to a property. Only bookings that come in later get an
    alert of their own, so without this the cleaner heard nothing at first. */
@@ -521,6 +563,7 @@ export async function dispatchTurnoverNotification({
   channels = null,
   isTest = false,
   schedule = null,
+  change = null,
   env = process.env,
   fetchImpl = fetch,
   dryRun = false,
@@ -538,7 +581,9 @@ export async function dispatchTurnoverNotification({
         results.push({ channel: 'email', ok: false, status: 'skipped', error: 'No email address saved for cleaner.' });
         continue;
       }
-      const msg = many
+      const msg = change
+        ? formatChangeEmail(job, change, { cleanerName: cleaner.name, cleanerUrl, workspaceName })
+        : many
         ? formatScheduleEmail(many, { cleanerName: cleaner.name, cleanerUrl, workspaceName })
         : formatTurnoverEmail(job, { cleanerName: cleaner.name, cleanerUrl, includeLinenNotes, isTest, workspaceName });
       const res = await sendEmail({ to: cleaner.email, replyTo, ...msg }, { env, fetchImpl, dryRun });
@@ -564,7 +609,9 @@ export async function dispatchTurnoverNotification({
         });
         continue;
       }
-      const text = many
+      const text = change
+        ? formatChangeSms(job, change, { cleanerUrl, workspaceName })
+        : many
         ? formatScheduleSms(many, { cleanerUrl, workspaceName })
         : formatTurnoverSms(job, { cleanerUrl, includeLinenNotes, isTest, workspaceName });
       const res = await sendSms({ to: cleaner.phone, body: text }, { env, fetchImpl, dryRun, isPhoneOptedOut });

@@ -1,5 +1,8 @@
 /* Connecteam scheduler client.
    POST https://api.connecteam.com/scheduler/v1/schedulers/{schedulerId}/shifts
+   - answers { requestId, data: { shifts: [{ id, title, startTime, endTime, ... }] } }
+   DELETE https://api.connecteam.com/scheduler/v1/schedulers/{schedulerId}/shifts/{shiftId}
+   - removes one shift (used for cancelled bookings, and for moved ones before resending)
    - X-API-KEY header
    - body is an ARRAY of shifts, 1..500 per call
    - startTime/endTime are epoch SECONDS (values > 1e12 are rejected as ms)
@@ -7,6 +10,7 @@
    - a shift may not exceed 24h
 */
 const MAX_BATCH = 500;
+const TIMEOUT_MS = 20000;
 const MAX_SHIFT_SECONDS = 24 * 3600;
 
 /* Wall-clock in a named zone -> epoch seconds, without a date library.
@@ -93,16 +97,44 @@ export async function pushShifts(jobs, cfg, { dryRun = false, fetchImpl = fetch 
   const url = `${base}/scheduler/v1/schedulers/${cfg.schedulerId}/shifts`
     + `?notifyUsers=${cfg.notifyUsers === false ? 'false' : 'true'}`;
   const results = [];
+  const ids = new Array(shifts.length).fill(null);
+  let sent = 0;
   for (const batch of batches) {
     const r = await fetchImpl(url, {
       method: 'POST',
       headers: { 'X-API-KEY': cfg.apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify(batch),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const text = await r.text();
     let body; try { body = JSON.parse(text) } catch { body = text }
-    if (!r.ok) return { ok: false, sent: results.length, problems: [`HTTP ${r.status}: ${text.slice(0, 400)}`], results, shifts };
+    // Batches already accepted stay counted in `sent`, so a retry doesn't resend them.
+    if (!r.ok) return { ok: false, sent, problems: [`HTTP ${r.status}: ${text.slice(0, 400)}`], results, shifts, ids };
     results.push(body);
+    // Match the created IDs back by start time and title: the docs don't promise order.
+    const created = Array.isArray(body?.data?.shifts) ? body.data.shifts : [];
+    const used = new Set();
+    batch.forEach((sh, i) => {
+      const k = created.findIndex((c, ci) => !used.has(ci) && c && c.startTime === sh.startTime && c.title === sh.title);
+      if (k !== -1) { used.add(k); ids[sent + i] = String(created[k].id || '') || null; }
+    });
+    sent += batch.length;
   }
-  return { ok: true, sent: shifts.length, batches: batches.length, problems: [], results, shifts };
+  return { ok: true, sent: shifts.length, batches: batches.length, problems: [], results, shifts, ids };
+}
+
+/* Remove one shift. A shift that is already gone counts as removed. */
+export async function deleteShift(shiftId, cfg, { fetchImpl = fetch } = {}) {
+  const base = cfg.baseUrl || 'https://api.connecteam.com';
+  const url = `${base}/scheduler/v1/schedulers/${cfg.schedulerId}/shifts/${encodeURIComponent(shiftId)}`
+    + `?notifyUsers=${cfg.notifyUsers === false ? 'false' : 'true'}`;
+  try {
+    const r = await fetchImpl(url, { method: 'DELETE', headers: { 'X-API-KEY': cfg.apiKey },
+      signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const text = await r.text();
+    if (r.ok || r.status === 404) return { ok: true, status: r.status };
+    return { ok: false, status: r.status, error: `HTTP ${r.status}: ${text.slice(0, 300)}` };
+  } catch (e) {
+    return { ok: false, status: 0, error: String(e?.message || e) };
+  }
 }
