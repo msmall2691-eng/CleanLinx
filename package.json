@@ -14,7 +14,7 @@
     "start": "node server/server.js",
     "demo": "node server/demo.mjs",
     "license": "node server/make-license.mjs",
-    "test": "node check.mjs && node server/csp-check.mjs && node server/sql-relink-check.mjs && node server/e2e.mjs && node server/e2e-inlets.mjs && node server/e2e-hosted.mjs && node server/e2e-notify.mjs && node server/e2e-saas.mjs && node server/e2e-billing.mjs && node server/e2e-phase3.mjs && node server/e2e-phase4.mjs && node server/e2e-phase5.mjs && node server/e2e-backoff.mjs && node server/e2e-labels.mjs && node server/e2e-integrations.mjs && node server/e2e-setup.mjs && node server/e2e-simplify.mjs && node server/e2e-multifeed.mjs"
+    "test": "node check.mjs && node server/csp-check.mjs && node server/sql-relink-check.mjs && node server/e2e.mjs && node server/e2e-inlets.mjs && node server/e2e-hosted.mjs && node server/e2e-notify.mjs && node server/e2e-saas.mjs && node server/e2e-billing.mjs && node server/e2e-phase3.mjs && node server/e2e-phase4.mjs && node server/e2e-phase5.mjs && node server/e2e-backoff.mjs && node server/e2e-labels.mjs && node server/e2e-integrations.mjs && node server/e2e-setup.mjs && node server/e2e-simplify.mjs && node server/e2e-multifeed.mjs && node server/e2e-blocks.mjs"
   },
   "dependencies": {
     "@types/pg": "^8.23.1",

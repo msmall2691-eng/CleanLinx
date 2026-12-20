@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, statSyn
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sampleFeed, SAMPLE_UNITS } from './sample-feed.js';
-import { parseFeed, deriveJobs, mergeFeeds, eventsToIcs, sourceOf } from '../turnover-core.js';
+import { parseFeed, deriveJobs, mergeFeeds, eventsToIcs, sourceOf, blocksToAsk, applyBlockAnswers } from '../turnover-core.js';
 import { pushShifts } from './connecteam.js';
 import { hookSettings, hookPayload, deliverHook, logHook as logZapier, validateHookUrl, maskHookUrl, HOOK_EVENTS } from './zapier.js';
 import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
@@ -461,6 +461,27 @@ function cleanClient(v) {
   return String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
 }
 
+/* A property's events with the host's answers about blocked dates applied:
+   a block they called a guest stay becomes a guest, and gets a clean. */
+function doorEvents(door, st) {
+  return applyBlockAnswers(parseFeed(st?.ics || ''), door.blockKinds);
+}
+const hasGuestAnswers = (door) => Object.values(door.blockKinds || {}).includes('guest');
+
+/* What the schedule asks about a property's blocked dates, and what it was told. */
+function blockInfo(door, st, ctx) {
+  const t = today(ctx);
+  const answers = door.blockKinds || {};
+  // With a second site's link the blocks it explains are already matched;
+  // what's left is the host's own.
+  const questions = extraLinks(door).length ? [] : blocksToAsk(parseFeed(st?.ics || ''), { today: t, answers });
+  const answered = Object.entries(answers).map(([key, kind]) => {
+    const [firstNight, checkout] = key.split('_');
+    return { key, firstNight, checkout, kind };
+  }).filter(a => a.checkout >= t).sort((a, b) => a.firstNight.localeCompare(b.firstNight));
+  return { questions, answered };
+}
+
 function jobsFor(door, stIn, ctx = singleCtx) {
   const st = stIn || (ctx ? ctx.store.doors[door.id] : null);
   if (!st || !st.ics) return [];
@@ -468,14 +489,14 @@ function jobsFor(door, stIn, ctx = singleCtx) {
     id: door.id, name: door.name, hostName: door.who || '', platform: door.platform || 'ical',
     cleanerId: door.cleaner || '', cleanMinutes: door.minutes || 120,
     checkoutTime: door.checkout || '11:00', checkinTime: door.checkin || '15:00',
-  }, parseFeed(st.ics));
+  }, doorEvents(door, st));
   const L = st.linen || null;
   const linenPick = L && L.status === 'offsite' ? (L.where || 'the laundromat') : null;
   const linenStuck = !!(L && L.status === 'dirtyout');
   const tz = door.timezone || ctx?.config?.timezone || 'America/New_York';
   return jobs.map(j => ({
     id: j.id, doorId: door.id, door: door.name, client: door.client || '', who: door.cleaner || door.who || '',
-    date: j.date, kind: j.kind, slack: j.slackDays, next: j.nextArrival, blocked: j.blockedAfter, source: j.source || '',
+    date: j.date, kind: j.kind, slack: j.slackDays, next: j.nextArrival, blocked: j.blockedAfter, source: j.source || '', marked: !!j.marked,
     minutes: j.minutes, from: j.windowStart, to: j.windowEnd, uid: j.uid,
     linen: L, linenPick, linenStuck, timezone: tz,
   }));
@@ -1876,7 +1897,9 @@ const server = createServer(async (req, res) => {
         lastPoll: ctx.store.lastPoll,
         doors: (ctx.config.doors || []).map(d => {
           const st = ctx.store.doors[d.id] || {};
-          return { ...d, ical: undefined, icalExtra: undefined, links: linkSummary(d, st), ics: st.ics || '', paused: pausedDoors.has(d.id),
+          return { ...d, ical: undefined, icalExtra: undefined, links: linkSummary(d, st), paused: pausedDoors.has(d.id),
+            ics: hasGuestAnswers(d) && st.ics ? eventsToIcs(doorEvents(d, st)) : (st.ics || ''),
+            blocks: blockInfo(d, st, ctx),
             checklist: normalizeChecklist(d.checklist),
             events: st.ics ? parseFeed(st.ics).length : 0,
             failures: st.failures || 0, lastOk: st.lastOk || null, linen: st.linen || null };
@@ -2229,6 +2252,47 @@ const server = createServer(async (req, res) => {
         door.client = cleanClient(b.client);
         ctx.saveConfig();
         return json(res, 200, { ok: true, property: { id: door.id, client: door.client } });
+      }
+      /* The host's answer about one blocked date range: "guest" (someone booked
+         on another site, so it needs a clean), "owner" (theirs, leave it), or
+         null to ask again. */
+      if (part === 'property/block' && req.method === 'POST') {
+        const b = await readBody(req);
+        const door = (ctx.config.doors || []).find(d => d.id === b.id);
+        if (!door) return json(res, 404, { error: 'No such property.' });
+        const key = String(b.key || '');
+        if (!/^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(key)) return json(res, 400, { error: 'Which dates?' });
+        const kind = b.kind === 'guest' || b.kind === 'owner' ? b.kind : null;
+        const st = ctx.store.doors[door.id] || {};
+        const jobsBefore = jobsFor(door, st, ctx);
+        const before = new Set(jobsBefore.map(j => j.id));
+        const answers = { ...(door.blockKinds || {}) };
+        if (kind) answers[key] = kind; else delete answers[key];
+        // Forget answers about stays that ended over a month ago.
+        const old = addDays(today(ctx), -31);
+        for (const k of Object.keys(answers)) if (k.split('_')[1] < old) delete answers[k];
+        door.blockKinds = Object.keys(answers).length ? answers : undefined;
+        ctx.saveConfig();
+        // A new guest stay is a new clean, and taking one back cancels it: tell the
+        // cleaner and any connected app, as for a booking that came or went.
+        const jobsNow = jobsFor(door, st, ctx);
+        const nowIds = new Set(jobsNow.map(j => j.id));
+        const added = jobsNow.filter(j => !before.has(j.id) && j.date >= today(ctx));
+        const removed = jobsBefore.filter(j => !nowIds.has(j.id) && j.date >= today(ctx));
+        const at = new Date().toISOString();
+        const changes = [
+          ...added.map(j => ({ type: 'added', doorId: door.id, door: door.name, uid: j.uid, checkout: j.date, at })),
+          ...removed.map(j => ({ type: 'removed', doorId: door.id, door: door.name, uid: j.uid, at })),
+        ];
+        if (changes.length && hookSettings(ctx.config).on) await sendChangeHooks(ctx, door, changes, jobsBefore, { fetchImpl: fetch });
+        const notified = [];
+        if (added.length && notificationSettings(ctx).enabled) {
+          for (const job of added) {
+            const nr = await notifyForJob(job, { ctx, trigger: 'auto', fetchImpl: fetch });
+            if ((nr.results || []).some(x => x.status === 'sent' || x.status === 'preview')) notified.push(job.date);
+          }
+        }
+        return json(res, 200, { ok: true, blocks: blockInfo(door, st, ctx), added: added.map(j => j.date), notified });
       }
       if (part === 'property/delete' && req.method === 'POST') {
         const b = await readBody(req);

@@ -84,7 +84,9 @@ export function parseFeed(icsText) {
       // DTEND is EXCLUSIVE. For a date-value event it IS checkout day.
       checkout: ymd(e),
       lastNight: addDays(ymd(e), -1),
-      isBlock: BLOCK_RE.test(summary),
+      // X-TB-KIND is Turn Board's own mark: the host said this block is a guest.
+      isBlock: (get('X-TB-KIND') || '').toLowerCase() === 'guest' ? false : BLOCK_RE.test(summary),
+      marked: (get('X-TB-KIND') || '').toLowerCase() === 'guest',
       nights: dayDiff(ymd(s), ymd(e)),
       source: get('X-TB-SOURCE') || '',
     });
@@ -156,10 +158,37 @@ export function eventsToIcs(events) {
     lines.push('BEGIN:VEVENT', `UID:${e.uid}`, `DTSTART;VALUE=DATE:${d(e.firstNight)}`, `DTEND;VALUE=DATE:${d(e.checkout)}`,
       `SUMMARY:${one(e.summary)}`, `X-TB-SOURCE:${one(e.source).replace(/[^\w. -]/g, '')}`);
     if (e.description) lines.push(`DESCRIPTION:${one(e.description)}`);
+    if (e.marked) lines.push('X-TB-KIND:guest');
     lines.push('END:VEVENT');
   }
   lines.push('END:VCALENDAR');
   return lines.join('\r\n') + '\r\n';
+}
+
+/* ---------- 1c. Blocked dates the host has answered ---------- */
+
+/* A property with one calendar link can't tell a real owner block from a
+   guest who booked on another site: Airbnb shows both as "Not available".
+   So we ask the host, once per blocked range, and remember the answer by its
+   dates (block UIDs aren't stable across exports). */
+export const blockKey = (e) => `${e.firstNight}_${e.checkout}`;
+
+/* Blocks we'd ask about: upcoming, a normal stay's length, and inside the
+   next year. Long or far-off blocks are a site's booking window or a season
+   closed off, not a guest. */
+export const ASK_MAX_NIGHTS = 28;
+export function blocksToAsk(events, { today, answers = {} } = {}) {
+  const horizon = addDays(today, 365);
+  return events.filter((e) => e.isBlock && !e.marked && e.checkout >= today && e.nights >= 1
+      && e.nights <= ASK_MAX_NIGHTS && e.firstNight <= horizon && !answers[blockKey(e)])
+    .map((e) => ({ key: blockKey(e), firstNight: e.firstNight, checkout: e.checkout, nights: e.nights }));
+}
+
+/* Turn the blocks the host called guest stays into guests, so they get a clean. */
+export function applyBlockAnswers(events, answers) {
+  if (!answers || !Object.keys(answers).length) return events;
+  return events.map((e) => e.isBlock && answers[blockKey(e)] === 'guest'
+    ? { ...e, isBlock: false, marked: true, source: 'Another site' } : e);
 }
 
 /* ---------- 2. Turnover derivation ---------- */
@@ -212,6 +241,7 @@ export function deriveJobs(property, events) {
       guestNights: ev.nights,
       uid: ev.uid,
       source: ev.source || '',
+      marked: !!ev.marked,
       // The naive reading — DTEND as "last night" — lands here instead.
       naiveDate: ev.lastNight,
     });
