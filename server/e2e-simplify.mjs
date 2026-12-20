@@ -104,6 +104,25 @@ try {
   t('calendar feed leaves the door notes out', !ics.includes('4417'));
   t('unknown calendar link is refused', (await get('/c/nope.ics')).status === 404);
 
+  // A cleaner can say a clean has started; the host sees it until it's done.
+  t('a clean is not started at first', job.startedAt === null);
+  const later = (cp.jobs || []).find(j => j.doorId === door.id && j.date > cp.today);
+  if (later) t('a later clean cannot be started yet',
+    (await post(`/api/c/${rosa.token}/start`, { jobId: later.id, doorId: door.id })).status === 400);
+  t('a made-up clean cannot be started',
+    (await post(`/api/c/${rosa.token}/start`, { jobId: 'nope', doorId: door.id })).status === 403);
+  const s1 = await (await post(`/api/c/${rosa.token}/start`, { jobId: job.id, doorId: door.id })).json();
+  t('starting a clean is saved', s1.ok && s1.start && s1.start.cleanerName === 'Rosa M.' && !!s1.start.startedAt, JSON.stringify(s1).slice(0, 140));
+  const s2 = await (await post(`/api/c/${rosa.token}/start`, { jobId: job.id, doorId: door.id })).json();
+  t('starting again keeps the first time', s2.start && s2.start.startedAt === s1.start.startedAt);
+  const cp2 = await (await get('/api/c/' + rosa.token)).json();
+  t('cleaner page shows it started', cp2.jobs.find(j => j.id === job.id)?.startedAt === s1.start.startedAt);
+  const stS = await (await get('/api/state', H)).json();
+  t('host state shows it started', stS.starts && stS.starts[job.id]?.cleanerName === 'Rosa M.');
+  await post(`/api/c/${rosa.token}/start`, { jobId: job.id, doorId: door.id, started: false });
+  t('a start can be taken back', !(await (await get('/api/state', H)).json()).starts[job.id]);
+  await post(`/api/c/${rosa.token}/start`, { jobId: job.id, doorId: door.id });
+
   // First completion tells the host once; an edit does not.
   const logNow = async () => (await (await get('/api/notifications/log', H)).json()).deliveries || [];
   const before = (await logNow()).filter(x => x.trigger === 'host-done').length;

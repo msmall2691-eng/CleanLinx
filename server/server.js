@@ -2287,6 +2287,7 @@ const server = createServer(async (req, res) => {
         timezoneChosen: !!ctx.config.timezoneChosen,
         timezoneSet: tzSettled(ctx),
         completions: withoutPhotos(ctx.store.completions),
+        starts: ctx.store.starts || {},
         changes: (ctx.store.changes || []).slice(0, 50),
         cleaners: (ctx.config.cleaners || []).map(c => ({
           name: c.name,
@@ -3066,6 +3067,7 @@ const server = createServer(async (req, res) => {
           // Kept whole: the cleaner page edits completions in place and must
           // resubmit the existing photo. This list covers today plus the next 13 days.
           completion: completions[j.id] || null,
+          startedAt: (ctx.store.starts || {})[j.id]?.startedAt || null,
         }));
         const phone = normalizePhone(c.phone || '');
         const sms = {
@@ -3148,6 +3150,37 @@ const server = createServer(async (req, res) => {
         const status = normaliseStatus(b.status);
         if (!status) return json(res, 400, { error: 'bad status', accepted: LINEN_STATUSES });
         return json(res, 200, { ok: true, linen: setLinen(ctx, door, { ...b, status, by: c.name, via: 'phone' }) });
+      }
+      /* The cleaner says they've begun a clean, so the host can see it's under way.
+         Only for today's cleanings or earlier ones; started: false takes it back. */
+      if (action === 'start' && req.method === 'POST') {
+        const b = await readBody(req);
+        const door = resolveDoor(ctx, b.doorId);
+        if (!door) return json(res, 404, { error: 'unknown door' });
+        if (!cleansDoor(door, c)) return json(res, 403, { error: 'not your door' });
+        const jobId = String(b.jobId || '').trim().slice(0, 120);
+        if (!jobId) return json(res, 400, { error: 'Missing turnover job ID.' });
+        ctx.store.starts ||= {};
+        const existing = Object.hasOwn(ctx.store.starts, jobId) ? ctx.store.starts[jobId] : null;
+        if (b.started === false) {
+          if (!existing) return json(res, 200, { ok: true, start: null });
+          if (existing.doorId !== door.id) return json(res, 403, { error: 'not your cleaning' });
+          delete ctx.store.starts[jobId];
+          ctx.saveStore();
+          return json(res, 200, { ok: true, start: null });
+        }
+        const job = jobsFor(door, null, ctx).find(j => j.id === jobId && j.doorId === door.id);
+        if (!job) return json(res, 403, { error: 'not your cleaning' });
+        if (job.date > today(ctx)) return json(res, 400, { error: 'You can start this clean on the day.' });
+        if (existing) return json(res, 200, { ok: true, start: existing });
+        const start = { jobId, doorId: door.id, date: job.date, cleanerName: c.name, startedAt: new Date().toISOString() };
+        ctx.store.starts[jobId] = start;
+        // Old starts are no use once the day has passed; keep the newest 300.
+        const keys = Object.keys(ctx.store.starts);
+        if (keys.length > 300) for (const k of keys.slice(0, keys.length - 300)) delete ctx.store.starts[k];
+        ctx.saveStore();
+        log(`start: ${door.name} (${job.date}) started by ${c.name}`);
+        return json(res, 200, { ok: true, start });
       }
       if (action === 'complete' && req.method === 'POST') {
         const b = await readBody(req);

@@ -121,6 +121,14 @@ h2.sec{
 .chk-panel{
   margin-top:12px;padding-top:12px;border-top:1px solid var(--rule);
 }
+.start-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.start-stat{font-size:14px;font-weight:600;color:var(--ac)}
+.start-btn{
+  width:100%;min-height:46px;margin:0 0 12px;border:1px solid var(--ac);border-radius:6px;
+  background:var(--ac-soft);color:var(--ac);font-size:15px;font-weight:600;cursor:pointer;
+}
+.start-btn:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.start-btn:disabled{opacity:.6;cursor:default}
 .chk-list{display:flex;flex-direction:column;gap:6px;margin:0 0 10px}
 .chk-item{
   display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:44px;
@@ -330,7 +338,7 @@ function initCompDraft(j){
 
 function fmtClock(iso){
   if(!iso) return "";
-  try{ return new Date(iso).toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" }); }
+  try{ return new Date(iso).toLocaleTimeString([], { hour:"numeric", minute:"2-digit" }); }
   catch{ return String(iso).slice(11,16); }
 }
 
@@ -460,7 +468,13 @@ function compBlock(j){
   }
   // The checklist opens on the day of the clean, right inside today's card.
   if(j.date > data.today && !comp) return `<div class="later">The checklist opens on the day.</div>`;
+  /* Optional: tell the host the clean is under way. Not shown once it's done. */
+  const startRow = comp ? "" : j.startedAt
+    ? `<div class="start-row"><span class="start-stat">Started at ${esc(fmtClock(j.startedAt))}</span>
+        <button class="btn-ghost" type="button" data-start-undo="${esc(j.id)}" data-door="${esc(j.doorId)}">Undo</button></div>`
+    : `<button class="start-btn" type="button" data-start="${esc(j.id)}" data-door="${esc(j.doorId)}">I'm starting this clean</button>`;
   return `<div class="chk-panel">
+    ${startRow}
     <p class="chk-hd">Checklist</p>
     <div class="chk-list">
       ${cd.checklist.map((item, idx) => `<label class="chk-item ${item.done?"checked":""}">
@@ -664,6 +678,25 @@ function wire(){
     }
     render();
     setTimeout(()=>{ delete compMsg[id]; if(data) render() }, 4500);
+  });
+  document.querySelectorAll("[data-start],[data-start-undo]").forEach(b => b.onclick = async () => {
+    const started = !!b.dataset.start, id = b.dataset.start || b.dataset.startUndo, doorId = b.dataset.door;
+    b.disabled = true;
+    try{
+      const r = await fetch(API + "/start", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ jobId:id, doorId, started })
+      });
+      const d = await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(d.error || ("HTTP "+r.status));
+      const job = (data.jobs || []).find(x => x.id === id);
+      if(job) job.startedAt = d.start ? d.start.startedAt : null;
+      compMsg[id] = { text: started ? "Your host can see you've started." : "Start taken back." };
+    }catch(e){
+      compMsg[id] = { text:"Couldn't save: "+e.message, bad:true };
+    }
+    render();
+    setTimeout(()=>{ delete compMsg[id]; if(data) render() }, 3500);
   });
   document.querySelectorAll("[data-comp-undo]").forEach(b => b.onclick = async () => {
     const id = b.dataset.compUndo, doorId = b.dataset.door;
