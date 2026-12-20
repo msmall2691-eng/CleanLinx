@@ -3418,7 +3418,7 @@ function pageIntegrations(){
   const zlog=z.log||[];
   h+=`<div class="panel" id="integZap">
     <h2>Zapier and other apps</h2>
-    <p class="lead">When a booking adds or cancels a cleaning, Turn Board sends it to a webhook link. In Zapier, start a Zap with <b>Webhooks by Zapier</b> and <b>Catch Hook</b>, then paste its link here. Make.com and other webhook apps work the same way.</p>
+    <p class="lead">When a booking adds, moves or cancels a cleaning, Turn Board sends it to a webhook link. In Zapier, start a Zap with <b>Webhooks by Zapier</b> and <b>Catch Hook</b>, then paste its link here. Make.com and other webhook apps work the same way.</p>
     <label class="f" for="fZapUrl">Webhook link</label>
     <div class="inline-form">
       <input type="url" id="fZapUrl" value="" placeholder="${z.saved?esc("Saved: "+z.urlHint+". Paste a new link to replace it"):"https://hooks.zapier.com/hooks/catch/…"}" autocomplete="off" ${dis}>
@@ -3431,6 +3431,10 @@ function pageIntegrations(){
       <label class="rule-row">
         <div class="rule-info"><div class="rule-title">Cancelled cleaning</div><div class="rule-desc">A booking is removed from the calendar, so its cleaning is off.</div></div>
         <input type="checkbox" data-zap-ev="cleaning.cancelled" ${ev.has("cleaning.cancelled")||!z.saved?"checked":""} ${dis}>
+      </label>
+      <label class="rule-row">
+        <div class="rule-info"><div class="rule-title">Moved cleaning</div><div class="rule-desc">A booking's dates change, so its cleaning moves to a new day.</div></div>
+        <input type="checkbox" data-zap-ev="cleaning.changed" ${ev.has("cleaning.changed")||!z.saved?"checked":""} ${dis}>
       </label>
       ${z.saved?`<label class="rule-row">
         <div class="rule-info"><div class="rule-title">Sending is on</div><div class="rule-desc">Turn this off to pause without removing the link.</div></div>

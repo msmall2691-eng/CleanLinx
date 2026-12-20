@@ -67,6 +67,8 @@ export function parseFeed(icsText) {
       const m = re.exec(body);
       return m ? m[1].trim() : null;
     };
+    // A cancelled booking can stay in a feed with STATUS:CANCELLED; it is not a stay.
+    if ((get('STATUS') || '').toUpperCase() === 'CANCELLED') continue;
     const dtstart = get('DTSTART');
     const dtend = get('DTEND');
     if (!dtstart || !dtend) continue;

@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, statSyn
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseFeed, deriveJobs, mergeFeeds, eventsToIcs, sourceOf, blocksToAsk, applyBlockAnswers, findOverlaps } from '../turnover-core.js';
-import { pushShifts } from './connecteam.js';
+import { pushShifts, deleteShift, jobToShift } from './connecteam.js';
 import { hookSettings, hookPayload, deliverHook, logHook as logZapier, validateHookUrl, maskHookUrl, HOOK_EVENTS } from './zapier.js';
 import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
 import { safeFetchIcal } from './ssrf.js';
@@ -72,6 +72,8 @@ import {
   removeSmsOptOutFromSql,
   hydrateFromSql,
   ensureSqlSchema,
+  sqlLane,
+  runLatest,
   storeJsonForSql,
 } from './pg-store.js';
 
@@ -223,7 +225,11 @@ function recordCompletionBestEffort(ctx, comp) {
   if (completionWritesInFlight.has(key)) return;
   completionWritesInFlight.add(key);
   const { sqlSynced, hasPhoto, checklist, ...fields } = comp;
-  recordCompletionInSql({ workspaceId: ctx.workspaceId, ...fields, checklistJson: checklist || [] })
+  sqlLane('completion\n' + key, () => {
+    // Undone while waiting its turn: nothing to write.
+    if (ctx.store.completions?.[comp.jobId] !== comp) return null;
+    return recordCompletionInSql({ workspaceId: ctx.workspaceId, ...fields, checklistJson: checklist || [] });
+  })
     .then(() => {
       if (ctx.store.completions?.[comp.jobId] === comp && !comp.sqlSynced) {
         comp.sqlSynced = true;
@@ -233,25 +239,52 @@ function recordCompletionBestEffort(ctx, comp) {
     .catch(e => log('sql completion sync warning:', e.message))
     .finally(() => completionWritesInFlight.delete(key));
 }
+/* An undone completion: delete its row after any insert still queued for it.
+   A delete that fails is remembered and tried again on the next workspace sync,
+   so a restore from Postgres can't bring the completion back. */
+function deleteCompletionBestEffort(ctx, jobId) {
+  if (!HOSTED_MODE || !isSqlConfigured() || !ctx?.workspaceId || !jobId) return;
+  const pending = ctx.store.sqlPendingDeletes ||= {};
+  pending[jobId] = pending[jobId] || new Date().toISOString();
+  const key = ctx.workspaceId + '\n' + jobId;
+  if (completionDeletesInFlight.has(key)) return;
+  completionDeletesInFlight.add(key);
+  sqlLane('completion\n' + ctx.workspaceId + '\n' + jobId, () => {
+    if (ctx.store.completions?.[jobId]) return 'redone';
+    return deleteCompletionInSql(ctx.workspaceId, jobId);
+  })
+    .then(() => { delete pending[jobId]; ctx.saveStore(); })
+    .catch(e => log('sql completion delete warning:', e.message))
+    .finally(() => completionDeletesInFlight.delete(key));
+}
+const completionDeletesInFlight = new Set();
 function syncWorkspaceBestEffort(ctx) {
   if (!HOSTED_MODE || !isSqlConfigured() || !ctx?.workspaceId) return;
   // Backfill completions whose row never reached Postgres, or is stale.
   for (const comp of Object.values(ctx.store.completions || {})) {
     if (comp && !comp.sqlSynced) recordCompletionBestEffort(ctx, comp);
   }
-  const owner = tenantMgr?.getRawUserById(ctx.workspaceId);
-  if (!owner) return;
-  const b = ctx.config.branding || {};
-  syncWorkspaceToSql({
-    id: ctx.workspaceId,
-    ownerUid: owner.firebaseUid || owner.id,
-    name: String(b.workspaceName || '').trim() || (owner.name ? `${owner.name}'s Board` : 'Turn Board'),
-    accentColor: String(b.accentColor || '').trim(),
-    customDomain: String(b.customDomain || '').trim(),
-    plan: owner.plan === 'pro' ? 'pro' : 'free',
-    configJson: ctx.config,
-    storeJson: storeJsonForSql(ctx.store),
-  }).catch(e => log('sql workspace sync warning:', e.message));
+  for (const jobId of Object.keys(ctx.store.sqlPendingDeletes || {})) {
+    if (!ctx.store.completions?.[jobId]) deleteCompletionBestEffort(ctx, jobId);
+    else delete ctx.store.sqlPendingDeletes[jobId];
+  }
+  // Only the newest copy is written: saves made while a write is in flight
+  // collapse into one more write, read from the workspace when it starts.
+  runLatest('workspace\n' + ctx.workspaceId, async () => {
+    const owner = tenantMgr?.getRawUserById(ctx.workspaceId);
+    if (!owner) return;
+    const b = ctx.config.branding || {};
+    await syncWorkspaceToSql({
+      id: ctx.workspaceId,
+      ownerUid: owner.firebaseUid || owner.id,
+      name: String(b.workspaceName || '').trim() || (owner.name ? `${owner.name}'s Board` : 'Turn Board'),
+      accentColor: String(b.accentColor || '').trim(),
+      customDomain: String(b.customDomain || '').trim(),
+      plan: owner.plan === 'pro' ? 'pro' : 'free',
+      configJson: ctx.config,
+      storeJson: storeJsonForSql(ctx.store),
+    });
+  }, e => log('sql workspace sync warning:', e.message));
 }
 
 if (HOSTED_MODE && isSqlConfigured()) {
@@ -374,6 +407,28 @@ function linkSummary(door, st) {
       return { source: sourceOf(url), index: i, failures: x.failures || 0, error: x.failures ? (x.error || 'not reachable') : null };
     })];
 }
+/* A link that suddenly lists no upcoming guest stays, when its last good copy had
+   several, is far more often a hiccup at the booking site than every guest cancelling
+   at once. Keep the last good copy until the empty answer repeats this many times.
+   A single upcoming stay going away is an ordinary cancellation and goes through. */
+const EMPTY_CONFIRM_POLLS = 3;
+const EMPTY_GUARD_MIN_STAYS = 2;
+function upcomingGuestCount(text, t) {
+  return parseFeed(text || '').filter(e => !e.isBlock && e.checkout >= t).length;
+}
+/* Returns the text to keep, or null to hold the last good copy for now. */
+function guardEmptyFeed(holder, prevText, text, t) {
+  if (upcomingGuestCount(text, t) > 0 || upcomingGuestCount(prevText, t) < EMPTY_GUARD_MIN_STAYS) {
+    holder.emptyStreak = 0;
+    return text;
+  }
+  holder.emptyStreak = (holder.emptyStreak || 0) + 1;
+  if (holder.emptyStreak >= EMPTY_CONFIRM_POLLS) { holder.emptyStreak = 0; return text; }
+  return null;
+}
+const heldMessage = (holder) =>
+  `the calendar listed no bookings, so the last good copy is kept (check ${holder.emptyStreak} of ${EMPTY_CONFIRM_POLLS})`;
+
 async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx, { scheduled = false } = {}) {
   const st = ctx.store.doors[door.id] ||= { seenUids: null, ics: '', failures: 0, lastOk: null, linen: null };
   const now = () => new Date().toISOString();
@@ -392,9 +447,10 @@ async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx, { scheduled = 
   if (!scheduled || feedDue(st)) {
     st.lastTry = now();
     try {
-      st.mainIcs = await grab(door.ical);
+      const text = guardEmptyFeed(st, st.mainIcs, await grab(door.ical), today(ctx));
       Object.assign(st, { failures: 0, lastOk: now() });
-      fresh = true;
+      if (text === null) mainError = heldMessage(st);
+      else { st.mainIcs = text; fresh = true; }
     } catch (err) {
       st.failures = (st.failures || 0) + 1;
       mainError = String(err.message || err);
@@ -409,8 +465,9 @@ async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx, { scheduled = 
       if (!scheduled || feedDue(x)) {
         x.lastTry = now();
         try {
-          Object.assign(x, { ics: await grab(url), failures: 0, lastOk: now(), error: null });
-          fresh = true;
+          const text = guardEmptyFeed(x, x.ics, await grab(url), today(ctx));
+          Object.assign(x, { failures: 0, lastOk: now(), error: text === null ? heldMessage(x) : null });
+          if (text !== null) { x.ics = text; fresh = true; }
         } catch (e) {
           Object.assign(x, { failures: (x.failures || 0) + 1, error: String(e.message || e) });
         }
@@ -430,16 +487,28 @@ async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx, { scheduled = 
   const events = parseFeed(st.ics);
   const guestUids = events.filter(e => !e.isBlock).map(e => e.uid);
   const changes = [];
+  const live = new Map(events.filter(e => !e.isBlock).map(e => [e.uid, e]));
   if (st.seenUids) {
     const seen = new Set(st.seenUids);
-    const live = new Map(events.filter(e => !e.isBlock).map(e => [e.uid, e]));
-    for (const [uid, e] of live) if (!seen.has(uid))
-      changes.push({ type: 'added', doorId: door.id, door: door.name, uid,
-        firstNight: e.firstNight, checkout: e.checkout, at: now() });
+    const wasStays = st.seenStays || {};
+    for (const [uid, e] of live) {
+      if (!seen.has(uid)) {
+        changes.push({ type: 'added', doorId: door.id, door: door.name, uid,
+          firstNight: e.firstNight, checkout: e.checkout, at: now() });
+        continue;
+      }
+      // Same booking, new dates: the clean moves with it.
+      const was = wasStays[uid];
+      if (was && (was[0] !== e.firstNight || was[1] !== e.checkout))
+        changes.push({ type: 'changed', doorId: door.id, door: door.name, uid,
+          firstNight: e.firstNight, checkout: e.checkout,
+          was: { firstNight: was[0], checkout: was[1] }, at: now() });
+    }
     for (const uid of seen) if (!live.has(uid))
       changes.push({ type: 'removed', doorId: door.id, door: door.name, uid, at: now() });
   }
   st.seenUids = guestUids;
+  st.seenStays = Object.fromEntries([...live].map(([uid, e]) => [uid, [e.firstNight, e.checkout]]));
   return mainError
     ? { ok: false, error: mainError, events: events.length, changes }
     : { ok: true, events: events.length, changes };
@@ -682,7 +751,7 @@ function cleanerSmsOptedIn(c) {
 function hostSmsEnabledFor(c) {
   return Boolean(c) && c.notifyEnabled !== false && normalizeChannels(c.channels).includes('sms');
 }
-async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, trigger = 'auto', channels = null, isTest = false, origin = '', force = false, schedule = null, fetchImpl = fetch } = {}) {
+async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, trigger = 'auto', channels = null, isTest = false, origin = '', force = false, schedule = null, change = null, retrying = false, fetchImpl = fetch } = {}) {
   const settings = notificationSettings(ctx);
   const cleaner = cleanerIn || findCleanerByName(ctx, job.who);
   if (!cleaner) return { ok: false, skipped: true, reason: 'No cleaner profile matched for ' + (job.who || 'this property'), results: [] };
@@ -692,7 +761,7 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
   if (trigger === 'auto' || trigger === 'intro') {
     if (!settings.enabled) return { ok: false, skipped: true, reason: 'Notifications paused', results: [] };
     if (cleaner.notifyEnabled === false) return { ok: false, skipped: true, reason: 'Notifications disabled for cleaner', results: [] };
-    if (trigger === 'auto' && settings.sameDayOnly && job.kind !== 'sameday') return { ok: false, skipped: true, reason: 'Same-day only rule active', results: [] };
+    if (trigger === 'auto' && !change && settings.sameDayOnly && job.kind !== 'sameday') return { ok: false, skipped: true, reason: 'Same-day only rule active', results: [] };
   }
   const desired = channels ? normalizeChannels(channels) : normalizeChannels(cleaner.channels);
   if (!desired.length) return { ok: false, skipped: true, reason: 'No email or SMS channel enabled for ' + cleaner.name, results: [] };
@@ -706,7 +775,12 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
   const mine = cleaner.token ? `:${cleaner.token}` : '';
   const who = trigger === 'intro' ? mine : '';
   const isNew = (j, ch) => !ctx.store.notified[`${j.id}:${ch}${who}`];
-  const pending = desired.filter(ch => force || isTest || (many ? many.some(j => isNew(j, ch)) : isNew(job, ch)));
+  // A cancelled or moved cleaning goes only to a cleaner who was told about it on that
+  // channel, and once per change (tag), so a cleaner never hears of one they never had.
+  const tag = change ? `:${change.type}:${job.date}` : '';
+  const pending = change
+    ? desired.filter(ch => ctx.store.notified[`${job.id}:${ch}`] && !ctx.store.notified[`${job.id}:${ch}${tag}`])
+    : desired.filter(ch => force || isTest || (many ? many.some(j => isNew(j, ch)) : isNew(job, ch)));
   if (!pending.length) return { ok: true, skipped: true, reason: 'Already notified', results: [] };
 
   // Enforce monthly plan quotas in HOSTED_MODE
@@ -768,6 +842,7 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
     channels: allowed,
     isTest,
     schedule: many,
+    change,
     fetchImpl,
     dryRun: DRY,
     isPhoneOptedOut: (p) => smsOptOutStore.isOptedOut(p),
@@ -777,19 +852,28 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
 
   for (const r of results) {
     if (r.status === 'sent' || r.status === 'preview') {
-      if (!isTest) for (const j of (many || [job])) {
-        const at = new Date().toISOString();
+      const at = new Date().toISOString();
+      if (change) {
+        ctx.store.notified[`${job.id}:${r.channel}${tag}`] = at;
+        // Cancelled: if the booking comes back, it is news again.
+        if (change.type === 'cancelled') {
+          delete ctx.store.notified[`${job.id}:${r.channel}`];
+          if (mine) delete ctx.store.notified[`${job.id}:${r.channel}${mine}`];
+        }
+      } else if (!isTest) for (const j of (many || [job])) {
         ctx.store.notified[`${j.id}:${r.channel}`] = at;
         if (mine) ctx.store.notified[`${j.id}:${r.channel}${mine}`] = at;
       }
       incrementUsage(ctx, r.channel);
+    } else if (!retrying && !isTest && !many && (trigger === 'auto') && isTransientFailure(r)) {
+      queueRetry(ctx, { kind: 'notify', channel: r.channel, job, change, cleaner: cleaner.name, error: r.error || '' });
     }
     logNotification(ctx, {
       trigger,
       jobId: job.id,
       door: many ? [...new Set(many.map(j => j.door))].join(', ') : job.door,
       date: job.date,
-      kind: many ? 'schedule' : job.kind,
+      kind: change ? change.type : many ? 'schedule' : job.kind,
       cleaner: cleaner.name,
       channel: r.channel,
       to: r.to || '',
@@ -828,6 +912,77 @@ function introNote(intro, name) {
   return intro.reason ? `${name} wasn't sent the cleanings already booked: ${intro.reason}` : '';
 }
 
+/* Retries for alerts and webhooks that failed for a reason that may pass: a network
+   error, a timeout, a 429 or a 5xx. A 4xx (bad address, bad key) is not retried.
+   Tried again after 5 min, 15 min, 1 h, 3 h and 6 h, then given up and logged. */
+const RETRY_DELAYS_MS = [5, 15, 60, 180, 360].map(m => m * 60 * 1000);
+const RETRY_QUEUE_MAX = 200;
+function isTransientFailure(r) {
+  if (!r || r.status !== 'failed') return false;
+  const m = /HTTP (\d{3})/.exec(String(r.error || ''));
+  if (!m) return true; // network error or timeout
+  const code = +m[1];
+  return code === 408 || code === 425 || code === 429 || code >= 500;
+}
+function isTransientHook(d) {
+  if (!d || d.ok) return false;
+  if (!d.status) return !/private or local network|start with https|look like a web address|too long/i.test(String(d.error || ''));
+  return d.status === 408 || d.status === 425 || d.status === 429 || d.status >= 500;
+}
+function retryKey(item) {
+  return item.kind === 'notify'
+    ? `notify:${item.channel}:${item.job?.id}:${item.change?.type || 'new'}:${item.job?.date}`
+    : `hook:${item.payload?.event}:${item.payload?.turnover_id || item.payload?.booking_uid}:${item.date}`;
+}
+function queueRetry(ctx, item) {
+  const q = ctx.store.retryQueue ||= [];
+  const key = retryKey(item);
+  if (q.some(x => retryKey(x) === key)) return;
+  q.push({ ...item, attempts: 0, nextAt: new Date(Date.now() + RETRY_DELAYS_MS[0]).toISOString(),
+    error: String(item.error || '').slice(0, 200) });
+  if (q.length > RETRY_QUEUE_MAX) q.splice(0, q.length - RETRY_QUEUE_MAX);
+}
+async function processRetries(ctx, { fetchImpl = fetch, nowMs = Date.now() } = {}) {
+  const q = ctx.store.retryQueue || [];
+  if (!q.length) return { tried: 0 };
+  const keep = [];
+  let tried = 0;
+  for (const item of q) {
+    if (Date.parse(item.nextAt) > nowMs) { keep.push(item); continue; }
+    tried++;
+    let failure = null;
+    if (item.kind === 'notify') {
+      const cleaner = findCleanerByName(ctx, item.cleaner);
+      if (!cleaner) continue;
+      // A new-cleaning alert is only still worth sending if that cleaning still stands.
+      const job = item.change ? item.job : allJobs(ctx).find(j => j.id === item.job?.id && j.date >= today(ctx));
+      if (!job) continue;
+      const nr = await notifyForJob(job, { ctx, cleaner, trigger: 'auto', channels: [item.channel],
+        change: item.change || null, retrying: true, fetchImpl });
+      const r = (nr.results || []).find(x => x.channel === item.channel);
+      if (!r || !isTransientFailure(r)) continue;
+      failure = r;
+    } else if (item.kind === 'hook') {
+      if (!hookSettings(ctx.config).on || DRY) continue;
+      const d = await deliverHook(ctx.config.zapier || {}, item.payload, { fetchImpl, timeoutMs: 5000 });
+      logZapier(ctx.store, { event: item.payload?.event, property: item.property, date: item.date,
+        ok: d.ok, status: d.status, error: d.error || null, retry: item.attempts + 1 });
+      if (!isTransientHook(d)) continue;
+      failure = d;
+    } else continue;
+    item.attempts += 1;
+    item.error = String(failure.error || '').slice(0, 200);
+    if (item.attempts >= RETRY_DELAYS_MS.length) {
+      log(`gave up on ${item.kind} ${item.channel || item.payload?.event || ''} after ${item.attempts + 1} tries: ${item.error}`);
+      continue;
+    }
+    item.nextAt = new Date(nowMs + RETRY_DELAYS_MS[item.attempts]).toISOString();
+    keep.push(item);
+  }
+  ctx.store.retryQueue = keep;
+  return { tried };
+}
+
 async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
   const out = [];
   const paused = pausedDoorIds(ctx);
@@ -838,23 +993,42 @@ async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
     const fst = ctx.store.doors[door.id];
     if (scheduled && !feedDue(fst) && !(fst?.extra || []).some(x => feedDue(x))) continue;
     const hooks = hookSettings(ctx.config);
-    const jobsBefore = hooks.on ? jobsFor(door, null, ctx) : [];
+    const jobsBefore = jobsFor(door, null, ctx);
     const r = await pollDoor(door, fetchImpl, ctx, { scheduled });
     out.push({ door: door.name, ...r });
     if (r.changes.length) {
       ctx.store.changes ||= [];
       ctx.store.changes.unshift(...r.changes);
+      const t = today(ctx);
+      const doorJobs = jobsFor(door, null, ctx);
+      // The clean a change is about, before and after it. A changed booking's old
+      // clean date goes into the change, so webhooks and alerts can say what moved.
+      for (const ch of r.changes) {
+        if (ch.type !== 'changed') continue;
+        const before = jobsBefore.find(j => j.uid === ch.uid);
+        if (before) ch.wasDate = before.date;
+      }
       if (hooks.on) await sendChangeHooks(ctx, door, r.changes, jobsBefore, { fetchImpl });
-      const added = r.changes.filter(c => c.type === 'added');
-      if (added.length && notificationSettings(ctx).enabled) {
-        const doorJobs = jobsFor(door, null, ctx);
-        for (const ch of added) {
-          const job = doorJobs.find(j => j.uid === ch.uid && j.date >= today(ctx));
+      if (notificationSettings(ctx).enabled) {
+        for (const ch of r.changes) {
+          let job = null, change = null;
+          if (ch.type === 'added') {
+            job = doorJobs.find(j => j.uid === ch.uid && j.date >= t);
+          } else if (ch.type === 'removed') {
+            job = jobsBefore.find(j => j.uid === ch.uid && j.date >= t);
+            change = { type: 'cancelled' };
+          } else if (ch.type === 'changed') {
+            job = doorJobs.find(j => j.uid === ch.uid && j.date >= t);
+            const before = jobsBefore.find(j => j.uid === ch.uid);
+            // Moved within the same day's window: nothing for the cleaner to do differently.
+            if (job && before && before.date === job.date && before.from === job.from && before.to === job.to) job = null;
+            if (job && before) change = { type: 'moved', wasDate: before.date };
+          }
           if (!job) continue;
-          const nr = await notifyForJob(job, { ctx, trigger: 'auto', fetchImpl });
+          const nr = await notifyForJob(job, { ctx, trigger: 'auto', change, fetchImpl });
           if (nr.results.length) {
             const summary = nr.results.map(x => `${x.channel}:${x.status}`).join(', ');
-            log(`notify ${door.name} (${job.date}) -> ${job.who}: ${summary}`);
+            log(`notify ${change ? change.type + ' ' : ''}${door.name} (${job.date}) -> ${job.who}: ${summary}`);
           }
         }
       }
@@ -862,6 +1036,8 @@ async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
     log(r.ok ? `polled ${door.name}: ${r.events} events${r.changes.length ? `, ${r.changes.length} change(s)` : ''}`
              : `FAILED ${door.name}: ${r.error} (${ctx.store.doors[door.id].failures} in a row)`);
   }
+  try { await processRetries(ctx, { fetchImpl }); }
+  catch (e) { log('retry queue error:', e.message); }
   ctx.store.changes = (ctx.store.changes || []).slice(0, 200);
   ctx.store.lastPoll = new Date().toISOString();
   ctx.saveStore();
@@ -879,7 +1055,8 @@ async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
   return out;
 }
 
-/* One webhook per new or cancelled booking, for upcoming cleanings only. */
+/* One webhook per new, moved or cancelled booking, for upcoming cleanings only.
+   A delivery that fails for a reason that may pass is queued for a retry. */
 async function sendChangeHooks(ctx, door, changes, jobsBefore, { fetchImpl = fetch } = {}) {
   const z = ctx.config.zapier || {};
   const hooks = hookSettings(ctx.config);
@@ -887,21 +1064,24 @@ async function sendChangeHooks(ctx, door, changes, jobsBefore, { fetchImpl = fet
   const workspace = brandingFor(ctx).workspaceName;
   const jobsNow = jobsFor(door, null, ctx);
   const now = today(ctx);
-  let sent = 0;
+  let sent = 0, unreachable = false;
+  const EVENT_OF = { added: 'cleaning.added', removed: 'cleaning.cancelled', changed: 'cleaning.changed' };
   for (const ch of changes) {
-    const event = ch.type === 'added' ? 'cleaning.added' : ch.type === 'removed' ? 'cleaning.cancelled' : null;
+    const event = EVENT_OF[ch.type] || null;
     if (!event || !wanted.has(event)) continue;
-    const job = (ch.type === 'added' ? jobsNow : jobsBefore).find(j => j.uid === ch.uid && j.date >= now);
+    const job = (ch.type === 'removed' ? jobsBefore : jobsNow).find(j => j.uid === ch.uid && j.date >= now);
     if (!job) continue;
     if (++sent > 25) break; // a feed that suddenly lists everything shouldn't flood the Zap
     const payload = hookPayload(event, { job, change: ch, workspace, origin: PUBLIC_ORIGIN });
     if (DRY) { log(`webhook ${event} ${door.name} ${job.date}: not sent (dry run)`); continue; }
+    // An app that can't be reached at all won't answer the next one either, and every
+    // account's calendar check waits on this loop: queue the rest for a retry instead.
+    if (unreachable) { queueRetry(ctx, { kind: 'hook', payload, property: door.name, date: job.date, error: 'not tried: app unreachable' }); continue; }
     const res = await deliverHook(z, payload, { fetchImpl, timeoutMs: 5000 });
     logZapier(ctx.store, { event, property: door.name, date: job.date, ok: res.ok, status: res.status, error: res.error || null });
     if (!res.ok) log(`webhook ${event} ${door.name} ${job.date}: ${res.error}`);
-    // An app that can't be reached at all won't answer the next one either, and every
-    // account's calendar check waits on this loop. Try again on the next booking change.
-    if (!res.ok && !res.status) break;
+    if (isTransientHook(res)) queueRetry(ctx, { kind: 'hook', payload, property: door.name, date: job.date, error: res.error || '' });
+    if (!res.ok && !res.status) unreachable = true;
   }
 }
 
@@ -928,17 +1108,51 @@ async function syncConnecteam({ dryRun = DRY, fetchImpl = fetch, ctx = singleCtx
   const due = allJobs(ctx).filter(j => j.date >= today(ctx) && j.date <= until);
 
   const pushedKey = ctx.store.pushed ||= {};
+
+  /* Shifts already sent whose booking was cancelled, or whose clean moved, are taken
+     off Connecteam first; a moved one is then sent again below with its new time.
+     Paused properties count as still there: pausing must not delete their shifts. */
+  const t = today(ctx);
+  const everyJob = new Map((ctx.config.doors || []).flatMap(d => jobsFor(d, null, ctx)).map(j => [j.id, j]));
+  const removed = [], manual = [], deleteProblems = [];
+  for (const [id, rec] of Object.entries(pushedKey)) {
+    if (!rec || typeof rec !== 'object' || !rec.date || rec.date < t) continue; // older record, or already past
+    const job = everyJob.get(id);
+    let reason = null;
+    if (!job) reason = 'cancelled';
+    else {
+      const sh = jobToShift(job, ct);
+      if (sh.startTime !== rec.startTime || sh.endTime !== rec.endTime) reason = 'moved';
+    }
+    if (!reason) continue;
+    if (!rec.shiftId) { manual.push(`${rec.door || id} ${rec.date} (${reason})`); continue; }
+    if (dryRun) { removed.push({ id, reason }); continue; }
+    const d = await deleteShift(rec.shiftId, ct, { fetchImpl });
+    if (d.ok) { delete pushedKey[id]; removed.push({ id, reason }); }
+    else deleteProblems.push(`couldn't remove the ${rec.door || ''} ${rec.date} shift: ${d.error}`);
+  }
+
   const fresh = due.filter(j => !pushedKey[j.id]);
   const res = await pushShifts(fresh, ct, { dryRun, fetchImpl });
   if (!dryRun) {
-    if (res.ok) for (const j of fresh) pushedKey[j.id] = new Date().toISOString();
-    ctx.store.connecteamLast = { at: new Date().toISOString(), ok: !!res.ok, sent: res.ok ? fresh.length : 0,
-      problem: res.ok ? null : String((res.problems || [])[0] || 'failed').slice(0, 300) };
+    // Record every shift Connecteam accepted, even when a later batch failed,
+    // so the next sync doesn't send those again.
+    const at = new Date().toISOString();
+    fresh.slice(0, res.ok ? fresh.length : (res.sent || 0)).forEach((j, i) => {
+      const sh = res.shifts?.[i] || jobToShift(j, ct);
+      pushedKey[j.id] = { at, shiftId: res.ids?.[i] || null, date: j.date, door: j.door,
+        startTime: sh.startTime, endTime: sh.endTime };
+    });
+    const problems = [...deleteProblems, ...(res.ok ? [] : (res.problems || []))];
+    if (manual.length) problems.push(`Remove by hand in Connecteam (sent before Turn Board kept shift IDs): ${manual.slice(0, 5).join(', ')}`);
+    ctx.store.connecteamLast = { at, ok: !!res.ok && !deleteProblems.length, sent: res.ok ? fresh.length : (res.sent || 0),
+      removed: removed.length, problem: problems.length ? String(problems[0]).slice(0, 300) : null };
     ctx.saveStore();
   }
-  log(`connecteam sync: ${res.ok ? 'ok' : 'FAILED'} — ${fresh.length} new of ${due.length} due`
-    + (dryRun ? ' (dry run)' : '') + (res.problems.length ? ` — ${res.problems[0]}` : ''));
-  return { ...res, due: due.length, attempted: fresh.length };
+  log(`connecteam sync: ${res.ok ? 'ok' : 'FAILED'} — ${fresh.length} new of ${due.length} due, ${removed.length} removed`
+    + (dryRun ? ' (dry run)' : '') + (res.problems.length ? ` — ${res.problems[0]}` : '')
+    + (deleteProblems.length ? ` — ${deleteProblems[0]}` : ''));
+  return { ...res, due: due.length, attempted: fresh.length, removed: removed.length, manual };
 }
 
 function integrationsState(ctx, { revealSecret = false } = {}) {
@@ -2708,7 +2922,7 @@ const server = createServer(async (req, res) => {
           delete ctx.store.completions[jobId];
           ctx.saveStore();
           if (HOSTED_MODE && isSqlConfigured()) {
-            deleteCompletionInSql(ctx.workspaceId, jobId).catch(e => log('sql completion delete warning:', e.message));
+            deleteCompletionBestEffort(ctx, jobId);
           }
           return json(res, 200, { ok: true, completion: null });
         }
