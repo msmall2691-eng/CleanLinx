@@ -32,14 +32,6 @@
   --ease:cubic-bezier(0.16,1,0.3,1);
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0a0b0d; --rail:#17191e; --sunk:#17191e; --hover:#1b1e24;
-  --rule:#22252c; --rule-strong:#2e323a;
-  --fg:#eceef2; --fg2:#a3a9b5; --fg3:#6e7480;
-  --ac:#5b8cff; --ac-hover:#7aa2ff; --ac-ink:#06101f; --ac-soft:#142038;
-  --ok:#4cc3b1; --hot:#ff8580; --hot-soft:#351e1f; --hot-rule:#5a2f30;
-  color-scheme:dark;
-}}
 :root[data-theme="dark"]{
   --bg:#0a0b0d; --rail:#17191e; --sunk:#17191e; --hover:#1b1e24;
   --rule:#22252c; --rule-strong:#2e323a;
@@ -138,7 +130,6 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--rule);font-si
 /* ===== Blue glow (matches the host app): Geist, white cards on a soft grey
    page, one calm blue, rounder corners and a faint glow behind the title. ===== */
 :root{--card:#ffffff;--shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -14px rgba(15,23,42,.16);--glow-a:rgba(37,99,235,.13);--glow-b:rgba(124,156,255,.12)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card:#121418;--shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px -16px rgba(0,0,0,.6);--glow-a:rgba(91,140,255,.18);--glow-b:rgba(56,189,248,.08)}}
 :root[data-theme="dark"]{--card:#121418;--shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px -16px rgba(0,0,0,.6);--glow-a:rgba(91,140,255,.18);--glow-b:rgba(56,189,248,.08)}
 body{letter-spacing:-.003em;position:relative;isolation:isolate}
 body::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:0;right:0;top:0;height:320px;
@@ -155,6 +146,11 @@ h2.day{border-bottom:0;padding-bottom:6px}
 .job{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:14px 16px;margin-top:8px;box-shadow:var(--shadow)}
 .empty{background:var(--card);border-style:solid;border-radius:16px}
 footer{border-top:0}
+/* Schedule colors: same-day amber, other turns blue (no red/green pairing). */
+:root{--same:#b45309;--same-soft:#fff4e5;--same-rule:#f5d19e;--turn:#1d4ed8;--turn-soft:#eef3ff;--turn-rule:#d3defc}
+:root[data-theme="dark"]{--same:#f6ad55;--same-soft:#2d2111;--same-rule:#55401f;--turn:#93b4ff;--turn-soft:#151f36;--turn-rule:#28385e}
+.job .urg.hot{color:var(--same)}
+.job .urg.calm{color:var(--turn)}
 </style>
 
 <div class="topbar">
@@ -162,7 +158,7 @@ footer{border-top:0}
     <img class="topbar-mark" src="/icon-v2.svg" alt="" width="20" height="20">
     <span id="brandName">Turn Board</span>
   </div>
-  <button id="themeBtn">System</button>
+  <button id="themeBtn">Dark mode</button>
 </div>
 
 <div class="wrap">
@@ -176,18 +172,18 @@ footer{border-top:0}
 
 <script>
 /* theme */
-const THEMES=["auto","light","dark"],LABEL={auto:"System",light:"Light",dark:"Dark"};
-let theme="auto";
+const THEMES=["light","dark"],LABEL={light:"Light",dark:"Dark"};
+let theme="light";
 try{const v=localStorage.getItem("tb-share-theme"); if(THEMES.includes(v)) theme=v}catch{}
 function applyTheme(){
   const r=document.documentElement;
-  if(theme==="auto") r.removeAttribute("data-theme"); else r.setAttribute("data-theme",theme);
+  r.setAttribute("data-theme",theme);
   const b=document.getElementById("themeBtn");
-  if(b){b.textContent=LABEL[theme]; b.setAttribute("aria-label","Appearance: "+LABEL[theme]+". Click to change.")}
+  if(b){b.textContent=theme==="dark"?"Light mode":"Dark mode"; b.setAttribute("aria-label","Appearance: "+LABEL[theme]+". Click to change.")}
 }
 applyTheme();
 document.getElementById("themeBtn").onclick=()=>{
-  theme=THEMES[(THEMES.indexOf(theme)+1)%3];
+  theme=THEMES[(THEMES.indexOf(theme)+1)%THEMES.length];
   try{localStorage.setItem("tb-share-theme",theme)}catch{}
   applyTheme();
 };
@@ -206,7 +202,7 @@ const clk=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(t||""));if(!m)return Stri
 const whenTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`:`After ${clk(j.from)}`;
 // Name the arrival date: "tomorrow" or "in 3 days" would read as from today, but it is counted from checkout.
 const ndate=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||""));if(!m)return "";const x=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],12));return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][x.getUTCDay()]+", "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][x.getUTCMonth()]+" "+x.getUTCDate()};
-const nextTxt=j=>{if(j.kind==="sameday")return `Same-day · next guest ${clk(j.to)}`;const n=ndate(j.next||j.nextArrival);return n?`Next guest ${n}`:"No next guest yet"};
+const nextTxt=j=>{if(j.kind==="sameday")return `Same-day turn · check-in ${clk(j.to)}`;const n=ndate(j.next||j.nextArrival);return n?`Next check-in ${n}`:"No check-in booked yet"};
 const durTxt=m=>{m=+m||0;const h=Math.floor(m/60),r=m%60;return h&&r?`${h} hr ${r} min`:h?`${h} hr${h===1?"":"s"}`:`${r} min`};
 const el=s=>document.querySelector(s);
 

@@ -236,9 +236,9 @@ export function arrivalDateLabel(ymd) {
   return `${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]}, ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 export function nextGuestLabel(job) {
-  if (job.kind === 'sameday') return `Same-day · next guest ${clockLabel(job.to)}`;
+  if (job.kind === 'sameday') return `Same-day turn · check-in ${clockLabel(job.to)}`;
   const n = arrivalDateLabel(job.next || job.nextArrival);
-  return n ? `Next guest ${n}` : 'No next guest yet';
+  return n ? `Next check-in ${n}` : 'No check-in booked yet';
 }
 export function durationLabel(min) {
   const m = +min || 0, h = Math.floor(m / 60), r = m % 60;

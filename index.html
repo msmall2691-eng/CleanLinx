@@ -62,33 +62,6 @@
   --glass-shadow:0 1px 3px rgba(0,0,0,.04),0 8px 24px -8px rgba(0,0,0,.06);
   color-scheme:light;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#191919;
-  --rail:#202020;
-  --surface:#191919;
-  --sunk:#252525;
-  --hover:#2c2c2c;
-  --rule:#2f2f2f;
-  --rule-strong:#3c3c3c;
-  --fg:#e8e8e6;
-  --fg2:#a1a09c;
-  --fg3:#73726e;
-  --ac:#5b8cff;
-  --ac-hover:#7aa2ff;
-  --ac-ink:#06101f;
-  --ac-soft:#142038;
-  --ok:#4cc3b1;
-  --ok-soft:#172b28;
-  --warn:#e79c4c;
-  --warn-soft:#2f2317;
-  --hot:#ff8580;
-  --hot-soft:#351e1f;
-  --hot-rule:#5a2f30;
-  --glass:rgba(32,32,32,.72);
-  --glass-rule:rgba(47,47,47,.5);
-  --glass-shadow:0 1px 3px rgba(0,0,0,.12),0 8px 24px -8px rgba(0,0,0,.2);
-  color-scheme:dark;
-}}
 :root[data-theme="dark"]{
   --bg:#191919;
   --rail:#202020;
@@ -140,8 +113,6 @@ body{
   font-optical-sizing:auto;
 }
 :root[data-theme="dark"] body{letter-spacing:.005em}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{letter-spacing:.005em}}
-@media (prefers-color-scheme:dark){.land-feat,.land-demo-inner,.land-mid-cta,.land-split-visual,.land-badge,.land-illus-float{background:var(--surface)!important}}
 :root[data-theme="dark"] .land-feat,:root[data-theme="dark"] .land-demo-inner,:root[data-theme="dark"] .land-mid-cta,:root[data-theme="dark"] .land-split-visual,:root[data-theme="dark"] .land-badge,:root[data-theme="dark"] .land-illus-float{background:var(--surface)!important}
 
 h1,h2,h3{margin:0;font-family:var(--fh);line-height:1.2;letter-spacing:-.018em;text-wrap:balance;font-weight:700}
@@ -911,11 +882,10 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   background-size:400% 400%;animation:land-gradient 20s ease infinite;
   padding:40px 20px;
 }
-:root[data-theme="dark"] .auth-canvas,
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .auth-canvas{
+:root[data-theme="dark"] .auth-canvas{
   background:linear-gradient(135deg,#191919 0%,#1a1f26 25%,#191919 50%,#1f1d19 75%,#191919 100%);
   background-size:400% 400%;
-}}
+}
 .login-wrap{max-width:440px;width:100%}
 .login-wrap .page-hd{text-align:center;margin-bottom:28px}
 .login-wrap .page-hd h1{font-family:"Plus Jakarta Sans",Inter,system-ui,sans-serif;font-size:28px;font-weight:800;letter-spacing:-.03em}
@@ -1297,10 +1267,9 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .tb-bar b{font-weight:600}
 .tb-bar span{font-size:12px;grid-row:2}
 .tb-bar i{font-style:normal;grid-row:1/3;grid-column:2;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.85);display:grid;place-items:center;font-size:11px;font-weight:700}
-/* Demo schedule keys: the same status colors the app uses (--ok green, --hot red), in every theme. */
+/* Demo schedule keys: colors are set in the "Schedule colors" layer at the end of this stylesheet. */
 :root{--blk-open-a:#f1f3f5;--blk-open-b:#ffffff;--blk-chip:rgba(255,255,255,.85)}
 :root[data-theme="dark"]{--blk-open-a:#262626;--blk-open-b:#1c1c1c;--blk-chip:rgba(0,0,0,.35)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--blk-open-a:#262626;--blk-open-b:#1c1c1c;--blk-chip:rgba(0,0,0,.35)}}
 .tb-bar.ok{background:var(--ok-soft);color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 22%,transparent)}
 .tb-bar.hot{background:var(--hot-soft);color:var(--hot);border:1px solid var(--hot-rule)}
 .tb-bar.open{background:repeating-linear-gradient(135deg,var(--blk-open-a) 0 6px,var(--blk-open-b) 6px 12px);color:var(--fg2);border:1px dashed var(--rule-strong)}
@@ -1354,7 +1323,6 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land-faq p{margin:0 0 16px;color:var(--fg2);line-height:1.65}
 @media (max-width:760px){.tb-hero::after{width:300px;height:260px}.land-page-hd{padding-top:36px}.land-video,.land-faq{margin-bottom:56px}}
 :root[data-theme="dark"] .tb-sh>div{background:#1f1f1f}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tb-sh>div{background:#1f1f1f}}
 
 /* photo band */
 .lm-photo-split{display:grid;grid-template-columns:1.1fr 1fr;gap:56px;align-items:center;margin-bottom:64px}
@@ -1759,15 +1727,6 @@ label.f{font-size:13px}
   --fh:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
   --fb:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):has(#rail:not([hidden])){
-  --bg:#0a0b0d; --rail:rgba(17,19,23,.72); --surface:#121418; --sunk:#17191e;
-  --hover:#1b1e24; --rule:#22252c; --rule-strong:#2e323a;
-  --fg:#eceef2; --fg2:#a3a9b5; --fg3:#6e7480;
-  --ac:#5b8cff; --ac-hover:#7aa2ff; --ac-ink:#06101f; --ac-soft:#142038;
-  --glass:rgba(14,16,20,.74); --glass-rule:rgba(255,255,255,.06);
-  --glass-shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px -16px rgba(0,0,0,.6);
-  --glow-a:rgba(91,140,255,.20); --glow-b:rgba(56,189,248,.10);
-}}
 :root[data-theme="dark"]:has(#rail:not([hidden])){
   --bg:#0a0b0d; --rail:rgba(17,19,23,.72); --surface:#121418; --sunk:#17191e;
   --hover:#1b1e24; --rule:#22252c; --rule-strong:#2e323a;
@@ -1959,6 +1918,29 @@ label.f{font-size:13px}
   .shell textarea{font-size:16px}
 }
 @media print{.shell .main::before{display:none}}
+
+/* === Schedule colors (Dec 19): same-day turns amber, other turns blue, no check-in striped gray.
+   Red and green stay only for errors and success messages, never side by side on a schedule. === */
+:root{--same:#b45309;--same-soft:#fff4e5;--same-rule:#f5d19e;--turn:#1d4ed8;--turn-soft:#eef3ff;--turn-rule:#d3defc}
+:root[data-theme="dark"]{--same:#f6ad55;--same-soft:#2d2111;--same-rule:#55401f;--turn:#93b4ff;--turn-soft:#151f36;--turn-rule:#28385e}
+.ev{background:var(--turn-soft);border-color:var(--turn-rule)}
+.ev .edot{background:var(--sw,var(--turn))}
+.ev.hot{background:var(--same-soft);color:var(--same);border-color:var(--same-rule)}
+.ev .eflag{color:var(--same)}
+.metric-v.hot,.job-urg.hot,.ntbl .urg-hot,.lp-hot{color:var(--same)}
+.job-urg.ok,.ntbl .urg-ok,.lp-ok{color:var(--turn)}
+.callout.hot{background:var(--same-soft);border-color:var(--same-rule);color:var(--same)}
+.callout.hot b{color:var(--same)}
+.land-illus-tag.rush{color:var(--same);background:var(--same-soft);border-color:var(--same-rule)}
+.land-illus-tag.ok{color:var(--turn);background:var(--turn-soft);border-color:var(--turn-rule)}
+.tb-bar.ok{background:var(--turn-soft);color:var(--turn);border:1px solid var(--turn-rule)}
+.tb-bar.hot{background:var(--same-soft);color:var(--same);border:1px solid var(--same-rule)}
+.tb-legend .l1::before{background:var(--turn-soft);box-shadow:inset 0 0 0 1px var(--turn-rule)}
+.tb-legend .l2::before{background:var(--same-soft);box-shadow:inset 0 0 0 1px var(--same-rule)}
+/* Phones: the demo blocks are narrow, so they show the short form of each label. */
+@media (max-width:760px){.tb-bar b[data-s],.tb-bar span[data-s]{font-size:0}
+.tb-bar b[data-s]::after,.tb-bar span[data-s]::after{content:attr(data-s)}
+.tb-bar b[data-s]::after{font-size:12.5px}.tb-bar span[data-s]::after{font-size:11.5px}}
 </style>
 
 <a href="#canvas" class="skip-link">Skip to main content</a>
@@ -2044,15 +2026,18 @@ label.f{font-size:13px}
 // Text alerts wait on Twilio toll-free approval. Flip to true once approved.
 const SMS_LIVE=false;
 /* ===== theme ===== */
-const THEMES=["auto","light","dark"],LABEL={auto:"System",light:"Light",dark:"Dark"};
-let theme="auto";
+/* Light is the default everywhere; dark is opt-in and remembered on this device. */
+const THEMES=["light","dark"],LABEL={light:"Light",dark:"Dark"};
+let theme="light";
 try{const v=localStorage.getItem("tb-theme"); if(THEMES.includes(v)) theme=v}catch{}
+/* Stand-alone buttons name what a click does; the sidebar row shows the current setting. */
+const themeBtnTxt=()=>theme==="dark"?"Light mode":"Dark mode";
 function applyTheme(){
   const r=document.documentElement;
-  if(theme==="auto") r.removeAttribute("data-theme"); else r.setAttribute("data-theme",theme);
+  r.setAttribute("data-theme",theme);
   document.querySelectorAll("[data-theme-btn]").forEach(b=>{
     const v=b.querySelector(".tag-val");
-    if(v) v.textContent=LABEL[theme]; else b.textContent=LABEL[theme];
+    if(v) v.textContent=LABEL[theme]; else b.textContent=themeBtnTxt();
     b.setAttribute("aria-label","Appearance: "+LABEL[theme]+". Click to change.");
   });
 }
@@ -2083,7 +2068,7 @@ const clk=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(t||""));if(!m)return Stri
 const whenTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`:`After ${clk(j.from)}`;
 // Name the arrival date: "tomorrow" or "in 3 days" would read as from today, but it is counted from checkout.
 const ndate=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||""));if(!m)return "";const x=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],12));return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][x.getUTCDay()]+", "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][x.getUTCMonth()]+" "+x.getUTCDate()};
-const nextTxt=j=>{if(j.kind==="sameday")return `Same-day · next guest ${clk(j.to)}`;const n=ndate(j.next||j.nextArrival);return n?`Next guest ${n}`:"No next guest yet"};
+const nextTxt=j=>{if(j.kind==="sameday")return `Same-day turn · check-in ${clk(j.to)}`;const n=ndate(j.next||j.nextArrival);return n?`Next check-in ${n}`:"No check-in booked yet"};
 const fmtPhone=v=>{const d=String(v||"").replace(/\D/g,"");const u=d.length===11&&d[0]==="1"?d.slice(1):d.length===10?d:"";return u?`(${u.slice(0,3)}) ${u.slice(3,6)}-${u.slice(6)}`:String(v||"")};
 const durTxt=m=>{m=+m||0;const h=Math.floor(m/60),r=m%60;return h&&r?`${h} hr ${r} min`:h?`${h} hr`:`${r} min`};
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -2530,7 +2515,7 @@ function pageSchedule(){
       <span class="page-ic" aria-hidden="true">${IC.cal}</span>
       <h1>Cleaning Schedule</h1>
     </div>
-    <p class="page-desc">Upcoming turnovers, same-day arrivals first.</p>
+    <p class="page-desc">Upcoming cleanings, same-day turns first.</p>
   </div>`;
 
   if(!list.length){
@@ -2682,7 +2667,7 @@ function pageSchedule(){
       <thead><tr>
         <th>Checkout</th>
         <th>Property</th>
-        <th>Next guest</th>
+        <th>Next check-in</th>
         <th>Clean</th>
         <th>Cleaner</th>
         <th>Takes about</th>
@@ -4006,7 +3991,8 @@ function pageLogin(){
   document.title=hostedMode && authView==="landing" && landPage!=="home" && landLabel ? `${landLabel} · Turn Board` : BASE_TITLE;
   if(hostedMode && authView==="landing"){
     setTopbar("",
-      `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
+      `<button class="btn ghost sm" data-theme-btn>${themeBtnTxt()}</button>
+       <button class="btn ghost sm" data-auth-view="login">Sign in</button>
        <button class="btn sm" data-auth-view="signup">Get started free</button>`);
     const navHtml=`<nav class="land-nav" aria-label="Site pages">${LAND_PAGES.map(([k,p,t])=>`<a href="${p}" data-land-go="${k}"${landPage===k?' aria-current="page"':""}>${t}</a>`).join("")}</nav>`;
     const footHtml=`
@@ -4037,14 +4023,14 @@ function pageLogin(){
         </div>
       </div>
       <div class="tb-sched-wrap">
-        <div class="tb-sched" role="img" aria-label="Example schedule: four rentals over four days. Same-day turns are red, cleanings with the next guest on a later day are green, and each shows the assigned cleaner">
+        <div class="tb-sched" role="img" aria-label="Example schedule: four rentals over four days. Each cleaning shows its checkout time, when the next guest checks in, and the assigned cleaner. Same-day turns are amber, cleanings with the next check-in on a later day are blue, and cleanings with no check-in booked are gray">
           <div class="tb-sh" aria-hidden="true"><div></div><div>Thu 18</div><div>Fri 19</div><div>Sat 20</div><div>Sun 21</div></div>
-          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Harbour Studio</b><span>Portland</span></div><div class="tb-c"><div class="tb-bar ok" style="--d:0ms"><b>Out 11</b><span>Next Fri</span><i>ML</i></div></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar hot" style="--d:120ms"><b>10–3</b><span>Same-day</span><i>JK</i></div></div><div class="tb-c"></div></div>
-          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>River View Apt</b><span>Saco</span></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar hot" style="--d:300ms"><b>11–3</b><span>Same-day</span><i>ML</i></div></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar ok" style="--d:420ms"><b>Out 10</b><span>Next Tue</span><i>ML</i></div></div></div>
-          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Pine Lodge</b><span>Bethel</span></div><div class="tb-c"><div class="tb-bar ok" style="--d:480ms"><b>Out 10</b><span>Next Sat</span><i>JK</i></div></div><div class="tb-c"></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar open" style="--d:660ms"><b>Out 11</b><span>No next guest</span><i>JK</i></div></div></div>
-          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Bay Cottage</b><span>Kennebunk</span></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar hot" style="--d:780ms"><b>10–3</b><span>Same-day</span><i>AR</i></div></div><div class="tb-c"><div class="tb-bar ok" style="--d:840ms"><b>Out 10</b><span>Next Mon</span><i>AR</i></div></div><div class="tb-c"></div></div>
+          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Harbour Studio</b><span>Portland</span></div><div class="tb-c"><div class="tb-bar ok" style="--d:0ms"><b data-s="Out 11 AM">Checkout 11 AM</b><span data-s="Check-in Fri">Next check-in Fri</span><i>ML</i></div></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar hot" style="--d:120ms"><b data-s="10 AM–3 PM">Clean 10 AM–3 PM</b><span data-s="Same-day">Same-day turn</span><i>JK</i></div></div><div class="tb-c"></div></div>
+          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>River View Apt</b><span>Saco</span></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar hot" style="--d:300ms"><b data-s="11 AM–3 PM">Clean 11 AM–3 PM</b><span data-s="Same-day">Same-day turn</span><i>ML</i></div></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar ok" style="--d:420ms"><b data-s="Out 10 AM">Checkout 10 AM</b><span data-s="Check-in Tue">Next check-in Tue</span><i>ML</i></div></div></div>
+          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Pine Lodge</b><span>Bethel</span></div><div class="tb-c"><div class="tb-bar ok" style="--d:480ms"><b data-s="Out 10 AM">Checkout 10 AM</b><span data-s="Check-in Sat">Next check-in Sat</span><i>JK</i></div></div><div class="tb-c"></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar open" style="--d:660ms"><b data-s="Out 11 AM">Checkout 11 AM</b><span data-s="No check-in">No check-in booked</span><i>JK</i></div></div></div>
+          <div class="tb-sr" aria-hidden="true"><div class="tb-p"><b>Bay Cottage</b><span>Kennebunk</span></div><div class="tb-c"></div><div class="tb-c"><div class="tb-bar hot" style="--d:780ms"><b data-s="10 AM–3 PM">Clean 10 AM–3 PM</b><span data-s="Same-day">Same-day turn</span><i>AR</i></div></div><div class="tb-c"><div class="tb-bar ok" style="--d:840ms"><b data-s="Out 10 AM">Checkout 10 AM</b><span data-s="Check-in Mon">Next check-in Mon</span><i>AR</i></div></div><div class="tb-c"></div></div>
         </div>
-        <div class="tb-legend" aria-hidden="true"><span class="l2">Same-day turn</span><span class="l1">Next guest on a later day</span><span class="l3">No next guest yet</span></div>
+        <div class="tb-legend" aria-hidden="true"><span class="l2">Same-day turn: next guest checks in the same day</span><span class="l1">Next check-in on a later day</span><span class="l3">No check-in booked yet</span></div>
       </div>
 
       </div>
@@ -4301,7 +4287,7 @@ function pageLogin(){
   if(hostedMode && authView==="forgot"){
     setTopbar("Reset password",
       `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
-       <button class="btn ghost sm" data-theme-btn>${LABEL[theme]}</button>`);
+       <button class="btn ghost sm" data-theme-btn>${themeBtnTxt()}</button>`);
     return `<div class="auth-canvas"><div class="login-wrap">
       <div class="page-hd">
         <div class="page-hd-top">
@@ -4329,7 +4315,7 @@ function pageLogin(){
   if(hostedMode && authView==="reset"){
     setTopbar("Choose new password",
       `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
-       <button class="btn ghost sm" data-theme-btn>${LABEL[theme]}</button>`);
+       <button class="btn ghost sm" data-theme-btn>${themeBtnTxt()}</button>`);
     return `<div class="auth-canvas"><div class="login-wrap">
       <div class="page-hd">
         <div class="page-hd-top">
@@ -4361,7 +4347,7 @@ function pageLogin(){
   if(hostedMode && authView==="verify"){
     setTopbar("Email verification",
       `<button class="btn ghost sm" data-auth-view="login">Sign in</button>
-       <button class="btn ghost sm" data-theme-btn>${LABEL[theme]}</button>`);
+       <button class="btn ghost sm" data-theme-btn>${themeBtnTxt()}</button>`);
     return `<div class="auth-canvas"><div class="login-wrap">
       <div class="page-hd">
         <div class="page-hd-top">
@@ -4440,7 +4426,7 @@ function pageLogin(){
     </div></div>`;
   }
 
-  setTopbar("Sign in", `<button class="btn ghost sm" data-theme-btn>${LABEL[theme]}</button>`);
+  setTopbar("Sign in", `<button class="btn ghost sm" data-theme-btn>${themeBtnTxt()}</button>`);
   return `<div class="auth-canvas"><div class="login-wrap">
     <div class="page-hd">
       <div class="page-hd-top">
@@ -4981,7 +4967,7 @@ function wire(){
   }
 
   on("[data-theme-btn]",()=>{
-    theme=THEMES[(THEMES.indexOf(theme)+1)%3];
+    theme=THEMES[(THEMES.indexOf(theme)+1)%THEMES.length];
     try{localStorage.setItem("tb-theme",theme)}catch{}
     applyTheme();
   });
