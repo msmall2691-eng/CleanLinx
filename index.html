@@ -2447,6 +2447,8 @@ function renderRail(){
   }
 
   document.querySelectorAll("#nav button").forEach(b=>b.setAttribute("aria-current",b.dataset.p===S.page));
+  /* Phones: pages opened from "More" light up the More tab, so the bar always shows where you are. */
+  el("#navMore")?.setAttribute("aria-current",String(!["schedule","props","cleaners"].includes(S.page)));
   /* Owner links, Integrations and Team sit under "More settings" until opened. */
   const extraOpen=navExtraOpen||["share","integrations","team"].includes(S.page);
   el("#nav").classList.toggle("extra-open",extraOpen);
