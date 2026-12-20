@@ -30,6 +30,16 @@ export function isValidEmail(raw) {
   return EMAIL_RE.test(s);
 }
 
+/* NOTIFY_EMAIL_FROM may be a bare address or the usual "Name <address>" form.
+   Returns { address, name } with address '' when it is not a valid email. */
+export function parseFromAddress(raw) {
+  const s = String(raw || '').trim();
+  const m = s.match(/^(.*?)\s*<([^<>]+)>$/);
+  const address = (m ? m[2] : s).trim();
+  const name = m ? m[1].trim().replace(/^"(.*)"$/, '$1').trim() : '';
+  return isValidEmail(address) ? { address, name } : { address: '', name: '' };
+}
+
 export function normalizePhone(raw) {
   const s = String(raw || '').trim();
   if (!s) return '';
@@ -49,7 +59,7 @@ export function providerStatus(env = process.env) {
   const hasResend = !!(env.RESEND_API_KEY || '').trim();
   const hasSendGrid = !!(env.SENDGRID_API_KEY || '').trim();
   const emailProvider = hasResend ? 'resend' : (hasSendGrid ? 'sendgrid' : null);
-  const emailConfigured = !!(emailProvider && isValidEmail(emailFrom));
+  const emailConfigured = !!(emailProvider && parseFromAddress(emailFrom).address);
 
   const twilioSid = (env.TWILIO_ACCOUNT_SID || '').trim();
   const twilioToken = (env.TWILIO_AUTH_TOKEN || '').trim();
@@ -59,7 +69,7 @@ export function providerStatus(env = process.env) {
   return {
     emailConfigured,
     emailProvider,
-    emailFromSet: isValidEmail(emailFrom),
+    emailFromSet: !!parseFromAddress(emailFrom).address,
     smsConfigured,
     smsProvider: smsConfigured ? 'twilio' : null,
   };
@@ -400,6 +410,7 @@ export async function sendEmail({ to, subject, text, html, replyTo = '' }, { env
     };
   }
   const from = env.NOTIFY_EMAIL_FROM.trim();
+  const fromParsed = parseFromAddress(from);
   try {
     if (st.emailProvider === 'resend') {
       const resendUrl = (env.RESEND_API_URL || 'https://api.resend.com/emails').trim();
@@ -425,7 +436,7 @@ export async function sendEmail({ to, subject, text, html, replyTo = '' }, { env
       const sgUrl = (env.SENDGRID_API_URL || 'https://api.sendgrid.com/v3/mail/send').trim();
       const bodyObj = {
         personalizations: [{ to: [{ email: to }] }],
-        from: { email: from },
+        from: fromParsed.name ? { email: fromParsed.address, name: fromParsed.name } : { email: fromParsed.address },
         subject,
         content: [
           { type: 'text/plain', value: text },

@@ -973,13 +973,15 @@ const json = (res, code, body) => {
 };
 const MAX_BODY_BYTES = 512 * 1024;
 const readRaw = req => new Promise((resolve, reject) => {
-  let b = '', bytes = 0, tooBig = false;
+  // Keep raw bytes and decode once at the end: decoding chunk by chunk corrupts a
+  // multi-byte character split across two chunks, which breaks Stripe's signature check.
+  const chunks = []; let bytes = 0, tooBig = false;
   req.on('data', c => {
     bytes += c.length;
     if (bytes > MAX_BODY_BYTES) { tooBig = true; return; }
-    b += c;
+    chunks.push(typeof c === 'string' ? Buffer.from(c) : c);
   });
-  req.on('end', () => tooBig ? reject(new Error('Request body too large')) : resolve(b));
+  req.on('end', () => tooBig ? reject(new Error('Request body too large')) : resolve(Buffer.concat(chunks).toString('utf8')));
   req.on('error', reject);
 });
 const readBody = async req => { try { return JSON.parse((await readRaw(req)) || '{}') } catch { return {} } };
@@ -1835,6 +1837,9 @@ const server = createServer(async (req, res) => {
       }
       const { ctx } = auth;
       const pausedDoors = pausedDoorIds(ctx);
+      // Viewers are read-only: cleaner links and the linen webhook path both accept writes,
+      // so they are left out of what a viewer is sent.
+      const writer = canWriteWorkspace(ctx);
       const payload = {
         lastPoll: ctx.store.lastPoll,
         doors: (ctx.config.doors || []).map(d => {
@@ -1855,7 +1860,7 @@ const server = createServer(async (req, res) => {
         changes: (ctx.store.changes || []).slice(0, 50),
         cleaners: (ctx.config.cleaners || []).map(c => ({
           name: c.name,
-          link: `/c/${c.token}`,
+          link: writer ? `/c/${c.token}` : null,
           email: c.email || '',
           phone: c.phone || '',
           channels: normalizeChannels(c.channels),
@@ -1877,9 +1882,9 @@ const server = createServer(async (req, res) => {
         },
         webhook: { configured: !!(ctx.config.webhook && ctx.config.webhook.secret),
           signed: !!(ctx.config.webhook && ctx.config.webhook.hmacSecret),
-          path: ctx.config.webhook && ctx.config.webhook.secret ? `/hooks/linen/${ctx.config.webhook.secret}` : null },
+          path: writer && ctx.config.webhook && ctx.config.webhook.secret ? `/hooks/linen/${ctx.config.webhook.secret}` : null },
         hookLog: (ctx.store.hookLog || []).slice(0, 12),
-        canSetUp: canWriteWorkspace(ctx),
+        canSetUp: writer,
         needLogin: false,
       };
       if (HOSTED_MODE) {
@@ -2095,6 +2100,7 @@ const server = createServer(async (req, res) => {
 
       if (!part && req.method === 'GET') {
         const ct = ctx.config.connecteam || {};
+        const writer = canWriteWorkspace(ctx);
         return json(res, 200, {
           timezone: ctx.config.timezone || 'America/New_York',
           pollMinutes: ctx.config.pollMinutes || 30,
@@ -2103,7 +2109,8 @@ const server = createServer(async (req, res) => {
             return { ...d, links: linkSummary(d, st), events: st.ics ? parseFeed(st.ics).length : 0,
               failures: st.failures || 0, lastOk: st.lastOk || null };
           }),
-          cleaners: (ctx.config.cleaners || []).map(c => ({ name: c.name, token: c.token, link: `/c/${c.token}`,
+          cleaners: (ctx.config.cleaners || []).map(c => ({ name: c.name,
+            token: writer ? c.token : null, link: writer ? `/c/${c.token}` : null,
             email: c.email || '', phone: c.phone || '', channels: normalizeChannels(c.channels),
             smsConsent: Boolean(c.smsConsent),
             smsCleanerOptedIn: cleanerSmsOptedIn(c),
@@ -2111,7 +2118,7 @@ const server = createServer(async (req, res) => {
             notifyEnabled: c.notifyEnabled !== false,
             firstSeenAt: c.firstSeenAt || null, lastSeenAt: c.lastSeenAt || null })),
           webhook: { on: !!(ctx.config.webhook && ctx.config.webhook.secret),
-            path: ctx.config.webhook?.secret ? `/hooks/linen/${ctx.config.webhook.secret}` : null,
+            path: writer && ctx.config.webhook?.secret ? `/hooks/linen/${ctx.config.webhook.secret}` : null,
             signed: !!ctx.config.webhook?.hmacSecret },
           connecteam: { schedulerId: ct.schedulerId || null, hasKey: !!ct.apiKey,
             userIdByDoor: ct.userIdByDoor || {} },
@@ -2733,7 +2740,7 @@ const server = createServer(async (req, res) => {
         recordCompletionBestEffort(ctx, completion);
         log(`completion: ${door.name} (${completion.date}) marked done by ${c.name}`);
         const hostNote = firstTime ? await notifyHostDone(ctx, completion, { origin: originOf(req) }).catch(e => ({ ok: false, error: e.message })) : null;
-        return json(res, 200, { ok: true, completion, hostNotified: !!(hostNote && hostNote.ok) });
+        return json(res, 200, { ok: true, completion, hostNotified: !!(hostNote && hostNote.ok && hostNote.status === 'sent') });
       }
       return json(res, 404, { error: 'not found' });
     }

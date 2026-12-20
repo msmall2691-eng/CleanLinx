@@ -13,6 +13,17 @@ import { getAuth } from 'firebase-admin/auth';
 import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
 
 const { Pool } = pg;
+
+/* Drizzle's query errors carry the full SQL and every parameter (workspace config with
+   API keys and tokens, password hashes, photos) in their message. Log only the database
+   driver's own code and message. */
+export function sqlErrorSummary(error) {
+  const root = error?.cause && typeof error.cause === 'object' ? error.cause : error;
+  const code = root?.code ? `[${root.code}] ` : '';
+  let msg = String(root?.message || error?.message || error || 'unknown error');
+  if (/^Failed query:/i.test(msg)) msg = 'query failed';
+  return (code + msg.split('\n')[0]).slice(0, 300);
+}
 const USER_ID_RE = /^u_[a-f0-9]{16}$/;
 export const SQL_BACKUP_KEEP = 30;
 
@@ -121,7 +132,7 @@ export function getDb() {
         connectionTimeoutMillis: 15000,
       });
       globalThis._tbPostgresPool.on('error', (err) => {
-        console.error('Unexpected error on idle SQL pool client:', err);
+        console.error('Unexpected error on idle SQL pool client:', sqlErrorSummary(err));
       });
     }
     cachedDb = drizzle(globalThis._tbPostgresPool, { schema });
@@ -281,7 +292,7 @@ export async function syncUserToSql({
     }
     return rows[0] || null;
   } catch (error) {
-    console.error('Database user sync failed:', error);
+    console.error('Database user sync failed:', sqlErrorSummary(error));
     throw new Error('Database write failed. Please try again later.', { cause: error });
   }
 }
@@ -319,7 +330,7 @@ export async function syncWorkspaceToSql({ id, ownerUid, name, accentColor = '',
       .returning();
     return rows[0] || null;
   } catch (error) {
-    console.error('Database workspace sync failed:', error);
+    console.error('Database workspace sync failed:', sqlErrorSummary(error));
     throw new Error('Database write failed. Please try again later.', { cause: error });
   }
 }
@@ -355,7 +366,7 @@ export async function recordCompletionInSql({ workspaceId, jobId, doorId, doorNa
       .returning();
     return rows[0] || null;
   } catch (error) {
-    console.error('Database completion write failed:', error);
+    console.error('Database completion write failed:', sqlErrorSummary(error));
     throw new Error('Database write failed. Please try again later.', { cause: error });
   }
 }
@@ -369,7 +380,7 @@ export async function deleteCompletionInSql(workspaceId, jobId) {
       eq(turnoverCompletionsTable.jobId, jobId),
     ));
   } catch (error) {
-    console.error('Database completion delete failed:', error);
+    console.error('Database completion delete failed:', sqlErrorSummary(error));
     throw new Error('Database write failed. Please try again later.', { cause: error });
   }
 }
@@ -401,11 +412,11 @@ export async function createBackupInSql({ workspaceId, trigger = 'manual', snaps
         [workspaceId, SQL_BACKUP_KEEP],
       );
     } catch (pruneErr) {
-      console.error('Database backup prune failed:', pruneErr?.message || pruneErr);
+      console.error('Database backup prune failed:', sqlErrorSummary(pruneErr));
     }
     return rows[0] || null;
   } catch (error) {
-    console.error('Database backup write failed:', error);
+    console.error('Database backup write failed:', sqlErrorSummary(error));
     throw new Error('Could not save backup snapshot.', { cause: error });
   }
 }
@@ -425,7 +436,7 @@ export async function listBackupsInSql(workspaceId, limit = 15) {
       .orderBy(desc(workspaceBackupsTable.createdAt))
       .limit(limit);
   } catch (error) {
-    console.error('Database backup query failed:', error);
+    console.error('Database backup query failed:', sqlErrorSummary(error));
     throw new Error('Could not load backup history.', { cause: error });
   }
 }
@@ -454,7 +465,7 @@ export async function syncSmsOptOutToSql({ phone, keyword = 'STOP', optedOutAt =
       .returning();
     return rows[0] || null;
   } catch (error) {
-    console.error('Database SMS opt-out sync failed:', error);
+    console.error('Database SMS opt-out sync failed:', sqlErrorSummary(error));
     throw new Error('Database write failed. Please try again later.', { cause: error });
   }
 }
@@ -465,7 +476,7 @@ export async function removeSmsOptOutFromSql(phone) {
   try {
     await db.delete(smsOptOutsTable).where(eq(smsOptOutsTable.phone, String(phone)));
   } catch (error) {
-    console.error('Database SMS opt-out remove failed:', error);
+    console.error('Database SMS opt-out remove failed:', sqlErrorSummary(error));
     throw new Error('Database write failed. Please try again later.', { cause: error });
   }
 }
@@ -484,7 +495,7 @@ export async function deleteWorkspaceDataInSql(workspaceId, ownerUid) {
       await db.delete(usersTable).where(eq(usersTable.userId, workspaceId));
     }
   } catch (error) {
-    console.error('Database account cleanup failed:', error);
+    console.error('Database account cleanup failed:', sqlErrorSummary(error));
     throw new Error('Could not remove cloud database records.', { cause: error });
   }
 }

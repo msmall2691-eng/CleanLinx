@@ -244,6 +244,11 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
     }
 
     const passwordHash = await bcrypt.hash(rawPw, BCRYPT_ROUNDS);
+    // Check again: another signup for the same email can finish while bcrypt runs.
+    if (usersDoc.users.some(u => u.email === cleanEmail)) {
+      return { ok: false, status: 409, error: 'An account with that email already exists.' };
+    }
+    while (usersDoc.users.some(u => u.id === id)) id = 'u_' + randomBytes(8).toString('hex');
     const record = {
       id,
       email: cleanEmail,
@@ -282,9 +287,16 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
     if (!cleanUid || !isValidEmail(cleanEmail)) {
       return { ok: false, status: 400, error: 'Google account did not return a valid email address.' };
     }
-    let record = usersDoc.users.find(u => u.firebaseUid === cleanUid)
-      || usersDoc.users.find(u => u.email === cleanEmail)
-      || null;
+    let record = usersDoc.users.find(u => u.firebaseUid === cleanUid) || null;
+    if (!record) {
+      const byEmail = usersDoc.users.find(u => u.email === cleanEmail) || null;
+      // Only link an existing account by email when Firebase has verified that email;
+      // otherwise anyone who can register the address elsewhere could sign in as its owner.
+      if (byEmail && !emailVerified) {
+        return { ok: false, status: 409, error: 'An account with that email already exists. Sign in with your password, or verify this email with Google first.' };
+      }
+      record = byEmail;
+    }
     if (record) {
       record.firebaseUid = cleanUid;
       if (emailVerified) record.emailVerified = true;
