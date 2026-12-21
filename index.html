@@ -1592,12 +1592,6 @@ label.f{font-size:13px}
 @keyframes slideDown{from{transform:translateY(-100%)}to{transform:none}}
 
 /* ===== Drag & drop calendar ===== */
-.job-row[draggable="true"]{cursor:grab}
-.job-row[draggable="true"]:active{cursor:grabbing}
-.job-row.dragging{opacity:.4}
-.dayhd.drag-over{background:var(--ac-soft);border-radius:var(--r2)}
-.day-drop-zone{min-height:4px;transition:min-height .15s ease,background .15s ease;border-radius:var(--r2)}
-.day-drop-zone.drag-over{min-height:40px;background:var(--ac-soft);border:2px dashed var(--ac);margin:4px 0}
 
 /* ===== Focus visible (all custom clickables) ===== */
 .pk:focus-visible,.step-item:focus-visible,.job-row:focus-visible,.metric:focus-visible,
@@ -1851,7 +1845,8 @@ label.f{font-size:13px}
   transition:border-color .14s var(--ease),box-shadow .14s var(--ease)}
 .shell :is(input,select):not(.search-in):not([type=checkbox]):not([type=radio]):not([type=color]):hover:not(:disabled):not(:focus){border-color:var(--fg3)}
 .shell textarea{background:var(--surface);border:1px solid var(--rule-strong);border-radius:10px}
-.shell select{appearance:none;-webkit-appearance:none;padding-right:34px;cursor:pointer;
+/* Same weight as the input rule above (which resets background), so the arrow stays. */
+.shell select:not(.search-in):not(.no-arrow){appearance:none;-webkit-appearance:none;padding-right:34px;cursor:pointer;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238a909c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 10px center;background-size:16px}
 .shell :is(input,select,textarea):disabled{opacity:.6;cursor:not-allowed}
@@ -1946,7 +1941,7 @@ label.f{font-size:13px}
 .ji-row dt{color:var(--fg2)}
 .ji-row dd{margin:0;color:var(--fg);overflow-wrap:anywhere}
 .who-ed{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-.who-ed select{min-height:36px;max-width:100%;padding:6px 30px 6px 10px;font-size:13.5px}
+.ji .who-ed select[data-assign]:not(.search-in){height:36px;max-width:100%;padding:0 34px 0 10px;font-size:13.5px}
 .ji-sub{font-size:12.5px;color:var(--fg2)}
 .job-row[data-job-info]{cursor:pointer}
 .job-row[data-job-info]:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
@@ -2748,8 +2743,7 @@ function pageSchedule(){
       const js=by[d], L=dayTitle(d);
       h+=`<div class="dayhd${d===TODAY?" is-today":d===TOMORROW?" is-tomorrow":""}"><span class="d">${esc(L.w)}</span><span class="w">${esc(L.d)}</span>
         <span class="n">${js.length} clean${js.length===1?"":"s"}</span></div>
-        <div class="job-list">${js.map(jobRow).join("")}</div>
-        <div class="day-drop-zone" data-date="${esc(d)}"></div>`;
+        <div class="job-list">${js.map(jobRow).join("")}</div>`;
     }
     return h;
   }
@@ -2899,7 +2893,7 @@ function jobRow(j){
   const act=notifyActionCell(j);
   /* Two lines: what and when on top, the details underneath. */
   const who=j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`;
-  return `<div class="job-row r2" draggable="true" data-job-id="${esc(j.id)}" data-job-info="${esc(j.id)}" tabindex="0" role="button" aria-label="${esc(cleanTitle(j)+", "+md(j.date)+", "+spanTxt(j))}. Open details" style="--sw:${swatchFor(j.doorId)}">
+  return `<div class="job-row r2" data-job-id="${esc(j.id)}" data-job-info="${esc(j.id)}" tabindex="0" role="button" aria-label="${esc(cleanTitle(j)+", "+md(j.date)+", "+spanTxt(j))}. Open details" style="--sw:${swatchFor(j.doorId)}">
     <div class="job-l1">
       <span class="job-prop"><i class="sw">${initials(j.door)}</i><span class="nm">${esc(cleanTitle(j))}</span>${j.src&&j.src!=="Calendar"?`<span class="src-tag" title="This guest booked on ${esc(j.src)}">${esc(j.src)}</span>`:""}</span>
       <span class="job-time">${esc(spanTxt(j))}</span>
@@ -5694,8 +5688,6 @@ function wire(){
       render();
     }
   });
-
-  initDragDrop();
 }
 
 async function refresh(){
@@ -5935,35 +5927,6 @@ function hideOffline(){
 window.addEventListener("offline",showOffline);
 window.addEventListener("online",hideOffline);
 if(!navigator.onLine) showOffline();
-
-/* ===== Drag & Drop (Calendar view) ===== */
-let dragJob=null;
-function initDragDrop(){
-  document.querySelectorAll(".job-row[draggable]").forEach(row=>{
-    row.addEventListener("dragstart",e=>{
-      dragJob=row.dataset.jobId;
-      row.classList.add("dragging");
-      e.dataTransfer.effectAllowed="move";
-      e.dataTransfer.setData("text/plain",dragJob);
-    });
-    row.addEventListener("dragend",()=>{
-      row.classList.remove("dragging");
-      document.querySelectorAll(".drag-over").forEach(el=>el.classList.remove("drag-over"));
-      dragJob=null;
-    });
-  });
-  document.querySelectorAll(".day-drop-zone").forEach(zone=>{
-    zone.addEventListener("dragover",e=>{e.preventDefault();e.dataTransfer.dropEffect="move";zone.classList.add("drag-over")});
-    zone.addEventListener("dragleave",()=>zone.classList.remove("drag-over"));
-    zone.addEventListener("drop",e=>{
-      e.preventDefault();zone.classList.remove("drag-over");
-      const jobId=e.dataTransfer.getData("text/plain");
-      const newDate=zone.dataset.date;
-      if(!jobId||!newDate) return;
-      toast("Rescheduling coming soon — update dates in your Airbnb/Vrbo calendar",{duration:4000});
-    });
-  });
-}
 
 /* ===== Focus management ===== */
 function trapFocus(container){
