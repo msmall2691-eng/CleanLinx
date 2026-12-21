@@ -3107,7 +3107,7 @@ const server = createServer(async (req, res) => {
       const file = join(HERE, '..', 'shared.html');
       if (!existsSync(file)) { res.writeHead(500); return res.end('shared.html missing') }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      return res.end('<!doctype html><html><head><meta charset="utf-8">'
+      return res.end('<!doctype html><html lang="en"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         + '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}img{max-width:100%}'
         + '[hidden]{display:none!important}</style>' + withScriptNonce(readFileSync(file, 'utf8'), nonce) + '</body></html>');
@@ -3179,7 +3179,7 @@ const server = createServer(async (req, res) => {
       const file = join(HERE, '..', 'cleaner.html');
       if (!existsSync(file)) { res.writeHead(500); return res.end('cleaner.html missing') }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      return res.end('<!doctype html><html><head><meta charset="utf-8">'
+      return res.end('<!doctype html><html lang="en"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
         + '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}img{max-width:100%}'
         + '[hidden]{display:none!important}</style>' + withScriptNonce(readFileSync(file, 'utf8'), nonce) + '</body></html>');
@@ -3477,7 +3477,7 @@ const server = createServer(async (req, res) => {
           }
           if (rel === 'index.html') {
             const src = body.toString('utf8');
-            const html = '<!doctype html><html><head><meta charset="utf-8">'
+            const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">'
               + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
               + '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}'
               + 'img{max-width:100%}[hidden]{display:none!important}</style>'
@@ -3520,7 +3520,7 @@ const server = createServer(async (req, res) => {
 .wrap{text-align:center;max-width:480px}.code{font-size:96px;font-weight:800;color:#2563eb;line-height:1;margin-bottom:16px;letter-spacing:-.04em}
 h1{font-size:22px;font-weight:700;margin-bottom:12px}p{font-size:15px;color:#666;line-height:1.65;margin-bottom:28px}
 a.btn{display:inline-block;padding:12px 28px;background:#2563eb;color:#fff;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px;transition:background .15s}
-a.btn:hover{background:#1b6fc0}.sub{font-size:13px;color:#999;margin-top:20px}</style></head>
+a.btn:hover{background:#1b6fc0}.sub{font-size:13px;color:#6b6b6b;margin-top:20px}</style></head>
 <body><div class="wrap"><div class="code">404</div><h1>This page doesn't exist</h1><p>The link you followed may be broken, or the page may have been removed. Let's get you back on track.</p>
 <a href="/" class="btn">Back to Turn Board</a><p class="sub">Turn Board · Short-term rental turnover scheduling</p></div></body></html>`;
       res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });

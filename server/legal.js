@@ -14,16 +14,17 @@ const LEGAL_SHELL = ({ title, description, canonicalPath, activePage, bodyHtml, 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 :root{
-  --bg:#ffffff;--rail:#f7f7f5;--rule:#e9e9e7;--fg:#37352f;--fg2:#6b6a66;--fg3:#9b9a97;
+  --bg:#ffffff;--rail:#f7f7f5;--rule:#e9e9e7;--fg:#37352f;--fg2:#6b6a66;--fg3:#72716d;
   --ac:#2563eb;--fh:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;--fm:"IBM Plex Mono",ui-monospace,monospace;
   color-scheme:light;
 }
 /* follows the dark mode a visitor picked in the app (saved on this device) */
-:root[data-theme="dark"]{--bg:#191919;--rail:#202020;--rule:#2f2f2f;--fg:#e8e8e6;--fg2:#a1a09c;--fg3:#73726e;--ac:#5b8cff;color-scheme:dark}
+:root[data-theme="dark"]{--bg:#191919;--rail:#202020;--rule:#2f2f2f;--fg:#e8e8e6;--fg2:#a1a09c;--fg3:#8a8984;--ac:#5b8cff;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--fh);font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
 a{color:var(--ac);text-decoration:none}
 a:hover{text-decoration:underline}
+p a,li a,td a{text-decoration:underline;text-underline-offset:2px}
 code{font-family:var(--fm);font-size:.88em;background:var(--rail);padding:2px 5px;border-radius:4px;border:1px solid var(--rule)}
 .topbar{height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 24px;border-bottom:1px solid var(--rule);background:var(--bg);position:sticky;top:0;z-index:10}
 .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:14px;color:var(--fg)}
