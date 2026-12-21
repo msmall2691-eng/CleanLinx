@@ -479,6 +479,16 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
     return sanitizeUser(getRawUserById(userId));
   }
 
+  /* Signing out ends every session this account has: tokens carry the version they
+     were signed with, and a token with an older version is refused. */
+  function revokeSessions(userId) {
+    const user = getRawUserById(userId);
+    if (!user) return { ok: false };
+    user.tokenVersion = (Number(user.tokenVersion) || 0) + 1;
+    saveUsers(user);
+    return { ok: true, tokenVersion: user.tokenVersion };
+  }
+
   function getTokenVersion(userId) {
     const r = getRawUserById(userId);
     return r ? (Number(r.tokenVersion) || 0) : 0;
@@ -973,6 +983,7 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
     getUserById,
     getRawUserById,
     getTokenVersion,
+    revokeSessions,
     createPasswordReset,
     consumePasswordReset,
     upgradeUserToPro,

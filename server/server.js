@@ -608,6 +608,18 @@ function notificationSettings(ctx) {
     hostLate: n.hostLate !== false,
   };
 }
+/* Field checks for what the setup pages send. A bad value is answered with a
+   message, never saved: a broken time or date would break the calendar feed. */
+const MAX_NAME = 80;
+const isHhMm = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+const isYmd = v => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+const isStayKey = (k, parts = 2) => typeof k === 'string' && k.split('_').length === parts && k.split('_').every(isYmd);
+/* A name: a string (or number), trimmed, no longer than MAX_NAME. Returns null when it isn't one. */
+const nameField = v => (typeof v === 'string' || typeof v === 'number') ? String(v).trim() : null;
 function cleanText(v, max) {
   return String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
 }
@@ -771,7 +783,11 @@ function cleanerSmsOptedIn(c) {
 function hostSmsEnabledFor(c) {
   return Boolean(c) && c.notifyEnabled !== false && normalizeChannels(c.channels).includes('sms');
 }
-async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, trigger = 'auto', channels = null, isTest = false, origin = '', force = false, schedule = null, change = null, retrying = false, fetchImpl = fetch } = {}) {
+/* A send counts as made when it went out, or in a --dry-run. A preview because no email
+   or SMS provider is set up sent nothing: the cleaning isn't marked alerted (so it is
+   sent once a provider is added) and doesn't count against the month's quota. */
+const delivered = r => r.status === 'sent' || (r.status === 'preview' && !r.unconfigured);
+async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, trigger = 'auto', channels = null, isTest = false, origin = '', force = false, schedule = null, change = null, retrying = false, idempotencyKey: retryKeyIn = '', fetchImpl = fetch } = {}) {
   const settings = notificationSettings(ctx);
   const cleaner = cleanerIn || findCleanerByName(ctx, job.who);
   if (!cleaner) return { ok: false, skipped: true, reason: 'No cleaner profile matched for ' + (job.who || 'this property'), results: [] };
@@ -863,6 +879,13 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
   const ownerEmail = ctx.workspaceOwner?.email || (HOSTED_MODE && tenantMgr && ctx.workspaceId ? tenantMgr.getUserById(ctx.workspaceId)?.email : '') || '';
   const replyTo = settings.replyTo || ownerEmail;
 
+  /* Each automatic alert gets its own key, kept with its retry, so a retry after a
+     timeout (the first send may have gone through) isn't delivered twice. A later alert
+     about the same booking (cancelled, then back) gets a new key, so it is never taken
+     for a repeat. Manual sends and tests carry no key. */
+  const idempotencyKey = trigger === 'auto' && !force && !isTest
+    ? (retryKeyIn || 'tb-' + randomBytes(20).toString('hex'))
+    : '';
   const dispatched = allowed.length ? await dispatchTurnoverNotification({
     job,
     cleaner,
@@ -877,12 +900,14 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
     fetchImpl,
     dryRun: DRY,
     isPhoneOptedOut: (p) => smsOptOutStore.isOptedOut(p),
+    idempotencyKey,
   }) : [];
 
   const results = [...dispatched, ...blockedResults];
 
   for (const r of results) {
-    if (r.status === 'sent' || r.status === 'preview') {
+    if (r.optedOut && r.channel === 'sms' && cleaner.phone) smsOptOutStore.markOptOut(cleaner.phone, 'STOP');
+    if (delivered(r)) {
       const at = new Date().toISOString();
       if (change) {
         ctx.store.notified[`${job.id}:${r.channel}${tag}`] = at;
@@ -900,7 +925,8 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
       }
       incrementUsage(ctx, r.channel);
     } else if (!retrying && !isTest && !many && (trigger === 'auto') && isTransientFailure(r)) {
-      queueRetry(ctx, { kind: 'notify', channel: r.channel, job, change, cleaner: cleaner.name, error: r.error || '' });
+      queueRetry(ctx, { kind: 'notify', channel: r.channel, job, change, cleaner: cleaner.name, error: r.error || '',
+        ...(idempotencyKey ? { idempotencyKey } : {}) });
     }
     logNotification(ctx, {
       trigger,
@@ -932,11 +958,12 @@ async function sendScheduleIntro(ctx, cleaner, { origin = '', fetchImpl = fetch 
   const jobs = allJobs(ctx).filter(j => sameName(j.who, cleaner.name) && j.date >= from && j.date <= until);
   if (!jobs.length) return { sent: false, count: 0, reason: 'No cleanings booked in the next two weeks yet.' };
   const r = await notifyForJob(jobs[0], { ctx, cleaner, trigger: 'intro', schedule: jobs, origin, fetchImpl });
-  const okCh = r.results.filter(x => x.status === 'sent' || x.status === 'preview').map(x => x.channel);
+  const okCh = r.results.filter(delivered).map(x => x.channel);
   if (okCh.length) log(`intro ${cleaner.name}: ${jobs.length} cleaning(s) by ${okCh.join('+')}`);
   return {
     sent: okCh.length > 0, count: jobs.length, channels: okCh,
-    reason: okCh.length ? '' : (r.reason || r.results.map(x => x.error).filter(Boolean)[0] || ''),
+    reason: okCh.length ? '' : (r.reason || r.results.map(x => x.error).filter(Boolean)[0]
+      || (r.results.some(x => x.unconfigured) ? 'no email or text service is set up on this server yet' : '')),
   };
 }
 function introNote(intro, name) {
@@ -1001,7 +1028,7 @@ async function processRetries(ctx, { fetchImpl = fetch, nowMs = Date.now() } = {
         if (!job) continue;
         tried++;
         const nr = await notifyForJob(job, { ctx, cleaner, trigger: 'auto', channels: [item.channel],
-          change: item.change || null, retrying: true, fetchImpl });
+          change: item.change || null, retrying: true, idempotencyKey: item.idempotencyKey || '', fetchImpl });
         const r = (nr.results || []).find(x => x.channel === item.channel);
         if (!r || !isTransientFailure(r)) continue;
         if (!/HTTP \d{3}/.test(String(r.error || ''))) down.add(lane);
@@ -1060,7 +1087,39 @@ function pruneSentRecords(ctx, nowMs = Date.now()) {
     if (Date.parse(v) < old) delete ctx.store.notified[k];
 }
 
-async function pollTenant(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
+/* One workspace's calendar checks run one at a time: a "Sync now" during the scheduled
+   check waits for it, instead of both reading and writing the same bookings at once.
+   A check that is already waiting to run is joined rather than queued again (a manual
+   one only joins a manual one, since a scheduled check skips links that are backing off). */
+/* Kept by workspace id, not on ctx: each request works on its own copy of ctx. */
+const pollLanes = new Map();
+const laneOf = ctx => {
+  const k = ctx.workspaceId || '';
+  if (!pollLanes.has(k)) pollLanes.set(k, { tail: null, queued: null });
+  return pollLanes.get(k);
+};
+function inPollLane(ctx, fn) {
+  const lane = laneOf(ctx);
+  const p = (lane.tail || Promise.resolve()).catch(() => {}).then(fn);
+  const tail = p.finally(() => { if (lane.tail === tail) lane.tail = null; });
+  tail.catch(() => {});
+  lane.tail = tail;
+  return p;
+}
+function pollTenant(ctx, fetchImpl = fetch, opts = {}) {
+  const scheduled = !!opts.scheduled;
+  const lane = laneOf(ctx);
+  const q = lane.queued;
+  if (q && (!q.scheduled || scheduled)) return q.promise;
+  const entry = { scheduled };
+  entry.promise = inPollLane(ctx, () => {
+    if (lane.queued === entry) lane.queued = null;
+    return pollTenantNow(ctx, fetchImpl, { scheduled });
+  });
+  lane.queued = entry;
+  return entry.promise;
+}
+async function pollTenantNow(ctx, fetchImpl = fetch, { scheduled = false } = {}) {
   const out = [];
   const paused = pausedDoorIds(ctx);
   for (const door of (ctx.config.doors || [])) {
@@ -1393,10 +1452,20 @@ const readRaw = req => new Promise((resolve, reject) => {
     if (bytes > MAX_BODY_BYTES) { tooBig = true; return; }
     chunks.push(typeof c === 'string' ? Buffer.from(c) : c);
   });
-  req.on('end', () => tooBig ? reject(new Error('Request body too large')) : resolve(Buffer.concat(chunks).toString('utf8')));
+  req.on('end', () => tooBig ? reject(new HttpError(413, 'That request is too large.')) : resolve(Buffer.concat(chunks).toString('utf8')));
   req.on('error', reject);
 });
-const readBody = async req => { try { return JSON.parse((await readRaw(req)) || '{}') } catch { return {} } };
+/* A request body is a JSON object, or empty. Anything else is answered 400 (bad JSON,
+   or not an object) or 413 (too large) by the handler's catch, never read as {}. */
+class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+const readBody = async req => {
+  const raw = await readRaw(req);
+  if (!raw || !raw.trim()) return {};
+  let v;
+  try { v = JSON.parse(raw); } catch { throw new HttpError(400, "That request isn't valid JSON."); }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new HttpError(400, 'The request body must be a JSON object.');
+  return v;
+};
 
 /* ---------- linen helpers ---------- */
 const LINEN_STATUSES = ['onsite', 'offsite', 'dirtyout', 'unknown'];
@@ -1929,6 +1998,13 @@ const server = createServer(async (req, res) => {
     }
 
     if (url.pathname === '/api/logout' && req.method === 'POST') {
+      /* Clearing the cookie isn't enough: a copied cookie or a bearer token would still
+         work. Signing out ends the account's sessions (only for a same-site request,
+         so another site can't sign someone out). */
+      if (HOSTED_MODE) {
+        const sess = getHostedSession(req);
+        if (sess && isCsrfSafe(req, sess.via)) tenantMgr.revokeSessions(sess.user.id);
+      }
       clearAuthCookies(req, res);
       return json(res, 200, { ok: true });
     }
@@ -2520,10 +2596,9 @@ const server = createServer(async (req, res) => {
       }
       if (url.pathname === '/api/linen' && req.method === 'POST') {
         const b = await readBody(req);
-        const st = ctx.store.doors[b.doorId];
-        if (!st) return json(res, 404, { error: 'unknown door' });
+        const door = (ctx.config.doors || []).find(d => d.id === String(b.doorId ?? ''));
+        if (!door || !Object.hasOwn(ctx.store.doors || {}, door.id)) return json(res, 404, { error: 'unknown door' });
         const status = normaliseStatus(b.status) || 'unknown';
-        const door = (ctx.config.doors || []).find(d => d.id === b.doorId);
         return json(res, 200, { ok: true, linen: setLinen(ctx, door, { ...b, status, by: b.by || 'you', via: 'ui' }) });
       }
       if (url.pathname === '/api/changes/seen' && req.method === 'POST') {
@@ -2549,7 +2624,9 @@ const server = createServer(async (req, res) => {
           pollMinutes: ctx.config.pollMinutes || 30,
           properties: (ctx.config.doors || []).map(d => {
             const st = ctx.store.doors[d.id] || {};
-            return { ...d, links: linkSummary(d, st), events: st.ics ? parseFeed(st.ics).length : 0,
+            // Calendar links are private (anyone with one can read the bookings): writers only.
+            return { ...d, ...(writer ? {} : { ical: undefined, icalExtra: undefined }),
+              links: linkSummary(d, st), events: st.ics ? parseFeed(st.ics).length : 0,
               failures: st.failures || 0, lastOk: st.lastOk || null };
           }),
           cleaners: (ctx.config.cleaners || []).map(c => ({ name: c.name,
@@ -2580,9 +2657,29 @@ const server = createServer(async (req, res) => {
       }
       if (part === 'property' && req.method === 'POST') {
         const b = await readBody(req);
-        let name = String(b.name || '').trim();
         ctx.config.doors ||= [];
-        let door = b.id ? ctx.config.doors.find(d => d.id === b.id) : null;
+        let door = b.id ? ctx.config.doors.find(d => d.id === String(b.id)) : null;
+        /* An edit changes only the fields it sends: the rest keep their saved values. */
+        const given = k => b[k] !== undefined && b[k] !== null;
+        let name = given('name') ? nameField(b.name) : (door ? door.name : '');
+        if (name === null) return json(res, 400, { error: 'The property name must be text.' });
+        if (name.length > MAX_NAME) return json(res, 400, { error: `Keep the property name under ${MAX_NAME} characters.` });
+        let minutes = door?.minutes ?? 120;
+        if (given('minutes') && b.minutes !== '') {
+          const m = Number(b.minutes);
+          if (!Number.isFinite(m) || m < 15 || m > 1440)
+            return json(res, 400, { error: 'Cleaning time must be between 15 minutes and 24 hours.' });
+          minutes = Math.round(m);
+        }
+        const timeField = (k, dflt) => {
+          if (!given(k) || b[k] === '') return { v: door?.[k] || dflt };
+          return isHhMm(b[k]) ? { v: b[k] } : { error: `Use a 24-hour time like ${dflt} for ${k === 'checkout' ? 'checkout' : 'check-in'}.` };
+        };
+        const co = timeField('checkout', '11:00'), ci = timeField('checkin', '15:00');
+        if (co.error || ci.error) return json(res, 400, { error: co.error || ci.error });
+        if (given('cleaner') && typeof b.cleaner !== 'string') return json(res, 400, { error: 'The cleaner must be a name.' });
+        if (given('who') && typeof b.who !== 'string') return json(res, 400, { error: 'The cleaner must be a name.' });
+        if (given('ical') && typeof b.ical !== 'string') return json(res, 400, { error: 'The calendar link must be text.' });
         // A new property may come with only its link: it's named from the calendar below.
         if (!name && (door || !String(b.ical || '').trim())) return json(res, 400, { error: 'Give the property a name.' });
 
@@ -2618,19 +2715,20 @@ const server = createServer(async (req, res) => {
           if (!c2.ok) return json(res, 400, { error: `The ${sourceOf(u)} link didn't work: ${c2.error}` });
           extra.push(u);
         }
-        const pick = resolveCleaner(ctx, b.cleaner || b.who || '');
         const isNewDoor = !door;
         const prevCleaner = door ? (door.cleaner || door.who || '') : '';
+        const cleanerSent = b.cleaner !== undefined || b.who !== undefined;
+        const pick = resolveCleaner(ctx, cleanerSent ? (b.cleaner || b.who || '') : prevCleaner);
         const fields = { name, ical: icalUrl, icalExtra: extra.length ? extra : undefined, client: cleanClient(b.client !== undefined ? b.client : door?.client), who: pick.name, cleaner: pick.name,
-          minutes: Math.max(15, +b.minutes || 120), checkout: b.checkout || '11:00',
-          checkin: b.checkin || '15:00', externalId: (b.externalId !== undefined ? b.externalId : door?.externalId) || undefined,
+          minutes, checkout: co.v,
+          checkin: ci.v, externalId: (b.externalId !== undefined ? b.externalId : door?.externalId) || undefined,
           address: cleanText(b.address !== undefined ? b.address : door?.address, 200).replace(/,?\s*\n\s*/g, ', '),
           access: cleanText(b.access !== undefined ? b.access : door?.access, 600),
           checklist: b.checklist !== undefined ? normalizeChecklist(b.checklist) : (door?.checklist ? normalizeChecklist(door.checklist) : [...DEFAULT_CHECKLIST]) };
         if (door) Object.assign(door, fields);
         else { door = { id: freeId(ctx, slug(name)), ...fields }; ctx.config.doors.push(door); }
         ctx.saveConfig();
-        await pollDoor(door, fetch, ctx);
+        await inPollLane(ctx, () => pollDoor(door, fetch, ctx));
         ctx.saveStore();
         const newlyAssigned = pick.cleaner && (isNewDoor || !sameName(prevCleaner, pick.name));
         const intro = newlyAssigned ? await sendScheduleIntro(ctx, pick.cleaner, { origin: originOf(req) }) : null;
@@ -2655,7 +2753,7 @@ const server = createServer(async (req, res) => {
         const door = (ctx.config.doors || []).find(d => d.id === b.id);
         if (!door) return json(res, 404, { error: 'No such property.' });
         const key = String(b.key || '');
-        if (!/^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(key)) return json(res, 400, { error: 'Which dates?' });
+        if (!isStayKey(key)) return json(res, 400, { error: 'Which dates?' });
         const kind = b.kind === 'guest' || b.kind === 'owner' ? b.kind : null;
         const st = ctx.store.doors[door.id] || {};
         const jobsBefore = jobsFor(door, st, ctx);
@@ -2683,7 +2781,7 @@ const server = createServer(async (req, res) => {
         if (added.length && notificationSettings(ctx).enabled) {
           for (const job of added) {
             const nr = await notifyForJob(job, { ctx, trigger: 'auto', fetchImpl: fetch });
-            if ((nr.results || []).some(x => x.status === 'sent' || x.status === 'preview')) notified.push(job.date);
+            if ((nr.results || []).some(delivered)) notified.push(job.date);
           }
         }
         return json(res, 200, { ok: true, blocks: blockInfo(door, st, ctx), added: added.map(j => j.date), notified });
@@ -2696,7 +2794,7 @@ const server = createServer(async (req, res) => {
         const door = (ctx.config.doors || []).find(d => d.id === b.id);
         if (!door) return json(res, 404, { error: 'No such property.' });
         const key = String(b.key || '');
-        if (!/^(\d{4}-\d{2}-\d{2}_){3}\d{4}-\d{2}-\d{2}$/.test(key)) return json(res, 400, { error: 'Which stays?' });
+        if (!isStayKey(key, 4)) return json(res, 400, { error: 'Which stays?' });
         const okMap = { ...(door.overlapOk || {}) };
         okMap[key] = true;
         // Forget answers about stays that ended over a month ago.
@@ -2714,7 +2812,7 @@ const server = createServer(async (req, res) => {
         const door = (ctx.config.doors || []).find(d => d.id === b.id);
         if (!door) return json(res, 404, { error: 'No such property.' });
         const key = String(b.key || '');
-        if (!/^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(key)) return json(res, 400, { error: 'Which stay?' });
+        if (!isStayKey(key)) return json(res, 400, { error: 'Which stay?' });
         const raw = b.count === null || b.count === undefined || b.count === '' ? 0 : Number(b.count);
         if (!Number.isInteger(raw) || raw < 0 || raw > MAX_GUESTS)
           return json(res, 400, { error: `Enter a whole number of guests, up to ${MAX_GUESTS}.` });
@@ -2764,8 +2862,11 @@ const server = createServer(async (req, res) => {
       }
       if (part === 'cleaner' && req.method === 'POST') {
         const b = await readBody(req);
-        const name = String(b.name || '').trim();
+        const name = nameField(b.name ?? '');
+        if (name === null) return json(res, 400, { error: "The cleaner's name must be text." });
         if (!name) return json(res, 400, { error: 'Give the cleaner a name.' });
+        if (name.length > MAX_NAME) return json(res, 400, { error: `Keep the cleaner's name under ${MAX_NAME} characters.` });
+        for (const k of ['email', 'phone']) if (b[k] != null && typeof b[k] !== 'string') return json(res, 400, { error: `The ${k} must be text.` });
         const email = String(b.email || '').trim();
         if (email && !isValidEmail(email)) return json(res, 400, { error: 'That does not look like a valid email address.' });
         const phoneRaw = String(b.phone || '').trim();
@@ -3426,7 +3527,12 @@ a.btn:hover{background:#1b6fc0}.sub{font-size:13px;color:#999;margin-top:20px}</
       return res.end(html404);
     }
     json(res, 404, { error: 'not found' });
-  } catch (e) { json(res, 500, { error: String(e.message || e) }) }
+  } catch (e) {
+    if (e instanceof HttpError) return json(res, e.status, { error: e.message });
+    // Internal errors are logged, not shown: their text can describe the server's insides.
+    log('request error:', req.method, String(req.url || '').split('?')[0], e?.stack || e);
+    json(res, 500, { error: 'Something went wrong on our side. Please try again.' });
+  }
 });
 
 /* ---------- boot ---------- */

@@ -79,11 +79,22 @@ const ev = (a, b, u) => `BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:${a}\r\nDTEND;VALUE=
 const cal = (...e) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...e, 'END:VCALENDAR'].join('\r\n');
 
 let feed = cal(ev(d(1), d(4), 'n-1'));
+// Stand-ins for Resend and Twilio, so the server really sends (a server with no
+// provider only previews, and a preview isn't counted as an alert sent).
+const sent = [];
+const providers = createServer((q, r) => {
+  let raw = ''; q.on('data', c => raw += c); q.on('end', () => {
+    sent.push({ url: q.url, headers: q.headers, body: raw });
+    r.writeHead(200, { 'Content-Type': 'application/json' }); r.end(JSON.stringify({ id: 'em_' + sent.length, sid: 'SM' + sent.length }));
+  });
+}).listen(9590);
 const feeds = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/calendar' }); r.end(feed); }).listen(8894);
 
 const srv = spawn('node', [HERE + 'server.js'], {
   stdio: 'ignore',
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, ADMIN_PASSWORD: PW, SESSION_SECRET: 'notify-secret', TB_TEST_ALLOW_LOOPBACK_ICAL: '1', SQL_HOST: '' },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, ADMIN_PASSWORD: PW, SESSION_SECRET: 'notify-secret', TB_TEST_ALLOW_LOOPBACK_ICAL: '1', SQL_HOST: '',
+    RESEND_API_KEY: 're_test', NOTIFY_EMAIL_FROM: 'alerts@turnboard.example.com', RESEND_API_URL: 'http://127.0.0.1:9590/emails',
+    TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 'tw', TWILIO_FROM_NUMBER: '+15550009999', TWILIO_API_BASE: 'http://127.0.0.1:9590' },
 });
 for (let i = 0; i < 60; i++) { try { if ((await fetch(B + '/api/state')).ok) break; } catch {} await new Promise(r => setTimeout(r, 200)); }
 
@@ -133,7 +144,7 @@ let log1 = await (await get('/api/notifications/log', H)).json();
 t('initial sync sends one schedule message per channel, not one per booking',
   log1.deliveries.length === 2 && log1.deliveries.every(x => x.kind === 'schedule' && x.trigger === 'intro'),
   `got ${log1.deliveries.length}`);
-t('property response says the schedule went out', /already booked/.test(propRes.introNote || ''), propRes.introNote);
+t('property response says the schedule went out', /was sent the .* already booked/.test(propRes.introNote || ''), propRes.introNote);
 // Saving the same property again doesn't resend it
 await post('/api/setup/cleaner', { name: 'Rosa M.', email: 'rosa@example.com', phone: '+1 (555) 222-3333', channels: ['email', 'sms'], smsConsent: true }, H);
 t('saving the cleaner again sends nothing new', (await (await get('/api/notifications/log', H)).json()).deliveries.length === 2);
@@ -147,6 +158,9 @@ t('new booking triggers automated email + sms notifications',
   && log2.deliveries.some(x => x.channel === 'email' && x.cleaner === 'Rosa M.')
   && log2.deliveries.some(x => x.channel === 'sms' && x.cleaner === 'Rosa M.'),
   `got ${log2.deliveries.length}`);
+
+const autoEmail = sent.filter(x => x.url === '/emails').at(-1);
+t('automatic alert email carries an Idempotency-Key', /^tb-[0-9a-f]{40}:email$/.test(autoEmail?.headers['idempotency-key'] || ''), autoEmail?.headers['idempotency-key']);
 
 // Re-poll with no new bookings -> deduplication prevents duplicates
 await post('/api/poll', {}, H);
@@ -166,5 +180,6 @@ t('manual test alert dispatches', testRes.ok && testRes.results.length === 2);
 
 srv.kill();
 feeds.close();
+providers.close();
 console.log(`\n${fail === 0 ? 'ALL NOTIFICATION CHECKS PASSED' : fail + ' CHECK(S) FAILED'}\n`);
 process.exit(fail ? 1 : 0);

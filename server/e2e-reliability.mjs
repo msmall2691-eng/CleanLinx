@@ -113,11 +113,16 @@ const icalSrv = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'tex
 await listen(icalSrv, 8861);
 
 let mailStatus = 200; const mails = [];
+// Like Resend: a send with an Idempotency-Key already used is answered OK but not delivered again.
+const usedKeys = new Set(), failedKeys = [];
 const mailSrv = createServer((q, r) => {
   let b = ''; q.on('data', c => b += c);
   q.on('end', () => {
-    if (mailStatus !== 200) { r.writeHead(mailStatus); r.end('{"message":"busy"}'); return; }
-    mails.push(JSON.parse(b)); r.writeHead(200, { 'Content-Type': 'application/json' }); r.end('{"id":"em_1"}');
+    const key = q.headers['idempotency-key'] || '';
+    if (mailStatus !== 200) { if (key) failedKeys.push(key); r.writeHead(mailStatus); r.end('{"message":"busy"}'); return; }
+    if (key && usedKeys.has(key)) { r.writeHead(200, { 'Content-Type': 'application/json' }); r.end('{"id":"em_1"}'); return; }
+    if (key) usedKeys.add(key);
+    mails.push({ ...JSON.parse(b), key }); r.writeHead(200, { 'Content-Type': 'application/json' }); r.end('{"id":"em_1"}');
   });
 });
 await listen(mailSrv, 8862);
@@ -259,6 +264,8 @@ for (const i of st.retryQueue) i.nextAt = new Date(Date.now() - 1000).toISOStrin
 writeFileSync(STORE, JSON.stringify(st));
 await run();
 t('the email goes out on retry', mails.length === afterFlip + 1, `mails=${mails.length}`);
+t('the retry carries the same Idempotency-Key as the failed send', failedKeys.length > 0 && mails.at(-1)?.key === failedKeys.at(-1),
+  `${failedKeys.at(-1)} vs ${mails.at(-1)?.key}`);
 t('the Zapier event goes out on retry', events('cleaning.added').length === addedBefore + 1);
 t('the retry queue is empty after success', (readStore().retryQueue || []).length === 0);
 await run();

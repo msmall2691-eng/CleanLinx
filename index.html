@@ -3518,7 +3518,7 @@ function pageIntegrations(){
       <button class="btn danger sm" id="removeZap">Remove</button>`:""}
     </div>`:`<p class="lead" style="margin:12px 0 0">Viewers can see these settings but can't change them.</p>`}
     ${M("zap")}
-    ${integSecret?`<div class="callout" style="margin-top:14px"><span><b>Signing key, shown once:</b> <code class="integ-secret">${esc(integSecret)}</code><br>Each delivery carries an <code>X-TurnBoard-Signature</code> header made with this key, so a developer can check that it came from Turn Board. Zapier users can ignore it.</span></div>`:""}
+    ${integSecret?`<div class="callout" style="margin-top:14px"><span><b>Signing key, shown once:</b> <code class="integ-secret">${esc(integSecret)}</code><br>Each delivery carries an <code>X-TurnBoard-Signature-V2</code> header made with this key and the <code>X-TurnBoard-Timestamp</code> it was sent at, so a developer can check that it came from Turn Board and isn't an old copy. Zapier users can ignore it.</span></div>`:""}
     ${zlog.length?`<div class="tbl-wrap" style="margin-top:16px"><table class="ntbl">
       <thead><tr><th>When</th><th>Event</th><th>Cleaning</th><th>Result</th></tr></thead>
       <tbody>${zlog.map(l=>`<tr>
