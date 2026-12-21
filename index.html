@@ -5176,7 +5176,7 @@ function wire(){
     if(r.classList.contains("ev")) return; // the day's button keeps the keyboard; a tap on a clean opens it
     r.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target===r){ e.preventDefault(); open(e); } });
   });
-  on("#closeJobInfo",()=>{ const id=jobInfo; jobInfo=null; render(); const back=document.querySelector(`[data-job-info="${CSS.escape(id)}"]`); (back?.querySelector(".job-open")||(back?.hasAttribute("tabindex")?back:null))?.focus(); });
+  on("#closeJobInfo",()=>{ const id=jobInfo; jobInfo=null; render(); const sel=`[data-job-info="${CSS.escape(id)}"]`; (document.querySelector(`${sel} .job-open`)||document.querySelector(`${sel}[tabindex]`))?.focus(); });
   const jb=el("#jobInfoBack");
   if(jb) jb.addEventListener("click",e=>{ if(e.target===jb){ jobInfo=null; render() } });
   const pb=el("#photoBackdrop");
