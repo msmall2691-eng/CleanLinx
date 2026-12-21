@@ -1876,6 +1876,8 @@ label.f{font-size:13px}
   /* the smallest phones: tighter buttons so the name, theme, Sign in and Get started fit on one line */
   .shell .crumbs.public+.topbar-right{gap:2px}
   .shell .crumbs.public+.topbar-right .btn.sm{padding-left:8px;padding-right:8px}
+  /* room for the page name: exporting or printing from the smallest phones is rare */
+  .shell #printSched,.shell #exportCsv{display:none}
 }
 @media (max-width:760px){
   /* the brand bar already names the workspace, so the top bar shows just the page */
@@ -4991,13 +4993,15 @@ function wire(){
     });
     document.addEventListener("keydown",e=>{ if(e.key==="Escape" && document.documentElement.classList.contains("more-open")){ document.documentElement.classList.remove("more-open"); el("#navMore")?.setAttribute("aria-expanded","false") } });
   }
+  /* a new page opens at its top, not at the scroll spot of the page before */
+  const toTop=prev=>{ if(S.page!==prev) window.scrollTo(0,0); };
   on("#nav button[data-p]",n=>{
-    S.page=n.dataset.p; msg={}; integSecret=""; render();
+    const prev=S.page; S.page=n.dataset.p; msg={}; integSecret=""; render(); toTop(prev);
     if(S.page==="account" && hostedMode && isOwner() && backupsList===null) loadBackups();
     if(S.page==="integrations") loadIntegrations();
   });
   on("[data-go]",n=>{
-    S.page=n.dataset.go; msg={}; integSecret=""; render();
+    const prev=S.page; S.page=n.dataset.go; msg={}; integSecret=""; render(); toTop(prev);
     if(S.page==="account" && hostedMode && isOwner() && backupsList===null) loadBackups();
     if(S.page==="integrations") loadIntegrations();
   });
