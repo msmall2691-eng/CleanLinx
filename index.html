@@ -553,6 +553,23 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .cell-sub{display:block;font-size:12px;color:var(--fg3);font-weight:400}
 .overlap-line .ov-row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
 .overlap-line .ov-row .btn{flex:none}
+.needs{border:1px solid var(--rule);border-radius:10px;background:var(--surface);margin:0 0 16px;padding:4px 16px}
+.needs.hot{border-color:var(--hot-rule)}
+.needs-hd{display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-size:13px;font-weight:600;color:var(--fg2);letter-spacing:.01em}
+.needs-ct{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--fg);color:var(--bg);font-size:12px}
+.needs.hot .needs-ct{background:var(--hot)}
+.need{border-top:1px solid var(--rule);padding:10px 0}
+.need:first-of-type{border-top:0}
+.need-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.need-txt{font-size:14px;line-height:1.45;color:var(--fg2);max-width:70ch}
+.need-txt b{color:var(--fg);font-weight:600}
+.need.hot .need-txt b{color:var(--hot)}
+.need-sub{display:block;font-size:13px;color:var(--fg2);margin-top:2px}
+.need-act{display:flex;gap:6px;flex:0 0 auto}
+.need-detail{margin-top:8px;font-size:13.5px}
+.need-detail .ov-row{padding:8px 0;border-top:1px solid var(--rule);margin:0}
+.need-help{margin:0 0 6px;color:var(--fg2);font-size:13px;line-height:1.45}
+@media(max-width:760px){.need-row{flex-direction:column;align-items:stretch}.need-act .btn{flex:1;justify-content:center}}
 .quick-start .qs-row{display:flex;gap:8px;flex-wrap:wrap}
 .quick-start .qs-row input{flex:1;min-width:220px}
 .cal-cell{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
@@ -659,7 +676,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 /* ===== Print Styles ===== */
 @media print{
   body{background:#fff!important;color:#000!important;font-size:12px}
-  .rail,.topbar,.db-bar,.callout,.setup-box,.nav,.brand,.rail-foot,.ws-wrap,
+  .rail,.topbar,.db-bar,.callout,.needs,.setup-box,.nav,.brand,.rail-foot,.ws-wrap,
   .btn,.seg,.search-wrap,.client-filter,#railProps,
   .kb-overlay,.metrics .metric-sub,.page-desc,.onboard,.sample-ban{display:none!important}
   .shell{display:block!important}
@@ -1928,6 +1945,9 @@ label.f{font-size:13px}
 .ji-row{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;padding:9px 0;border-top:1px solid var(--rule);font-size:13.5px}
 .ji-row dt{color:var(--fg2)}
 .ji-row dd{margin:0;color:var(--fg);overflow-wrap:anywhere}
+.who-ed{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.who-ed select{min-height:36px;max-width:100%;padding:6px 30px 6px 10px;font-size:13.5px}
+.ji-sub{font-size:12.5px;color:var(--fg2)}
 .job-row[data-job-info]{cursor:pointer}
 .job-row[data-job-info]:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 .ev .ebody{display:flex;flex-direction:column;min-width:0}
@@ -2180,7 +2200,7 @@ function deriveJobs(p,events){
 const CLEAN_PATH=location.pathname.replace(/\/+$/,"")||"/";
 const URL_PARAMS=new URLSearchParams(location.search);
 let DB=null, props=[], shares=[], cleaners=[],
-    completions={}, starts={}, firebaseCfg=null, verifyResult=null,
+    completions={}, starts={}, assignments={}, firebaseCfg=null, verifyResult=null,
     preflight=null, preflightTesting=false, qsBusy=false, qsLink="", photoModal=null, jobInfo=null,
     backupsList=null, backupsLoading=false,
     integ=null, integLoading=false, integError="", integSecret="",
@@ -2283,7 +2303,11 @@ function matchCleaner(nm){
   return {c:null,how:near.length?"ambiguous":"unknown",options:near.map(c=>c.name)};
 }
 const cleanerByName=(nm)=>!nm?null:activeCleaners().find(c=>cleanNm(c.name)===cleanNm(nm))||null;
-const jobsAll=()=>activeProps().filter(p=>!p.paused).flatMap(p=>deriveJobs(p,parseFeed(p.ics)).map(j=>({...j,client:p.client||""})))
+/* A cleaner picked for one clean (in its details) wins over the property's usual cleaner. */
+const jobsAll=()=>activeProps().filter(p=>!p.paused).flatMap(p=>deriveJobs(p,parseFeed(p.ics)).map(j=>{
+    const picked=Object.hasOwn(assignments,j.id);
+    return {...j,client:p.client||"",who:picked?assignments[j.id]:j.who,picked};
+  }))
   .sort((a,b)=>a.date.localeCompare(b.date)||a.from.localeCompare(b.from));
 const jobsShown=()=>{
   const q=S.q.trim().toLowerCase();
@@ -2661,6 +2685,7 @@ function pageSchedule(){
   /* Three boxes: today, the week, and same-day turns (a button that filters
      the list). Cleans with no cleaner get one line under them instead of a
      fourth box, since they are the one thing to fix. */
+  h+=needsYouHtml(unassigned);
   const nextWhen=nextJob?(()=>{const w=dayTitle(nextJob.date).w;return w==="Today"||w==="Tomorrow"?w.toLowerCase():dowS(nextJob.date)+", "+md(nextJob.date)})():"";
   h+=`<div class="metrics metrics-3">
     <div class="metric">
@@ -2679,24 +2704,6 @@ function pageSchedule(){
       <div class="metric-sub">${sameDayAll.length?(S.urgency==="sameday"?"Showing only these · Clear":"Show them ›"):"None ahead"}</div>
     </button>
   </div>`;
-  if(unassigned.length||S.unassigned){
-    h+=`<div class="callout unassigned-line">
-      <span><b>${unassigned.length} clean${unassigned.length===1?"":"s"} without a cleaner.</b> No one gets an alert for ${unassigned.length===1?"it":"them"} until you pick one.</span>
-      <span class="callout-act"><button type="button" class="btn subtle sm" id="mUnassigned" aria-pressed="${S.unassigned}">${S.unassigned?"Show all":"Show them"}</button></span>
-    </div>`;
-  }
-
-  h+=overlapHtml();
-  h+=blockAskHtml();
-
-  // Booking change callout
-  const n=changes();
-  if(n){
-    h+=`<div class="callout hot">
-      <span><b>${n} booking change${n>1?"s":""} detected</b> — a stay was added or cancelled since you last checked.</span>
-      <span class="callout-act"><button class="btn subtle sm" id="seen">Mark as seen</button></span>
-    </div>`;
-  }
 
   // Database View Toolbar
   const [Y,M]=S.month.split("-").map(Number);
@@ -4477,7 +4484,7 @@ function mapDoors(doors){
   return (doors||[]).map(d=>({
     id:d.id,name:d.name,client:d.client||"",who:d.cleaner||d.who||"",minutes:d.minutes||120,
     checkoutTime:d.checkout||"11:00",checkinTime:d.checkin||"15:00",
-    ics:d.ics||"",failures:d.failures||0,linen:d.linen||null,paused:!!d.paused,
+    ics:d.ics||"",failures:d.failures||0,lastOk:d.lastOk||null,linen:d.linen||null,paused:!!d.paused,
     address:d.address||"",access:d.access||"",checklist:d.checklist||null,links:d.links||[],overlaps:d.overlaps||[],
     blocks:d.blocks||{questions:[],answered:[]},guests:d.guestCounts||{}
   }));
@@ -4512,6 +4519,7 @@ async function loadServer(){
   cleaners=s.cleaners||[];
   completions=s.completions||{};
   starts=s.starts||{};
+  assignments=s.assignments||{};
   notifyState=s.notifications||notifyState;
   if(!msg.nrule && s.notifications) form.replyTo=s.notifications.replyTo||"";
   return s;
@@ -4562,9 +4570,10 @@ const stayTxt=(a,b)=>{const n=dd(a,b);return `${ndate(a)} – ${ndate(b)} · ${n
 /* Two guest stays at one property on the same nights: almost always a double
    booking across sites, before Airbnb and Vrbo synced. The host fixes it on the
    sites; we only point it out. */
-function overlapHtml(){
-  const os=activeProps().filter(p=>!p.paused&&!S.off.has(p.id))
-    .flatMap(p=>(p.overlaps||[]).map(o=>({...o,p})));
+const overlapsAll=()=>activeProps().filter(p=>!p.paused&&!S.off.has(p.id))
+  .flatMap(p=>(p.overlaps||[]).map(o=>({...o,p})));
+function overlapRows(){
+  const os=overlapsAll();
   if(!os.length) return "";
   const site=x=>x.source&&x.source!=="Calendar"?esc(x.source):"";
   const stay=x=>`${site(x)?site(x)+" stay":"Stay"} ${esc(ndate(x.firstNight))} – ${esc(ndate(x.checkout))}`;
@@ -4574,20 +4583,16 @@ function overlapHtml(){
         ${can?`<button type="button" class="btn subtle sm" data-ov-ok="${esc(o.p.id)}|${esc(o.key)}">It's one guest</button>`:""}</span>`
     : `<span class="ov-row"><span><b>${esc(o.p.name)}</b>: ${stay(o.a)} and ${stay(o.b)}</span>
         ${can?`<button type="button" class="btn subtle sm" data-ov-ok="${esc(o.p.id)}|${esc(o.key)}">Sorted, hide this</button>`:""}</span>`;
-  return `<div class="callout hot overlap-line">
-    <span><b>${os.length===1?"Possible double booking.":`${os.length} possible double bookings.`}</b> These guest stays are on the same nights. Check both sites and cancel or move one.
-      ${os.slice(0,3).map(row).join("")}${os.length>3?`<span class="ov-row">and ${os.length-3} more</span>`:""}</span>
-  </div>`;
+  return `<div class="overlap-line">${os.map(row).join("")}</div>`;
 }
-function blockAskHtml(){
-  if(!srv||!canWrite()) return "";
-  const qs=activeProps().filter(p=>!p.paused&&!S.off.has(p.id))
-    .flatMap(p=>(p.blocks?.questions||[]).map(q=>({...q,p}))).sort((a,b)=>a.firstNight.localeCompare(b.firstNight));
+const blockQsAll=()=>!srv||!canWrite()?[]:activeProps().filter(p=>!p.paused&&!S.off.has(p.id))
+  .flatMap(p=>(p.blocks?.questions||[]).map(q=>({...q,p}))).sort((a,b)=>a.firstNight.localeCompare(b.firstNight));
+function blockAskRows(){
+  const qs=blockQsAll();
   if(!qs.length) return "";
   const shown=blockAskAll?qs:qs.slice(0,3);
-  return `<div class="callout block-ask">
-    <div class="ba-hd"><b>${qs.length===1?"Is this blocked stay a guest, or yours?":`Are these ${qs.length} blocked stays guests, or yours?`}</b>
-      <span>Airbnb shows guests who booked on Vrbo or another site as “Not available”, the same as your own blocks. Tell us which these are so every guest gets a clean.</span></div>
+  return `<div class="block-ask">
+    <p class="need-help">Airbnb shows guests who booked on Vrbo or another site as “Not available”, the same as your own blocks. Tell us which these are so every guest gets a clean.</p>
     ${shown.map(q=>`<div class="ba-row">
       <span class="ba-what"><b>${esc(q.p.name)}</b> <span>${esc(stayTxt(q.firstNight,q.checkout))}</span></span>
       <span class="ba-act">
@@ -4596,6 +4601,54 @@ function blockAskHtml(){
       </span></div>`).join("")}
     <div class="ba-foot">${qs.length>3?`<button type="button" class="link-btn" id="blockAskAll">${blockAskAll?"Show fewer":`Show all ${qs.length}`}</button> · `:""}Has this property got a Vrbo listing? <button type="button" class="link-btn" data-go="props">Add its link</button> and Turn Board matches these for you.</div>
   </div>`;
+}
+/* "Needs you": everything on the schedule that waits on the host, in one box,
+   one line each, so a phone's first screen isn't a stack of warnings. Lines
+   with detail (double bookings, blocked stays) open with Review. */
+let needOpen={};
+const lastLoaded=iso=>{const x=new Date(iso), day=isNaN(x)?"":x.toLocaleDateString("en-CA");
+  return day===TODAY?`today at ${fmtClock(iso)}`:ndate(day||String(iso).slice(0,10));};
+function changeTxt(c){
+  const stay=c.firstNight&&c.checkout?stayTxt(c.firstNight,c.checkout):"";
+  if(c.type==="added") return `${esc(c.door)}: new stay ${esc(stay)}`;
+  if(c.type==="changed") return `${esc(c.door)}: stay moved to ${esc(stay)}`;
+  return `${esc(c.door)}: a stay was cancelled`;
+}
+function needsYouHtml(unassigned){
+  const items=[];
+  const os=overlapsAll(), qs=blockQsAll(), n=changes();
+  const failing=activeProps().filter(p=>!p.paused&&p.failures>=2);
+  if(os.length) items.push({key:"ov",hot:true,
+    text:`<b>${os.length===1?"Possible double booking.":`${os.length} possible double bookings.`}</b> Two guest stays are on the same nights. Check both sites and cancel or move one.`,
+    detail:overlapRows()});
+  if(unassigned.length||S.unassigned) items.push({key:"un",
+    text:unassigned.length?`<b>${unassigned.length} clean${unassigned.length===1?"":"s"} without a cleaner.</b> No one gets an alert until you pick one.`:`<b>Every clean has a cleaner.</b>`,
+    act:`<button type="button" class="btn subtle sm" id="mUnassigned" aria-pressed="${S.unassigned}">${S.unassigned?"Show all":"Show them"}</button>`});
+  if(qs.length) items.push({key:"ba",
+    text:`<b>${qs.length===1?"1 blocked stay to sort.":`${qs.length} blocked stays to sort.`}</b> Is it a guest from another site, or your own block?`,
+    detail:blockAskRows()});
+  for(const p of failing) items.push({key:"f-"+p.id,hot:true,
+    text:`<b>${esc(p.name)}'s calendar isn't loading.</b> ${p.lastOk?`Last loaded ${esc(lastLoaded(p.lastOk))}.`:"It hasn't loaded yet."} New bookings won't show until it does.`,
+    act:`<button type="button" class="btn subtle sm" data-go="props">Check it</button>`});
+  if(n){
+    const list=srv?srvChanges.slice(0,3).map(c=>`<span class="need-sub">${changeTxt(c)}</span>`).join(""):"";
+    items.push({key:"ch",
+      text:`<b>${n} booking change${n>1?"s":""}</b> since you last looked.${list}${srv&&n>3?`<span class="need-sub">and ${n-3} more</span>`:""}`,
+      act:`<button class="btn subtle sm" id="seen">Mark as seen</button>`});
+  }
+  if(!items.length) return "";
+  const one=items.length===1;
+  return `<section class="needs${items.some(i=>i.hot)?" hot":""}" aria-labelledby="needsHd">
+    <h2 class="needs-hd" id="needsHd">Needs you <span class="needs-ct">${items.length}</span></h2>
+    ${items.map(i=>{
+      const open=i.detail&&(one||needOpen[i.key]);
+      return `<div class="need${i.hot?" hot":""}">
+        <div class="need-row"><span class="need-txt">${i.text}</span>
+          <span class="need-act">${i.act||""}${i.detail&&!one?`<button type="button" class="btn subtle sm" data-need="${i.key}" aria-expanded="${!!open}">${open?"Hide":"Review"}</button>`:""}</span></div>
+        ${open?`<div class="need-detail">${i.detail}</div>`:""}
+      </div>`;
+    }).join("")}
+  </section>`;
 }
 /* On the property form: the blocked stays the host has answered, to change. */
 function blockAnsweredHtml(editP){
@@ -4616,6 +4669,19 @@ async function answerBlock(id,key,kind){
 /* ===== One clean's details ===== */
 const gN=n=>`${n} guest${n===1?"":"s"}`;
 const guestEditable=()=>srv&&canWrite();
+/* In a clean's details: pick who cleans this one, from the saved cleaners. */
+function whoEd(j,p,comp){
+  const usual=p.who||"";
+  const plain=j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`;
+  if(!srv||!canWrite()||comp||j.date<TODAY||!cleaners.length) return plain+(j.picked?` <span class="ji-sub">just this clean</span>`:"");
+  const names=cleaners.map(c=>c.name);
+  if(j.who&&!names.some(n=>n.toLowerCase()===j.who.toLowerCase())) names.unshift(j.who);
+  const opt=(v,label)=>`<option value="${esc(v)}"${(j.who||"").toLowerCase()===v.toLowerCase()?" selected":""}>${esc(label)}</option>`;
+  return `<span class="who-ed"><select data-assign="${esc(j.id)}" aria-label="Who cleans this one">
+      ${names.map(n=>opt(n,n+(usual&&n.toLowerCase()===usual.toLowerCase()?" (usual)":""))).join("")}
+      ${opt("","No cleaner")}
+    </select>${j.picked?`<span class="ji-sub">Just this clean. ${usual?esc(usual)+" keeps the rest.":""}</span>`:""}</span>`;
+}
 /* A stay's guest count: a number box for the host, plain text otherwise. */
 function guestEd(doorId,key,n,which){
   if(!key) return "";
@@ -4648,7 +4714,7 @@ function jobInfoHtml(){
         ${j.marked?row("Booked",`On another site. You marked this blocked stay as a guest. ${canWrite()?`<button type="button" class="link-btn" data-block="${esc(j.doorId)}|${esc(j.stayFrom+"_"+j.date)}|owner" data-close-info="1">It's my own block</button>`:""}`):""}
         ${row("Guests",guestEd(j.doorId,j.stayFrom&&j.stayFrom+"_"+j.date,j.guests,"leaving"))}
         ${j.next&&j.nextOut?row("Next guests",guestEd(j.doorId,j.next+"_"+j.nextOut,j.nextGuests,"next")):""}
-        ${row("Cleaner",j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`)}
+        ${row("Cleaner",whoEd(j,p,comp))}
         ${row("Takes about",esc(dur(j.minutes)))}
         ${row("Address",p.address?esc(p.address):"")}
         ${row("Getting in",p.access?esc(p.access):"")}
@@ -5055,6 +5121,7 @@ function wire(){
     await refresh();
   });
   on("#blockAskAll",()=>{ blockAskAll=!blockAskAll; render() });
+  on("[data-need]",n=>{ needOpen[n.dataset.need]=!needOpen[n.dataset.need]; render() });
   on("#exportCsv",()=>exportCSV());
   on("#printSched",()=>printSchedule());
   const saveGuests=async n=>{
@@ -5070,6 +5137,16 @@ function wire(){
     await refresh();
   };
   on("[data-gc]",saveGuests);
+  on("[data-assign]",async n=>{
+    const jobId=n.dataset.assign, who=n.value;
+    n.disabled=true;
+    try{
+      const r=await api("/api/setup/turnover/assign",{jobId,who});
+      assignments=r.assignments||{};
+      toast(who?`${who} will clean this one. Send them an alert from the schedule so they know.`:"No cleaner on this one now");
+    }catch(e){ toast(e.message,{error:true}) }
+    await refresh();
+  },"change");
   on("[data-gc-in]",(n,e)=>{ if(e.key==="Enter"){ e.preventDefault(); saveGuests(n) } },"keydown");
   document.querySelectorAll("[data-job-info]").forEach(r=>{
     const open=e=>{ const hit=e.target.closest("button,a,select,input,textarea,label"); if(hit&&r.contains(hit)) return;
@@ -5607,7 +5684,7 @@ function wire(){
     try{
       await api("/api/account/delete",{password,confirmText});
       authToken=null; currentUser=null; workspaceInfo=null; workspacesList=[]; teamState={members:[],invites:[]};
-      props=[]; shares=[]; cleaners=[]; completions={}; starts={}; backupsList=null; integ=null; integSecret="";
+      props=[]; shares=[]; cleaners=[]; completions={}; starts={}; assignments={}; backupsList=null; integ=null; integSecret="";
       form.delPw=""; form.delConfirm="";
       needLogin=true; authView="landing"; msg={};
       try{ history.replaceState(null,"","/") }catch{}
