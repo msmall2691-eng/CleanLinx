@@ -382,6 +382,9 @@ const cleanName = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().replace(/\.
 const sameName = (a, b) => !!cleanName(a) && cleanName(a) === cleanName(b);
 /* Whether a property is this cleaner's, matched the way the cleaner page lists it. */
 const cleansDoor = (door, c) => !!door && !!c && (sameName(door.cleaner, c.name) || sameName(door.who, c.name));
+/* The property's usual cleaner, or a cleaner picked for one of its cleans. */
+const worksDoor = (ctx, door, c) => cleansDoor(door, c)
+  || (!!door && !!c && jobsFor(door, null, ctx).some(j => j.picked && sameName(j.who, c.name)));
 
 /* ---------- polling & jobs (tenant-scoped) ---------- */
 /* A property's other calendar links (Vrbo, Booking.com, direct), besides door.ical. */
@@ -574,8 +577,13 @@ function jobsFor(door, stIn, ctx = singleCtx) {
   const linenPick = L && L.status === 'offsite' ? (L.where || 'the laundromat') : null;
   const linenStuck = !!(L && L.status === 'dirtyout');
   const tz = door.timezone || ctx?.config?.timezone || 'America/New_York';
+  /* A cleaner picked for one clean on the schedule wins over the property's
+     usual cleaner. "" there means that clean has no cleaner. */
+  const picked = ctx?.config?.assignments || {};
   return jobs.map(j => ({
-    id: j.id, doorId: door.id, door: door.name, client: door.client || '', who: door.cleaner || door.who || '',
+    id: j.id, doorId: door.id, door: door.name, client: door.client || '',
+    who: Object.hasOwn(picked, j.id) ? picked[j.id] : (door.cleaner || door.who || ''),
+    picked: Object.hasOwn(picked, j.id),
     date: j.date, kind: j.kind, slack: j.slackDays, next: j.nextArrival, blocked: j.blockedAfter, source: j.source || '', marked: !!j.marked,
     minutes: j.minutes, from: j.windowStart, to: j.windowEnd, uid: j.uid,
     guests: guestCount(door, j.stayFrom, j.date), nextGuests: guestCount(door, j.nextArrival, j.nextCheckout),
@@ -2288,6 +2296,7 @@ const server = createServer(async (req, res) => {
         timezoneSet: tzSettled(ctx),
         completions: withoutPhotos(ctx.store.completions),
         starts: ctx.store.starts || {},
+        assignments: ctx.config.assignments || {},
         changes: (ctx.store.changes || []).slice(0, 50),
         cleaners: (ctx.config.cleaners || []).map(c => ({
           name: c.name,
@@ -2718,6 +2727,31 @@ const server = createServer(async (req, res) => {
         ctx.saveConfig();
         return json(res, 200, { ok: true, key, count: raw || null, guestCounts: door.guestCounts || {} });
       }
+      /* One clean's cleaner, picked on the schedule: {jobId, who}. who is a saved
+         cleaner's name, or "" for no cleaner. Picking the property's usual
+         cleaner again clears the one-off pick. */
+      if (part === 'turnover/assign' && req.method === 'POST') {
+        const b = await readBody(req);
+        const jobId = String(b.jobId || '').slice(0, 160);
+        const job = allJobs(ctx).find(j => j.id === jobId);
+        if (!job || job.date < today(ctx)) return json(res, 404, { error: 'That clean is no longer on the schedule.' });
+        const door = (ctx.config.doors || []).find(d => d.id === job.doorId);
+        const name = String(b.who || '').trim();
+        const match = name ? (ctx.config.cleaners || []).find(c => sameName(c.name, name)) : null;
+        if (name && !match) return json(res, 400, { error: 'Pick one of your saved cleaners.' });
+        const who = match ? match.name : '';
+        const usual = door ? (door.cleaner || door.who || '') : '';
+        const picked = { ...(ctx.config.assignments || {}) };
+        if (who === usual || (who && sameName(who, usual))) delete picked[jobId]; else picked[jobId] = who;
+        // Forget picks for cleans that are over or have left the calendars.
+        // Paused properties keep theirs, so they come back intact.
+        const from = today(ctx);
+        const live = new Set((ctx.config.doors || []).flatMap(d => jobsFor(d, null, ctx)).filter(j => j.date >= from).map(j => j.id));
+        for (const id of Object.keys(picked)) if (!live.has(id)) delete picked[id];
+        ctx.config.assignments = Object.keys(picked).length ? picked : undefined;
+        ctx.saveConfig();
+        return json(res, 200, { ok: true, jobId, who, assignments: ctx.config.assignments || {} });
+      }
       if (part === 'property/delete' && req.method === 'POST') {
         const b = await readBody(req);
         ctx.config.doors ||= [];
@@ -2836,6 +2870,9 @@ const server = createServer(async (req, res) => {
         const b = await readBody(req);
         ctx.config.cleaners = (ctx.config.cleaners || []).filter(c => c.name !== b.name);
         for (const d of (ctx.config.doors || [])) { if (d.cleaner === b.name) d.cleaner = ''; if (sameName(d.who, b.name)) d.who = ''; }
+        // Cleans picked for this cleaner go back to the property's usual cleaner.
+        const picks = ctx.config.assignments || {};
+        for (const k of Object.keys(picks)) if (sameName(picks[k], b.name)) delete picks[k];
         ctx.saveConfig();
         return json(res, 200, { ok: true });
       }
@@ -3084,7 +3121,7 @@ const server = createServer(async (req, res) => {
         return json(res, 200, { cleaner: { name: c.name }, today: today(ctx), sms, calendarPath: `/c/${c.token}.ics`,
           branding: { workspaceName: b.workspaceName, accentColor: b.accentColor },
           jobs,
-          doors: (ctx.config.doors || []).filter(d => sameName(d.cleaner || d.who, c.name) && !pausedDoorIds(ctx).has(d.id))
+          doors: (ctx.config.doors || []).filter(d => (sameName(d.cleaner || d.who, c.name) || jobs.some(j => j.doorId === d.id)) && !pausedDoorIds(ctx).has(d.id))
             .map(d => ({
               id: d.id,
               name: d.name,
@@ -3146,7 +3183,7 @@ const server = createServer(async (req, res) => {
         const b = await readBody(req);
         const door = resolveDoor(ctx, b.doorId);
         if (!door) return json(res, 404, { error: 'unknown door' });
-        if (!cleansDoor(door, c)) return json(res, 403, { error: 'not your door' });
+        if (!worksDoor(ctx, door, c)) return json(res, 403, { error: 'not your door' });
         const status = normaliseStatus(b.status);
         if (!status) return json(res, 400, { error: 'bad status', accepted: LINEN_STATUSES });
         return json(res, 200, { ok: true, linen: setLinen(ctx, door, { ...b, status, by: c.name, via: 'phone' }) });
@@ -3157,7 +3194,7 @@ const server = createServer(async (req, res) => {
         const b = await readBody(req);
         const door = resolveDoor(ctx, b.doorId);
         if (!door) return json(res, 404, { error: 'unknown door' });
-        if (!cleansDoor(door, c)) return json(res, 403, { error: 'not your door' });
+        if (!worksDoor(ctx, door, c)) return json(res, 403, { error: 'not your door' });
         const jobId = String(b.jobId || '').trim().slice(0, 120);
         if (!jobId) return json(res, 400, { error: 'Missing turnover job ID.' });
         ctx.store.starts ||= {};
@@ -3186,7 +3223,7 @@ const server = createServer(async (req, res) => {
         const b = await readBody(req);
         const door = resolveDoor(ctx, b.doorId);
         if (!door) return json(res, 404, { error: 'unknown door' });
-        if (!cleansDoor(door, c)) return json(res, 403, { error: 'not your door' });
+        if (!worksDoor(ctx, door, c)) return json(res, 403, { error: 'not your door' });
         const jobId = String(b.jobId || '').trim().slice(0, 120);
         if (!jobId) return json(res, 400, { error: 'Missing turnover job ID.' });
         ctx.store.completions ||= {};

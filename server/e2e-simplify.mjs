@@ -33,7 +33,8 @@ const PW = 'simplify-pw-512';
 const PORT = 8797;
 const B = `http://localhost:${PORT}`;
 const pad = n => String(n).padStart(2, '0');
-const ymd = x => x.getFullYear() + pad(x.getMonth() + 1) + pad(x.getDate());
+// Dates in the server's time zone (TZ below), so "today" matches whatever the clock says here.
+const ymd = x => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(x).replace(/-/g, '');
 const d = n => ymd(new Date(Date.now() + n * 864e5));
 const ev = (a, b, u) => `BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:${a}\r\nDTEND;VALUE=DATE:${b}\r\nUID:${u}\r\nSUMMARY:Reserved\r\nEND:VEVENT`;
 const cal = (...e) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...e, 'END:VCALENDAR'].join('\r\n');
@@ -141,6 +142,37 @@ try {
   t('done note can be switched off', ns.notifications && ns.notifications.hostDone === false);
   await post(`/api/c/${rosa.token}/complete`, body);
   t('no done note when it is off', (await logNow()).filter(x => x.trigger === 'host-done').length === before + 1);
+
+  // One clean can go to another saved cleaner; the rest stay with the usual one.
+  await post('/api/setup/cleaner', { name: 'Jen K.', email: 'jen@example.com', channels: ['email'] }, H);
+  const setupJ = await (await get('/api/setup', H)).json();
+  const jen = setupJ.cleaners.find(c => c.name === 'Jen K.');
+  const st0 = await (await get('/api/state', H)).json();
+  const future = st0.jobs.filter(j => j.doorId === door.id && j.date > cp.today);
+  const pick = future[0];
+  t('there is a later clean to reassign', !!pick, st0.jobs.length + ' jobs');
+  const bad = await post('/api/setup/turnover/assign', { jobId: pick.id, who: 'Nobody Here' }, H);
+  t('an unknown cleaner is refused', bad.status === 400);
+  t('an unknown clean is refused', (await post('/api/setup/turnover/assign', { jobId: 'nope', who: 'Jen K.' }, H)).status === 404);
+  const a1 = await (await post('/api/setup/turnover/assign', { jobId: pick.id, who: 'jen k' }, H)).json();
+  t('a clean can be given to another cleaner', a1.ok && a1.who === 'Jen K.' && a1.assignments[pick.id] === 'Jen K.', JSON.stringify(a1));
+  const st1 = await (await get('/api/state', H)).json();
+  t('that clean shows the new cleaner', st1.jobs.find(j => j.id === pick.id)?.who === 'Jen K.');
+  t('the other cleans keep the usual cleaner', st1.jobs.filter(j => j.doorId === door.id && j.id !== pick.id).every(j => j.who === 'Rosa M.'));
+  const jenPage = await (await get('/api/c/' + jen.token)).json();
+  t("it is on the new cleaner's page", jenPage.jobs.some(j => j.id === pick.id) && jenPage.doors.some(d => d.id === door.id));
+  const rosaPage = await (await get('/api/c/' + rosa.token)).json();
+  t("it left the usual cleaner's page", !rosaPage.jobs.some(j => j.id === pick.id));
+  t('the new cleaner may update linen there', (await post(`/api/c/${jen.token}/linen`, { doorId: door.id, status: 'onsite' })).status === 200);
+  const a2 = await (await post('/api/setup/turnover/assign', { jobId: pick.id, who: 'Rosa M.' }, H)).json();
+  t('picking the usual cleaner again clears the pick', a2.ok && !(pick.id in a2.assignments));
+  await post('/api/setup/turnover/assign', { jobId: pick.id, who: '' }, H);
+  const st2 = await (await get('/api/state', H)).json();
+  t('a clean can be left with no cleaner', st2.jobs.find(j => j.id === pick.id)?.who === '');
+  await post('/api/setup/turnover/assign', { jobId: pick.id, who: 'Jen K.' }, H);
+  await post('/api/setup/cleaner/delete', { name: 'Jen K.' }, H);
+  const st3 = await (await get('/api/state', H)).json();
+  t('removing a cleaner hands their picked cleans back', st3.jobs.find(j => j.id === pick.id)?.who === 'Rosa M.');
 
 } finally {
   srv.kill(); feeds.close();
