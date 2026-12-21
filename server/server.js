@@ -12,7 +12,7 @@
    node server/server.js [--port 8787] [--config server/config.json] [--once] [--dry-run] [--hosted]
 */
 import { createServer } from 'node:http';
-import { createHmac, createHash, timingSafeEqual, randomBytes } from 'node:crypto';
+import { createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -787,7 +787,7 @@ function hostSmsEnabledFor(c) {
    or SMS provider is set up sent nothing: the cleaning isn't marked alerted (so it is
    sent once a provider is added) and doesn't count against the month's quota. */
 const delivered = r => r.status === 'sent' || (r.status === 'preview' && !r.unconfigured);
-async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, trigger = 'auto', channels = null, isTest = false, origin = '', force = false, schedule = null, change = null, retrying = false, fetchImpl = fetch } = {}) {
+async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, trigger = 'auto', channels = null, isTest = false, origin = '', force = false, schedule = null, change = null, retrying = false, idempotencyKey: retryKeyIn = '', fetchImpl = fetch } = {}) {
   const settings = notificationSettings(ctx);
   const cleaner = cleanerIn || findCleanerByName(ctx, job.who);
   if (!cleaner) return { ok: false, skipped: true, reason: 'No cleaner profile matched for ' + (job.who || 'this property'), results: [] };
@@ -879,11 +879,12 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
   const ownerEmail = ctx.workspaceOwner?.email || (HOSTED_MODE && tenantMgr && ctx.workspaceId ? tenantMgr.getUserById(ctx.workspaceId)?.email : '') || '';
   const replyTo = settings.replyTo || ownerEmail;
 
-  /* Automatic alerts carry a key made from what they say, so a retry after a timeout
-     isn't delivered twice. Manual sends and tests are always sent. */
+  /* Each automatic alert gets its own key, kept with its retry, so a retry after a
+     timeout (the first send may have gone through) isn't delivered twice. A later alert
+     about the same booking (cancelled, then back) gets a new key, so it is never taken
+     for a repeat. Manual sends and tests carry no key. */
   const idempotencyKey = trigger === 'auto' && !force && !isTest
-    ? 'tb-' + createHash('sha256').update(JSON.stringify([ctx.workspaceId || 'local', cleaner.token || cleaner.name,
-        job.id, job.date, job.from, job.to, change?.type || 'new'])).digest('hex').slice(0, 40)
+    ? (retryKeyIn || 'tb-' + randomBytes(20).toString('hex'))
     : '';
   const dispatched = allowed.length ? await dispatchTurnoverNotification({
     job,
@@ -924,7 +925,8 @@ async function notifyForJob(job, { ctx = singleCtx, cleaner: cleanerIn = null, t
       }
       incrementUsage(ctx, r.channel);
     } else if (!retrying && !isTest && !many && (trigger === 'auto') && isTransientFailure(r)) {
-      queueRetry(ctx, { kind: 'notify', channel: r.channel, job, change, cleaner: cleaner.name, error: r.error || '' });
+      queueRetry(ctx, { kind: 'notify', channel: r.channel, job, change, cleaner: cleaner.name, error: r.error || '',
+        ...(idempotencyKey ? { idempotencyKey } : {}) });
     }
     logNotification(ctx, {
       trigger,
@@ -1026,7 +1028,7 @@ async function processRetries(ctx, { fetchImpl = fetch, nowMs = Date.now() } = {
         if (!job) continue;
         tried++;
         const nr = await notifyForJob(job, { ctx, cleaner, trigger: 'auto', channels: [item.channel],
-          change: item.change || null, retrying: true, fetchImpl });
+          change: item.change || null, retrying: true, idempotencyKey: item.idempotencyKey || '', fetchImpl });
         const r = (nr.results || []).find(x => x.channel === item.channel);
         if (!r || !isTransientFailure(r)) continue;
         if (!/HTTP \d{3}/.test(String(r.error || ''))) down.add(lane);
