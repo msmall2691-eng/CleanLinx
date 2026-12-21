@@ -4,8 +4,14 @@
    check finds a new booking or a cancelled one, Turn Board POSTs a small JSON
    body to it. Each body is signed with the workspace's own secret:
 
-     X-TurnBoard-Event:     cleaning.added | cleaning.cancelled | test
-     X-TurnBoard-Signature: sha256=<hex HMAC-SHA256 of the raw body>
+     X-TurnBoard-Event:        cleaning.added | cleaning.cancelled | test
+     X-TurnBoard-Timestamp:    <unix seconds when it was sent>
+     X-TurnBoard-Signature-V2: t=<timestamp>,v2=<hex HMAC-SHA256 of "<timestamp>.<raw body>">
+     X-TurnBoard-Signature:    sha256=<hex HMAC-SHA256 of the raw body>  (older form, kept so
+                               existing receivers keep working; it doesn't stop a replay)
+
+   A receiver should check V2 and refuse a timestamp more than 5 minutes off its
+   own clock, so a copied delivery can't be sent to it again later.
 
    The URL goes through the same private-network checks as calendar links, must
    be https, and redirects are not followed, so a hook can't be pointed back at
@@ -39,6 +45,10 @@ export async function validateHookUrl(raw, { lookupFn = dnsPromises.lookup } = {
   return { ok: true, url: check.url, addresses: check.addresses };
 }
 
+export function signBodyV2(body, secret, timestamp) {
+  const t = String(Math.floor(Number(timestamp)));
+  return `t=${t},v2=` + createHmac('sha256', String(secret)).update(`${t}.${body}`).digest('hex');
+}
 export function signBody(body, secret) {
   return 'sha256=' + createHmac('sha256', String(secret)).update(body).digest('hex');
 }
@@ -97,7 +107,7 @@ export function maskHookUrl(url) {
   } catch { return '' }
 }
 
-export async function deliverHook(z, payload, { fetchImpl = fetch, lookupFn = dnsPromises.lookup, timeoutMs = 10000 } = {}) {
+export async function deliverHook(z, payload, { fetchImpl = fetch, lookupFn = dnsPromises.lookup, timeoutMs = 10000, nowMs = Date.now() } = {}) {
   const check = await validateHookUrl(z.url, { lookupFn });
   if (!check.ok) return { ok: false, status: 0, error: check.error };
   const body = JSON.stringify(payload);
@@ -105,7 +115,11 @@ export async function deliverHook(z, payload, { fetchImpl = fetch, lookupFn = dn
     'Content-Type': 'application/json',
     'User-Agent': 'turn-board/1.0 (webhook)',
     'X-TurnBoard-Event': payload.event,
-    ...(z.secret ? { 'X-TurnBoard-Signature': signBody(body, z.secret) } : {}),
+    ...(z.secret ? (() => {
+      const ts = Math.floor(nowMs / 1000);
+      return { 'X-TurnBoard-Timestamp': String(ts), 'X-TurnBoard-Signature-V2': signBodyV2(body, z.secret, ts),
+        'X-TurnBoard-Signature': signBody(body, z.secret) };
+    })() : {}),
   };
   try {
     // On the real network, connect only to the addresses just checked (no second DNS

@@ -38,10 +38,16 @@ const ev = (a, b, u) => `BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:${a}\r\nDTEND;VALUE=
 const cal = (...e) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...e, 'END:VCALENDAR'].join('\r\n');
 let feed = cal(ev(d(1), d(3), 's-1'), ev(d(3), d(6), 's-2'), ev(d(8), d(10), 's-3'));
 const feeds = createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/calendar' }); r.end(feed); }).listen(8896);
+// Stand-ins for Resend and Twilio: a server with no provider only previews, and a
+// preview isn't counted as sent.
+const providers = createServer((q, r) => { q.resume(); q.on('end', () => {
+  r.writeHead(200, { 'Content-Type': 'application/json' }); r.end('{"id":"em_1","sid":"SM1"}'); }); }).listen(9591);
 
 const srv = spawn('node', [HERE + 'server.js'], {
   stdio: 'ignore',
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, ADMIN_PASSWORD: PW, SESSION_SECRET: 'setup-secret', TB_TEST_ALLOW_LOOPBACK_ICAL: '1', SQL_HOST: '', TZ: 'America/New_York' },
+  env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, ADMIN_PASSWORD: PW, SESSION_SECRET: 'setup-secret', TB_TEST_ALLOW_LOOPBACK_ICAL: '1', SQL_HOST: '', TZ: 'America/New_York',
+    RESEND_API_KEY: 're_test', NOTIFY_EMAIL_FROM: 'alerts@turnboard.example.com', RESEND_API_URL: 'http://127.0.0.1:9591/emails',
+    TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 'tw', TWILIO_FROM_NUMBER: '+15550009999', TWILIO_API_BASE: 'http://127.0.0.1:9591' },
 });
 for (let i = 0; i < 60; i++) { try { if ((await fetch(B + '/api/state')).ok) break; } catch {} await new Promise(r => setTimeout(r, 200)); }
 const get = (p, h = {}) => fetch(B + p, { headers: h });
@@ -62,7 +68,7 @@ try {
   t('the host is told who it went to', /Rosa M\./.test(p1.cleaner?.note || ''));
   let l = await log();
   t('Rosa gets one schedule message, not one per booking', l.length === 1 && l[0].kind === 'schedule' && l[0].cleaner === 'Rosa M.', `got ${l.length}`);
-  t('the host sees that the schedule went out', /already booked/.test(p1.introNote || ''), p1.introNote);
+  t('the host sees that the schedule went out', /was sent the .* already booked/.test(p1.introNote || ''), p1.introNote);
 
   // Two saved cleaners fit: no guess, and the host is told.
   const p2 = await (await post('/api/setup/property', { name: 'Dune House', ical: 'http://localhost:8896/b.ics', who: 'Ade', cleaner: 'Ade', minutes: 120 }, H)).json();
@@ -152,6 +158,7 @@ try {
   } finally {
     srv2.kill();
     feeds.close();
+    providers.close();
   }
 }
 console.log(`\n${fail === 0 ? 'ALL SETUP CHECKS PASSED' : fail + ' CHECK(S) FAILED'}\n`);

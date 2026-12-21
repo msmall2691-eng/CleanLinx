@@ -436,7 +436,9 @@ export function formatEmailVerificationEmail({ name = '', verifyUrl }) {
   return { subject, text, html };
 }
 
-export async function sendEmail({ to, subject, text, html, replyTo = '' }, { env = process.env, fetchImpl = fetch, dryRun = false } = {}) {
+/* idempotencyKey: the same key for the same alert, so a send retried after a timeout
+   (the first may have gone through) isn't delivered twice. Resend keeps keys for 24 hours. */
+export async function sendEmail({ to, subject, text, html, replyTo = '' }, { env = process.env, fetchImpl = fetch, dryRun = false, idempotencyKey = '' } = {}) {
   if (!isValidEmail(to)) return { ok: false, status: 'failed', error: 'Invalid recipient email address.' };
   const cleanReplyTo = isValidEmail(replyTo) ? String(replyTo).trim() : '';
   const st = providerStatus(env);
@@ -444,6 +446,8 @@ export async function sendEmail({ to, subject, text, html, replyTo = '' }, { env
     return {
       ok: true,
       status: 'preview',
+      // Nothing was sent: without a provider this is only a preview, not an alert delivered.
+      ...(st.emailConfigured ? {} : { unconfigured: true }),
       provider: st.emailProvider || 'none',
       replyTo: cleanReplyTo || null,
       note: st.emailConfigured
@@ -463,6 +467,7 @@ export async function sendEmail({ to, subject, text, html, replyTo = '' }, { env
         headers: {
           Authorization: `Bearer ${env.RESEND_API_KEY.trim()}`,
           'Content-Type': 'application/json',
+          ...(idempotencyKey ? { 'Idempotency-Key': String(idempotencyKey).slice(0, 256) } : {}),
         },
         body: JSON.stringify(bodyObj),
         signal: AbortSignal.timeout(15000),
@@ -521,6 +526,7 @@ export async function sendSms({ to, body }, { env = process.env, fetchImpl = fet
     return {
       ok: true,
       status: 'preview',
+      ...(st.smsConfigured ? {} : { unconfigured: true }),
       provider: st.smsProvider || 'none',
       note: st.smsConfigured
         ? 'Dry run'
@@ -544,9 +550,15 @@ export async function sendSms({ to, body }, { env = process.env, fetchImpl = fet
       signal: AbortSignal.timeout(15000),
     });
     const text = await r.text();
-    if (!r.ok) return { ok: false, status: 'failed', provider: 'twilio', error: `Twilio HTTP ${r.status}: ${text.slice(0, 200)}` };
     let parsed = {};
     try { parsed = JSON.parse(text); } catch {}
+    // 21610: the number replied STOP to this sender. Twilio won't deliver until they reply
+    // START, so it's an opt-out to record, not a failure to retry.
+    if (!r.ok && Number(parsed?.code) === 21610) {
+      return { ok: false, status: 'blocked', provider: 'twilio', optedOut: true,
+        error: 'Recipient opted out of SMS notifications (replied STOP).' };
+    }
+    if (!r.ok) return { ok: false, status: 'failed', provider: 'twilio', error: `Twilio HTTP ${r.status}: ${text.slice(0, 200)}` };
     return { ok: true, status: 'sent', provider: 'twilio', externalId: parsed.sid || null };
   } catch (err) {
     return { ok: false, status: 'failed', provider: 'twilio', error: String(err.message || err) };
@@ -568,6 +580,7 @@ export async function dispatchTurnoverNotification({
   fetchImpl = fetch,
   dryRun = false,
   isPhoneOptedOut = null,
+  idempotencyKey = '',
 }) {
   const many = Array.isArray(schedule) && schedule.length ? schedule : null;
   const wanted = channels
@@ -586,7 +599,8 @@ export async function dispatchTurnoverNotification({
         : many
         ? formatScheduleEmail(many, { cleanerName: cleaner.name, cleanerUrl, workspaceName })
         : formatTurnoverEmail(job, { cleanerName: cleaner.name, cleanerUrl, includeLinenNotes, isTest, workspaceName });
-      const res = await sendEmail({ to: cleaner.email, replyTo, ...msg }, { env, fetchImpl, dryRun });
+      const res = await sendEmail({ to: cleaner.email, replyTo, ...msg }, { env, fetchImpl, dryRun,
+        idempotencyKey: idempotencyKey ? `${idempotencyKey}:email` : '' });
       results.push({
         channel: 'email',
         to: cleaner.email,

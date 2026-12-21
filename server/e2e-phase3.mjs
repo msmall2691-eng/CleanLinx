@@ -312,6 +312,10 @@ try {
     'Viewer gets no cleaner links, cleaner tokens or webhook path', JSON.stringify(viewerCleaners));
   const aliceSetup = await req('/api/setup', { cookie: aliceCookie });
   ok((aliceSetup.json.cleaners || []).every(c => c.link && c.token), 'Owner still gets cleaner links');
+  // Calendar links let anyone read the bookings: a viewer doesn't get them from /api/setup either.
+  ok((carolSetup.json?.properties || []).length > 0 && carolSetup.json.properties.every(p => !p.ical && !p.icalExtra),
+    'Viewer gets no calendar links from /api/setup', JSON.stringify(carolSetup.json?.properties?.map(p => p.ical)));
+  ok((aliceSetup.json.properties || []).every(p => p.ical), 'Owner still gets calendar links');
 
   // Alice changes Carol role, revokes Dave invite, and removes Carol
   const carolId = sCarol.json.user.id;
@@ -322,6 +326,17 @@ try {
 
   const carolSwBack = await req('/api/team/switch', { method: 'POST', cookie: carolCookie, body: { workspaceId: sAlice.json.user.id } });
   ok(carolSwBack.status === 403, 'Removed member cannot switch back to Alice workspace', carolSwBack.status);
+
+  // Signing out ends the session itself, not just the browser's cookie: a copy of it stops working.
+  const carolMeBefore = await req('/api/me', { cookie: carolCookie });
+  const carolOut = await req('/api/logout', { method: 'POST', cookie: carolCookie, body: {} });
+  const carolMeAfter = await req('/api/me', { cookie: carolCookie });
+  const carolBearer = await req('/api/me', { headers: { Authorization: 'Bearer ' + carolCookie.split('=')[1] } });
+  ok(carolMeBefore.status === 200 && carolOut.status === 200 && carolMeAfter.status === 401 && carolBearer.status === 401,
+    'After logout the old session cookie and bearer token are refused', `${carolMeBefore.status}/${carolOut.status}/${carolMeAfter.status}/${carolBearer.status}`);
+  const carolBack = await req('/api/login', { method: 'POST', body: { email: 'carol@example.com', password: 'carolpassword123' } });
+  ok(carolBack.status === 200 && (await req('/api/me', { cookie: carolBack.sessionCookie })).status === 200,
+    'Signing in again after logout works', carolBack.status);
 
   // Bob switches back to his own personal Free workspace
   const bobSw = await req('/api/team/switch', { method: 'POST', cookie: bobCookie, body: { workspaceId: sBob.json.user.id } });
