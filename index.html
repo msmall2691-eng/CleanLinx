@@ -38,7 +38,7 @@
   --rule-strong:#dcdcd9;
   --fg:#37352f;
   --fg2:#6b6a66;
-  --fg3:#9b9a97;
+  --fg3:#72716d;
   --ac:#2563eb;
   --ac-hover:#1d4ed8;
   --ac-ink:#ffffff;
@@ -72,7 +72,7 @@
   --rule-strong:#3c3c3c;
   --fg:#e8e8e6;
   --fg2:#a1a09c;
-  --fg3:#73726e;
+  --fg3:#8a8984;
   --ac:#5b8cff;
   --ac-hover:#7aa2ff;
   --ac-ink:#06101f;
@@ -934,7 +934,7 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 }
 .auth-tab{
   border:0;background:transparent;padding:9px 0;flex:1;
-  font-size:13.5px;font-weight:600;color:var(--fg3);
+  font-size:13.5px;font-weight:600;color:var(--fg2);
   cursor:pointer;border-radius:8px;
   transition:all .2s var(--ease);text-align:center;
 }
@@ -1145,6 +1145,13 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   .auth-transition{animation:none!important}
   .land-canvas{animation:none!important;background:#f5f5f3!important}
   .auth-canvas{animation:none!important;background:#f5f5f3!important}
+  :root[data-theme="dark"] .land-canvas,:root[data-theme="dark"] .auth-canvas{background:#191919!important}
+}
+/* tablets and small laptops: Export, Print and Sync show just their icons so the page name has room */
+@media (min-width:761px) and (max-width:1100px){
+  .shell .topbar-right .btn.ghost>span,.shell .topbar-right #syncNow>span{display:none}
+  /* the board name is already in the sidebar, so the top bar just names the page */
+  .shell .crumbs:not(.public) .root,.shell .crumbs:not(.public) .sep{display:none}
 }
 /* === Screen-reader only utility === */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -1169,7 +1176,7 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land-illus-board{overflow:hidden}
 .land-illus-bar{display:flex;align-items:center;gap:6px;padding:10px 16px;border-bottom:1px solid var(--rule);background:#fafaf8}
 .land-illus-bar i{width:8px;height:8px;border-radius:50%;background:var(--rule-strong)}
-.land-illus-bar span{margin-left:8px;font-size:12px;color:var(--fg3);font-weight:500}
+.land-illus-bar span{margin-left:8px;font-size:12px;color:#6b6a66;font-weight:500}
 .land-illus-row{display:grid;grid-template-columns:72px 1fr 1fr auto;gap:14px;align-items:center;padding:14px 22px;border-top:1px solid var(--rule);font-size:13.5px}
 .land-illus-row:first-of-type{border-top:0}
 .land-illus-date{font-weight:700;color:var(--fg);font-size:13px}
@@ -1263,7 +1270,7 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   box-shadow:0 1px 2px rgba(15,23,42,.05),0 24px 60px -28px rgba(15,23,42,.28)}
 .land-video-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--rule);background:var(--sunk)}
 .land-video-bar i{width:9px;height:9px;border-radius:50%;background:var(--rule-strong)}
-.land-video-bar span{margin-left:10px;font-size:12px;color:var(--fg3)}
+.land-video-bar span{margin-left:10px;font-size:12px;color:var(--fg2)}
 .land-video-frame video,.land-video-frame img{display:block;width:100%;height:auto;aspect-ratio:1200/750;background:var(--sunk);object-fit:cover}
 .land-video-frame img{display:none}
 @media (prefers-reduced-motion:reduce){.land-video-frame video{display:none}.land-video-frame img{display:block}}
@@ -1351,7 +1358,7 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
 .land-logos{text-align:center;margin-bottom:88px;padding:48px 0}
 .land-logos p{font-size:13px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:28px}
 .land-logos-row{display:flex;justify-content:center;align-items:center;gap:44px;flex-wrap:wrap}
-.land-logos-row span{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--fg3);opacity:.55}
+.land-logos-row span{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;color:var(--fg3)}
 .land-logos-row span svg{width:28px;height:28px}
 
 /* Mid-page CTA */
@@ -1682,7 +1689,7 @@ label.f{font-size:13px}
 :root:has(#rail:not([hidden])){
   --bg:#f6f7f9; --rail:rgba(255,255,255,.66); --surface:#ffffff; --sunk:#eef0f3;
   --hover:#eceef2; --rule:#e5e7eb; --rule-strong:#d3d7de;
-  --fg:#0e1116; --fg2:#5b6270; --fg3:#8a909c;
+  --fg:#0e1116; --fg2:#5b6270; --fg3:#6b7280;
   --ac:#2563eb; --ac-hover:#1d4ed8; --ac-ink:#ffffff; --ac-soft:#eaf0fe;
   --glass:rgba(255,255,255,.72); --glass-rule:rgba(15,23,42,.07);
   --glass-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 32px -16px rgba(15,23,42,.14);
@@ -1693,7 +1700,7 @@ label.f{font-size:13px}
 :root[data-theme="dark"]:has(#rail:not([hidden])){
   --bg:#0a0b0d; --rail:rgba(17,19,23,.72); --surface:#121418; --sunk:#17191e;
   --hover:#1b1e24; --rule:#22252c; --rule-strong:#2e323a;
-  --fg:#eceef2; --fg2:#a3a9b5; --fg3:#6e7480;
+  --fg:#eceef2; --fg2:#a3a9b5; --fg3:#868c98;
   --ac:#5b8cff; --ac-hover:#7aa2ff; --ac-ink:#06101f; --ac-soft:#142038;
   --glass:rgba(14,16,20,.74); --glass-rule:rgba(255,255,255,.06);
   --glass-shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px -16px rgba(0,0,0,.6);
@@ -1897,6 +1904,14 @@ label.f{font-size:13px}
   .shell .topbar-right .btn.ghost>span,.shell .topbar-right #syncNow>span{display:none}
   .shell .search-wrap,.shell .search-wrap .search-in{width:100%}
   .shell .db-tools{flex:1 1 100%}
+  /* team tables: each person is a small card instead of a table that scrolls sideways */
+  .shell .stack-tbl,.shell .stack-tbl tbody{display:block;width:100%;min-width:0}
+  .shell .stack-tbl thead{display:none}
+  .shell .stack-tbl tr{display:block;padding:8px 14px;border-bottom:1px solid var(--rule)}
+  .shell .stack-tbl tr:last-child{border-bottom:0}
+  .shell .stack-tbl td{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0;border:0;text-align:right;min-width:0;white-space:normal;overflow-wrap:anywhere}
+  .shell .stack-tbl td[data-label]::before{content:attr(data-label);flex:none;color:var(--fg3);font-size:12.5px;font-weight:500;text-align:left}
+  .shell .stack-tbl td.stack-act{justify-content:flex-end}
   /* 16px or larger keeps iPhone Safari from zooming in when a field is tapped */
   .shell :is(input[type=text],input[type=number],input[type=password],input[type=url],input[type=email],input[type=tel],input[type=time],input[type=date],select):not(.search-in),
   .shell .search-wrap .search-in{font-size:16px;height:44px}
@@ -1952,6 +1967,9 @@ label.f{font-size:13px}
 .ji-sub{font-size:12.5px;color:var(--fg2)}
 .job-row[data-job-info]{cursor:pointer}
 .job-row[data-job-info]:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+/* the property name is the row's keyboard button; it looks like plain text */
+.job-open{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0}
+.job-open:focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:4px}
 .ev .ebody{display:flex;flex-direction:column;min-width:0}
 .ev .etm{font-weight:400;font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:760px){.ev .etm{display:none}.ji-row{grid-template-columns:96px minmax(0,1fr)}}
@@ -2255,7 +2273,7 @@ function fmtClock(iso){
 
 const S={
   page:"schedule",
-  view:(matchMedia("(max-width:760px)").matches?"list":"calendar"),
+  view:(matchMedia("(max-width:1023px)").matches?"list":"calendar"),
   month:TODAY.slice(0,7),
   sel:TODAY,
   off:new Set(),
@@ -2577,7 +2595,7 @@ function setupChecklist(){
       <b>${currentUser?.name?`Welcome, ${esc(currentUser.name.split(" ")[0])}. `:""}Four steps to get set up</b>
       <button type="button" class="btn ghost sm" id="dismissSetup">Hide</button>
     </div>
-    <div class="setup-progress" aria-label="${doneCt} of ${steps.length} done"><div class="setup-progress-fill" style="width:${Math.round(doneCt/steps.length*100)}%"></div></div>
+    <div class="setup-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${doneCt}" aria-label="${doneCt} of ${steps.length} done"><div class="setup-progress-fill" style="width:${Math.round(doneCt/steps.length*100)}%"></div></div>
     <div class="setup-steps">${steps.map((x,i)=>`
       <div class="setup-row ${x.done?"done":""}${i===nextI?" next":""}">
         <span class="setup-txt"><span class="st-ic">${x.done?"✓":i+1}</span><span><span class="setup-t">${esc(x.t)}</span>${i===nextI?`<span class="setup-d">${esc(x.d)}</span>`:""}</span></span>
@@ -2720,7 +2738,7 @@ function pageSchedule(){
   // Database View Toolbar
   const [Y,M]=S.month.split("-").map(Number);
   h+=`<div class="db-bar">
-    <div class="view-tabs" role="tablist" aria-label="Schedule views">
+    <div class="view-tabs" role="group" aria-label="Schedule views">
       <button class="view-tab" data-v="calendar" aria-pressed="${S.view==="calendar"}">${IC.cal}<span>Calendar</span></button>
       <button class="view-tab" data-v="list" aria-pressed="${S.view==="list"}">${IC.list}<span>List</span></button>
       <button class="view-tab" data-v="table" aria-pressed="${S.view==="table"}">${IC.table}<span>Table</span></button>
@@ -2728,7 +2746,7 @@ function pageSchedule(){
     <div class="db-tools">
       <div class="search-wrap">
         ${IC.search}
-        <input class="search-in" type="text" id="qSearch" value="${esc(S.q)}" placeholder="Property, client or cleaner">
+        <input class="search-in" type="text" id="qSearch" value="${esc(S.q)}" placeholder="Property, client or cleaner" aria-label="Search by property, client or cleaner">
       </div>
       ${clientList().length?`<select id="clientFilter" class="client-filter" aria-label="Filter by client">
         <option value="">All clients</option>
@@ -2910,9 +2928,9 @@ function jobRow(j){
   const act=notifyActionCell(j);
   /* Two lines: what and when on top, the details underneath. */
   const who=j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`;
-  return `<div class="job-row r2" data-job-id="${esc(j.id)}" data-job-info="${esc(j.id)}" tabindex="0" role="button" aria-label="${esc(cleanTitle(j)+", "+md(j.date)+", "+spanTxt(j))}. Open details" style="--sw:${swatchFor(j.doorId)}">
+  return `<div class="job-row r2" data-job-id="${esc(j.id)}" data-job-info="${esc(j.id)}" style="--sw:${swatchFor(j.doorId)}">
     <div class="job-l1">
-      <span class="job-prop"><i class="sw">${initials(j.door)}</i><span class="nm">${esc(cleanTitle(j))}</span>${j.src&&j.src!=="Calendar"?`<span class="src-tag" title="This guest booked on ${esc(j.src)}">${esc(j.src)}</span>`:""}</span>
+      <span class="job-prop"><i class="sw" aria-hidden="true">${initials(j.door)}</i><button type="button" class="nm job-open" aria-label="${esc(cleanTitle(j)+", "+md(j.date)+", "+spanTxt(j))}. Open details">${esc(cleanTitle(j))}</button>${j.src&&j.src!=="Calendar"?`<span class="src-tag" title="This guest booked on ${esc(j.src)}">${esc(j.src)}</span>`:""}</span>
       <span class="job-time">${esc(spanTxt(j))}</span>
     </div>
     <div class="job-l2">
@@ -3181,7 +3199,7 @@ function pageShare(){
           <button class="btn danger sm" data-delshare="${esc(s.id)}">Delete</button>`:""}
         </span>
       </div>
-      <div class="link-box"><code>${esc(fullUrl)}</code></div>
+      <div class="link-box"><code tabindex="0">${esc(fullUrl)}</code></div>
     </div>`;
   }
   h+=`</div>`;
@@ -3235,7 +3253,7 @@ function cleanerCard(c,o,writable){
     </dl>
     ${url?`<div class="ccard-link">
       <div class="ccard-lk-hd">Their schedule link</div>
-      <div class="link-box"><code>${esc(url)}</code></div>
+      <div class="link-box"><code tabindex="0">${esc(url)}</code></div>
       <div class="ccard-acts">
         <button class="btn subtle sm" data-cp="${esc(url)}">Copy link</button>
         ${c.phone?`<a class="btn ghost sm" href="sms:${esc(c.phone)}?&body=${esc(encodeURIComponent(msgTxt))}">Text it</a>`:""}
@@ -3605,7 +3623,7 @@ function pageTeam(){
       <p class="lead"><b>Co-hosts</b> can add properties, manage share links, and send cleaner notifications. <b>Viewers</b> get read-only access to schedules and links. Billing and team settings stay Owner-only.</p>
       <div class="inline-form">
         <input type="email" id="fInvEmail" data-f="inviteEmail" value="${esc(form.inviteEmail)}" placeholder="cohost@example.com">
-        <select id="fInvRole" data-f="inviteRole" class="role-sel">
+        <select id="fInvRole" data-f="inviteRole" class="role-sel" aria-label="Role for the new teammate">
           <option value="cohost" ${form.inviteRole==="cohost"?"selected":""}>Co-host</option>
           <option value="viewer" ${form.inviteRole==="viewer"?"selected":""}>Viewer (read-only)</option>
         </select>
@@ -3620,7 +3638,7 @@ function pageTeam(){
   }
 
   h+=`<h2 style="font-size:16px;font-weight:600;margin:0 0 12px">Workspace members (${members.length})</h2>
-  <div class="tbl-wrap" style="margin-bottom:24px"><table class="ntbl">
+  <div class="tbl-wrap" style="margin-bottom:24px"><table class="ntbl stack-tbl">
     <thead><tr>
       <th>Member</th>
       <th>Email</th>
@@ -3628,9 +3646,9 @@ function pageTeam(){
       ${owner?`<th style="text-align:right">Actions</th>`:""}
     </tr></thead>
     <tbody>${members.map(m=>`<tr>
-      <td><b>${esc(m.name)}</b></td>
-      <td class="num">${esc(m.email)}</td>
-      <td>${m.role==="owner"
+      <td data-label="Member"><b>${esc(m.name)}</b></td>
+      <td class="num" data-label="Email">${esc(m.email)}</td>
+      <td data-label="Role">${m.role==="owner"
         ? `<b>Owner</b>`
         : owner
           ? `<select class="role-sel" data-member-role="${esc(m.userId)}" aria-label="Role for ${esc(m.email)}">
@@ -3638,14 +3656,14 @@ function pageTeam(){
                <option value="viewer" ${m.role==="viewer"?"selected":""}>Viewer</option>
              </select>`
           : esc(ROLE_LABEL[m.role]||m.role)}</td>
-      ${owner?`<td style="text-align:right">${m.role==="owner"
+      ${owner?`<td class="stack-act" style="text-align:right">${m.role==="owner"
         ? `<span class="muted">Workspace owner</span>`
         : `<button class="btn danger sm" data-rm-member="${esc(m.userId)}">Remove</button>`}</td>`:""}
     </tr>`).join("")}</tbody></table></div>`;
 
   if(owner && invites.length){
     h+=`<h2 style="font-size:16px;font-weight:600;margin:0 0 12px">Pending invitations (${invites.length})</h2>
-    <div class="tbl-wrap" style="margin-bottom:28px"><table class="ntbl">
+    <div class="tbl-wrap" style="margin-bottom:28px"><table class="ntbl stack-tbl">
       <thead><tr>
         <th>Email</th>
         <th>Role</th>
@@ -3653,10 +3671,10 @@ function pageTeam(){
         <th style="text-align:right">Actions</th>
       </tr></thead>
       <tbody>${invites.map(inv=>`<tr>
-        <td class="num">${esc(inv.email)}</td>
-        <td>${esc(ROLE_LABEL[inv.role]||inv.role)}</td>
-        <td class="num">${esc(fmtTimeShort(inv.expiresAt))}</td>
-        <td style="text-align:right"><button class="btn danger sm" data-revoke-inv="${esc(inv.id)}">Revoke</button></td>
+        <td class="num" data-label="Email">${esc(inv.email)}</td>
+        <td data-label="Role">${esc(ROLE_LABEL[inv.role]||inv.role)}</td>
+        <td class="num" data-label="Expires">${esc(fmtTimeShort(inv.expiresAt))}</td>
+        <td class="stack-act" style="text-align:right"><button class="btn danger sm" data-revoke-inv="${esc(inv.id)}">Revoke</button></td>
       </tr>`).join("")}</tbody></table></div>`;
   }
 
@@ -5101,13 +5119,13 @@ function wire(){
   },"change");
   on("[data-gc-in]",(n,e)=>{ if(e.key==="Enter"){ e.preventDefault(); saveGuests(n) } },"keydown");
   document.querySelectorAll("[data-job-info]").forEach(r=>{
-    const open=e=>{ const hit=e.target.closest("button,a,select,input,textarea,label"); if(hit&&r.contains(hit)) return;
+    const open=e=>{ const hit=e.target.closest("button,a,select,input,textarea,label"); if(hit&&r.contains(hit)&&!hit.classList.contains("job-open")) return;
       e.stopPropagation(); jobInfo=r.dataset.jobInfo; render(); el("#closeJobInfo")?.focus(); };
     r.addEventListener("click",open);
     if(r.classList.contains("ev")) return; // the day's button keeps the keyboard; a tap on a clean opens it
     r.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target===r){ e.preventDefault(); open(e); } });
   });
-  on("#closeJobInfo",()=>{ const id=jobInfo; jobInfo=null; render(); document.querySelector(`[data-job-info="${CSS.escape(id)}"][tabindex]`)?.focus(); });
+  on("#closeJobInfo",()=>{ const id=jobInfo; jobInfo=null; render(); const sel=`[data-job-info="${CSS.escape(id)}"]`; (document.querySelector(`${sel} .job-open`)||document.querySelector(`${sel}[tabindex]`))?.focus(); });
   const jb=el("#jobInfoBack");
   if(jb) jb.addEventListener("click",e=>{ if(e.target===jb){ jobInfo=null; render() } });
   const pb=el("#photoBackdrop");
