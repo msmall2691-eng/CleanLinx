@@ -1897,6 +1897,14 @@ label.f{font-size:13px}
   .shell .topbar-right .btn.ghost>span,.shell .topbar-right #syncNow>span{display:none}
   .shell .search-wrap,.shell .search-wrap .search-in{width:100%}
   .shell .db-tools{flex:1 1 100%}
+  /* team tables: each person is a small card instead of a table that scrolls sideways */
+  .shell .stack-tbl,.shell .stack-tbl tbody{display:block;width:100%;min-width:0}
+  .shell .stack-tbl thead{display:none}
+  .shell .stack-tbl tr{display:block;padding:8px 14px;border-bottom:1px solid var(--rule)}
+  .shell .stack-tbl tr:last-child{border-bottom:0}
+  .shell .stack-tbl td{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0;border:0;text-align:right;min-width:0;white-space:normal;overflow-wrap:anywhere}
+  .shell .stack-tbl td[data-label]::before{content:attr(data-label);flex:none;color:var(--fg3);font-size:12.5px;font-weight:500;text-align:left}
+  .shell .stack-tbl td.stack-act{justify-content:flex-end}
   /* 16px or larger keeps iPhone Safari from zooming in when a field is tapped */
   .shell :is(input[type=text],input[type=number],input[type=password],input[type=url],input[type=email],input[type=tel],input[type=time],input[type=date],select):not(.search-in),
   .shell .search-wrap .search-in{font-size:16px;height:44px}
@@ -3610,7 +3618,7 @@ function pageTeam(){
   }
 
   h+=`<h2 style="font-size:16px;font-weight:600;margin:0 0 12px">Workspace members (${members.length})</h2>
-  <div class="tbl-wrap" style="margin-bottom:24px"><table class="ntbl">
+  <div class="tbl-wrap" style="margin-bottom:24px"><table class="ntbl stack-tbl">
     <thead><tr>
       <th>Member</th>
       <th>Email</th>
@@ -3618,9 +3626,9 @@ function pageTeam(){
       ${owner?`<th style="text-align:right">Actions</th>`:""}
     </tr></thead>
     <tbody>${members.map(m=>`<tr>
-      <td><b>${esc(m.name)}</b></td>
-      <td class="num">${esc(m.email)}</td>
-      <td>${m.role==="owner"
+      <td data-label="Member"><b>${esc(m.name)}</b></td>
+      <td class="num" data-label="Email">${esc(m.email)}</td>
+      <td data-label="Role">${m.role==="owner"
         ? `<b>Owner</b>`
         : owner
           ? `<select class="role-sel" data-member-role="${esc(m.userId)}" aria-label="Role for ${esc(m.email)}">
@@ -3628,14 +3636,14 @@ function pageTeam(){
                <option value="viewer" ${m.role==="viewer"?"selected":""}>Viewer</option>
              </select>`
           : esc(ROLE_LABEL[m.role]||m.role)}</td>
-      ${owner?`<td style="text-align:right">${m.role==="owner"
+      ${owner?`<td class="stack-act" style="text-align:right">${m.role==="owner"
         ? `<span class="muted">Workspace owner</span>`
         : `<button class="btn danger sm" data-rm-member="${esc(m.userId)}">Remove</button>`}</td>`:""}
     </tr>`).join("")}</tbody></table></div>`;
 
   if(owner && invites.length){
     h+=`<h2 style="font-size:16px;font-weight:600;margin:0 0 12px">Pending invitations (${invites.length})</h2>
-    <div class="tbl-wrap" style="margin-bottom:28px"><table class="ntbl">
+    <div class="tbl-wrap" style="margin-bottom:28px"><table class="ntbl stack-tbl">
       <thead><tr>
         <th>Email</th>
         <th>Role</th>
@@ -3643,10 +3651,10 @@ function pageTeam(){
         <th style="text-align:right">Actions</th>
       </tr></thead>
       <tbody>${invites.map(inv=>`<tr>
-        <td class="num">${esc(inv.email)}</td>
-        <td>${esc(ROLE_LABEL[inv.role]||inv.role)}</td>
-        <td class="num">${esc(fmtTimeShort(inv.expiresAt))}</td>
-        <td style="text-align:right"><button class="btn danger sm" data-revoke-inv="${esc(inv.id)}">Revoke</button></td>
+        <td class="num" data-label="Email">${esc(inv.email)}</td>
+        <td data-label="Role">${esc(ROLE_LABEL[inv.role]||inv.role)}</td>
+        <td class="num" data-label="Expires">${esc(fmtTimeShort(inv.expiresAt))}</td>
+        <td class="stack-act" style="text-align:right"><button class="btn danger sm" data-revoke-inv="${esc(inv.id)}">Revoke</button></td>
       </tr>`).join("")}</tbody></table></div>`;
   }
 
