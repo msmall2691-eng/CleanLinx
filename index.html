@@ -1874,10 +1874,15 @@ label.f{font-size:13px}
 
 @media (max-width:380px){
   /* the smallest phones: tighter buttons so the name, theme, Sign in and Get started fit on one line */
-  .shell .crumbs.public+.topbar-right{gap:2px}
-  .shell .crumbs.public+.topbar-right .btn.sm{padding-left:8px;padding-right:8px}
+  .shell .crumbs.public~.topbar-right{gap:2px}
+  .shell .crumbs.public~.topbar-right .btn.sm{padding-left:8px;padding-right:8px}
   /* room for the page name: exporting or printing from the smallest phones is rare */
   .shell #printSched,.shell #exportCsv{display:none}
+}
+@media (max-width:360px){
+  /* the smallest phones: the top bar's buttons fit beside the name, and the page links fit on one row */
+  .shell .crumbs.public~.topbar-right .cta-free{display:none}
+  .land-nav a{padding:7px 8px}
 }
 @media (max-width:760px){
   /* the brand bar already names the workspace, so the top bar shows just the page */
@@ -3968,7 +3973,7 @@ function pageLogin(){
     setTopbar("",
       `${themeTopBtn()}
        <button class="btn ghost sm" data-auth-view="login">Sign in</button>
-       <button class="btn sm" data-auth-view="signup">Get started free</button>`,
+       <button class="btn sm" data-auth-view="signup">Get started<span class="cta-free"> free</span></button>`,
       navHtml.replace('class="land-nav"','class="land-nav land-nav-top"'));
     const footHtml=`
       <footer class="land-foot" role="contentinfo">
@@ -4345,7 +4350,7 @@ function pageLogin(){
     const isUp=authView==="signup";
     setTopbar("",
       isUp?`<button class="btn ghost sm" data-auth-view="login">Sign in</button>`
-          :`<button class="btn sm" data-auth-view="signup">Get started free</button>`);
+          :`<button class="btn sm" data-auth-view="signup">Get started<span class="cta-free"> free</span></button>`);
     const authNav=`<nav class="land-nav auth-site-nav" aria-label="Site pages">${LAND_PAGES.map(([k,p,t])=>`<a href="${p}" data-land-go="${k}">${t}</a>`).join("")}</nav>`;
     const googleBtn=firebaseCfg
       ? `<button type="button" class="btn subtle google-btn" id="googleBtn">
