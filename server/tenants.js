@@ -924,6 +924,10 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
     return { ok: true };
   }
 
+  function listAllUsers() {
+    return usersDoc.users.map(sanitizeUser);
+  }
+
   function listUserIds() {
     return usersDoc.users.map(u => u.id);
   }
@@ -1003,6 +1007,7 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
     updateMemberRole,
     removeMember,
     listUserIds,
+    listAllUsers,
     findTenantByShareToken,
     findTenantByCleanerToken,
     findTenantByWebhookSecret,
