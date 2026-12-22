@@ -1153,6 +1153,23 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   /* the board name is already in the sidebar, so the top bar just names the page */
   .shell .crumbs:not(.public) .root,.shell .crumbs:not(.public) .sep{display:none}
 }
+/* Admin page */
+.admin-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.admin-chart{display:flex;align-items:flex-end;gap:3px;height:140px;margin:16px 0 6px}
+.admin-bar{position:relative;flex:1 1 0;min-width:0;height:100%}
+.admin-bar i,.admin-bar b{position:absolute;left:0;right:0;bottom:0;border-radius:3px 3px 0 0}
+.admin-bar i{background:var(--ac);opacity:.22}
+.admin-bar b{background:var(--ac)}
+.admin-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--fg3)}
+.admin-tops{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px}
+.admin-tops h3{font-size:13px;font-weight:600;margin:0 0 8px}
+.admin-tops ol{list-style:none;margin:0;padding:0}
+.admin-tops li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--rule);font-size:13.5px}
+.admin-tops li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:760px){
+  .admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-tops{grid-template-columns:1fr}
+}
 /* === Screen-reader only utility === */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
@@ -1744,7 +1761,7 @@ label.f{font-size:13px}
   .shell .nav button span:not(.nav-ct){overflow:hidden;text-overflow:ellipsis;max-width:100%}
   .shell .nav button .ic-svg{width:20px;height:20px}
   .shell .nav button[data-p="notify"],.shell .nav button[data-p="share"],.shell .nav button[data-p="integrations"],.shell .nav button[data-p="team"],.shell .nav button[data-p="billing"],
-  .shell .nav button[data-p="account"],.shell .nav .nav-grp{display:none}
+  .shell .nav button[data-p="account"],.shell .nav button[data-p="admin"],.shell .nav .nav-grp{display:none}
   .shell .nav .nav-more{display:flex}
   .shell .canvas{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
   /* More sheet: the pages that don't fit, plus Appearance and Sign out */
@@ -2041,6 +2058,10 @@ label.f{font-size:13px}
         <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="7.2" r="3"/><path d="M4.5 16.2a5.5 5.5 0 0 1 11 0"/></svg>
         <span>Account</span>
       </button>
+      <button data-p="admin" id="navAdmin" hidden>
+        <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 16.5h13"/><path d="M5.5 13.5v-4M10 13.5v-8M14.5 13.5v-6"/></svg>
+        <span>Admin</span>
+      </button>
       <button type="button" class="nav-extra-toggle" id="navExtraToggle" aria-expanded="false">
         <svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 5l5 5-5 5"/></svg>
         <span>More settings</span>
@@ -2227,7 +2248,7 @@ let DB=null, props=[], shares=[], cleaners=[],
     dismissedSetup=false,
     notifyState={enabled:true,sameDayOnly:false,includeLinenNotes:true,replyTo:"",usage:null,providers:{},log:[],notified:{}},
     editingCleaner=null, addingCleaner=false, editingProp=null, srv=false, srvChanges=[], msg={}, needLogin=false, polling=false,
-    hostedMode=false, currentUser=null, authToken=null,
+    hostedMode=false, currentUser=null, authToken=null, platformAdmin=false, adminStats=null, adminLoading=false, adminErr="",
     workspaceInfo=null, workspacesList=[], teamState={members:[],invites:[]},
     domainBrand=null, pendingInvite=null, lastInviteLink="",
     inviteToken=CLEAN_PATH.startsWith("/invite/")?decodeURIComponent(CLEAN_PATH.slice(8)):"",
@@ -2495,6 +2516,8 @@ function renderRail(){
   }
   const na=el("#navAccount");
   if(na) na.hidden=!showHosted;
+  const nad=el("#navAdmin");
+  if(nad) nad.hidden=!(showHosted && platformAdmin);
 
   const ww=el("#wsWrap");
   if(ww){
@@ -2525,7 +2548,7 @@ function renderRail(){
   const foot=el("#railFoot");
   let fh="";
   /* Phone More sheet: the pages the bottom bar has no room for. */
-  const moreBtns=["notify","share","integrations","team","billing","account"].map(pg=>{
+  const moreBtns=["notify","share","integrations","team","billing","account","admin"].map(pg=>{
     const b=document.querySelector(`#nav button[data-p="${pg}"]`);
     if(!b || b.hidden) return "";
     const ic=b.querySelector("svg")?.outerHTML||"";
@@ -3842,6 +3865,55 @@ function pageBilling(){
 }
 
 /* ===== Account Management Page (HOSTED_MODE) ===== */
+/* Site owner only: who has signed up and how many people visit. */
+function pageAdmin(){
+  setTopbar("Admin", `<button class="btn subtle sm" id="adminRefresh" ${adminLoading?"disabled":""}>${IC.sync}<span>${adminLoading?"Loading…":"Refresh"}</span></button>`);
+  let h=`<div class="page-hd">
+    <div class="page-hd-top"><span class="page-ic" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 16.5h13"/><path d="M5.5 13.5v-4M10 13.5v-8M14.5 13.5v-6"/></svg></span><h1>Admin</h1></div>
+    <p class="page-desc">Sign-ups and visits across Turn Board. Only you can see this page.</p>
+  </div>`;
+  if(adminErr) h+=`<p class="err">${esc(adminErr)}</p>`;
+  const st=adminStats;
+  if(!st) return h+(adminLoading||!adminErr?`<p class="muted">Loading…</p>`:"");
+  const t=st.totals, days=st.visits.days;
+  const sum=(a,k)=>a.reduce((n,d)=>n+d[k],0);
+  const last7=days.slice(-7);
+  h+=`<div class="metrics admin-metrics">
+    <div class="metric"><div class="metric-k">Users</div><div class="metric-v">${t.users}</div><div class="metric-sub">${t.pro} on Pro · ${t.properties} ${t.properties===1?"property":"properties"}</div></div>
+    <div class="metric"><div class="metric-k">Sign-ups, 7 days</div><div class="metric-v">${t.signups7}</div><div class="metric-sub">${t.signups30} in the last 30 days</div></div>
+    <div class="metric"><div class="metric-k">Active, 7 days</div><div class="metric-v">${t.active7}</div><div class="metric-sub">${t.active30} in the last 30 days</div></div>
+    <div class="metric"><div class="metric-k">Visitors, 7 days</div><div class="metric-v">${sum(last7,"visitors")}</div><div class="metric-sub">${sum(last7,"views")} page views</div></div>
+  </div>`;
+  const max=Math.max(1,...days.map(d=>d.views));
+  const lbl=d=>{const [y,m,dd]=d.split("-").map(Number);return new Date(y,m-1,dd).toLocaleDateString([],{month:"short",day:"numeric"})};
+  h+=`<div class="panel">
+    <h2>Visits, last 30 days</h2>
+    <p class="lead">Each bar is one day: the full bar is page views and the dark part is visitors. Visitors are counted once a day without cookies, and bots are left out.</p>
+    <div class="admin-chart" role="img" aria-label="${esc(`Visits over the last 30 days: ${sum(days,"visitors")} visitors and ${sum(days,"views")} page views`)}">
+      ${days.map(d=>`<div class="admin-bar" title="${esc(`${lbl(d.date)}: ${d.visitors} visitors, ${d.views} views`)}"><i style="height:${Math.round(d.views/max*100)}%"></i><b style="height:${Math.round(d.visitors/max*100)}%"></b></div>`).join("")}
+    </div>
+    <div class="admin-axis" aria-hidden="true"><span>${esc(lbl(days[0].date))}</span><span>Today</span></div>
+    <div class="admin-tops">
+      <div><h3>Top pages</h3>${st.visits.topPages.length?`<ol>${st.visits.topPages.map(p=>`<li><span>${esc(p.name)}</span><b>${p.count}</b></li>`).join("")}</ol>`:`<p class="muted">No visits yet.</p>`}</div>
+      <div><h3>Came from</h3>${st.visits.topReferrers.length?`<ol>${st.visits.topReferrers.map(p=>`<li><span>${esc(p.name)}</span><b>${p.count}</b></li>`).join("")}</ol>`:`<p class="muted">No other sites yet.</p>`}</div>
+    </div>
+  </div>`;
+  const when=iso=>{ if(!iso) return "—"; const d=new Date(iso); return d.toLocaleDateString([],{month:"short",day:"numeric",year:d.getFullYear()===new Date().getFullYear()?undefined:"numeric"}) };
+  h+=`<h2 style="font-size:16px;font-weight:600;margin:0 0 12px">Users (${st.users.length})</h2>
+  <div class="tbl-wrap" style="margin-bottom:24px"><table class="ntbl stack-tbl">
+    <thead><tr><th>Name</th><th>Email</th><th>Plan</th><th>Properties</th><th>Signed up</th><th>Last active</th></tr></thead>
+    <tbody>${st.users.map(u=>`<tr>
+      <td data-label="Name"><b>${esc(u.name||"—")}</b></td>
+      <td class="num" data-label="Email"><span>${esc(u.email)}${u.emailVerified?"":` <span class="muted">(not verified)</span>`}</span></td>
+      <td data-label="Plan">${u.plan==="pro"?"Pro":"Free"}</td>
+      <td data-label="Properties">${u.properties}</td>
+      <td data-label="Signed up">${esc(when(u.createdAt))}</td>
+      <td data-label="Last active">${esc(when(u.lastSeenAt))}</td>
+    </tr>`).join("")||`<tr><td colspan="6" class="muted">No users yet.</td></tr>`}</tbody>
+  </table></div>`;
+  return h;
+}
+
 function pageAccount(){
   setTopbar("Account", "");
   const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
@@ -4446,7 +4518,7 @@ function pageLogin(){
 /* ===== Render ===== */
 function render(){
   applyBranding();
-  const pages={schedule:pageSchedule,props:pageProps,share:pageShare,cleaners:pageCleaners,notify:pageNotify,integrations:pageIntegrations,team:pageTeam,billing:pageBilling,account:pageAccount,guide:pageGuide};
+  const pages={schedule:pageSchedule,props:pageProps,share:pageShare,cleaners:pageCleaners,notify:pageNotify,integrations:pageIntegrations,team:pageTeam,billing:pageBilling,account:pageAccount,guide:pageGuide,admin:pageAdmin};
   const page=needLogin?pageLogin:(pages[S.page]||pageSchedule);
   const modalHtml=photoModal
     ? `<div class="photo-modal" id="photoBackdrop">
@@ -4511,7 +4583,8 @@ function mapDoors(doors){
 async function loadServer(){
   const r=await fetch("/api/state",{cache:"no-store",headers:authHeaders()});
   const s=await r.json();
-  srv=true; hostedMode=!!s.hostedMode; currentUser=s.user||null;
+  srv=true; hostedMode=!!s.hostedMode; currentUser=s.user||null; platformAdmin=!!s.platformAdmin;
+  if(!platformAdmin && S.page==="admin") S.page="schedule";
   if(s.billing) billingState=s.billing;
   if(s.workspace){
     workspaceInfo=s.workspace;
@@ -4564,6 +4637,16 @@ async function loadIntegrations(){
     integ=j;
   }catch(e){ integError=e.message||"Couldn't load your integrations." }
   integLoading=false; render();
+}
+async function loadAdmin(){
+  if(!platformAdmin || adminLoading) return;
+  adminLoading=true; adminErr=""; render();
+  try{
+    const r=await fetch("/api/platform/stats",{cache:"no-store",headers:authHeaders()});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok) adminStats=j; else adminErr=j.error||"Could not load the numbers.";
+  }catch{ adminErr="Could not reach the server." }
+  adminLoading=false; render();
 }
 async function loadBackups(){
   if(!hostedMode || !isOwner() || needLogin) return;
@@ -4840,7 +4923,7 @@ function wire(){
     if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button) return;
     e.preventDefault();
     const pg=LAND_PAGES.find(x=>x[0]===n.dataset.landGo); if(!pg) return;
-    if(pg[0]!==landPage || authView!=="landing"){ landPage=pg[0]; authView="landing"; try{ history.pushState(null,"",pg[1]) }catch{} render() }
+    if(pg[0]!==landPage || authView!=="landing"){ landPage=pg[0]; authView="landing"; try{ history.pushState(null,"",pg[1]) }catch{} render(); countVisit() }
     window.scrollTo(0,0);
     const h=el(".land h1"); if(h){ h.setAttribute("tabindex","-1"); h.focus({preventScroll:true}) }
   });
@@ -5022,13 +5105,16 @@ function wire(){
     const prev=S.page; S.page=n.dataset.p; msg={}; integSecret=""; render(); toTop(prev);
     if(S.page==="account" && hostedMode && isOwner() && backupsList===null) loadBackups();
     if(S.page==="integrations") loadIntegrations();
+    if(S.page==="admin") loadAdmin();
   });
   on("[data-go]",n=>{
     const prev=S.page; S.page=n.dataset.go; msg={}; integSecret=""; render(); toTop(prev);
     if(S.page==="account" && hostedMode && isOwner() && backupsList===null) loadBackups();
     if(S.page==="integrations") loadIntegrations();
+    if(S.page==="admin") loadAdmin();
   });
   on("#integRetry",()=>loadIntegrations());
+  on("#adminRefresh",()=>loadAdmin());
   const ctBody=()=>{
     const body={schedulerId:(document.getElementById("fCtScheduler")?.value||"").trim(),
       autoSync:!!document.getElementById("fCtAuto")?.checked, userIdByDoor:{}};
@@ -5970,6 +6056,10 @@ function trapFocus(container){
   });
   first.focus();
 }
+
+/* Visit count for the site owner's Admin page: no cookies, nothing about the visitor is kept. */
+function countVisit(ref){ try{ navigator.sendBeacon("/api/hit",JSON.stringify({p:location.pathname,r:ref||""})) }catch{} }
+countVisit(document.referrer);
 
 /* Error monitoring — reports uncaught errors to the server */
 window.onerror=function(msg,src,line,col,err){

@@ -20,6 +20,7 @@ For full production deployment and environment variables, see [DEPLOY.md](DEPLOY
 ## Modes
 
 - **Hosted SaaS mode (`HOSTED_MODE=true`)**: Public landing page, email/password signup (`bcryptjs`), password reset (`/reset`), isolated tenant directories (`${DATA_DIR}/tenants/{userId}/`), Free (1 property, 25 emails/mo) vs Pro (unlimited properties, 500 emails + 250 SMS/mo, custom domains), Stripe Checkout + Billing Portal + Pro license keys, team workspaces (Owner / Co-host / Viewer), and workspace branding.
+- **Site admin page (hosted mode)**: set `PLATFORM_ADMIN_EMAILS` to a comma-separated list of account emails. Those accounts, once their email is verified (Google sign-in counts), get an **Admin** page with sign-ups, active users and daily visits. Everyone else gets "not found". Visits are counted without cookies; only daily totals are saved, in `${DATA_DIR}/analytics.json`, for 90 days.
 - **Self-hosted single-tenant mode (default)**: One workspace protected by `ADMIN_PASSWORD` with unlimited properties and no signup system.
 
 ## How a clean gets worked out

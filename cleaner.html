@@ -272,6 +272,9 @@ details.getin .gi{padding:0 13px 12px;font-size:14px;line-height:1.5;white-space
 </div>
 
 <script>
+/* Visit count for the site owner: no cookies, nothing about the visitor is kept. */
+try{ navigator.sendBeacon("/api/hit",JSON.stringify({p:"cleaner",r:document.referrer})) }catch{}
+
 /* ===== light / dark / follow-the-device ===== */
 const THEMES=["light","dark"];
 const LABEL={light:"Light",dark:"Dark"};
