@@ -2011,6 +2011,16 @@ label.f{font-size:13px}
 .nav .nav-extra-toggle .ic-svg{transition:transform .15s var(--ease)}
 .nav.extra-open .nav-extra-toggle .ic-svg{transform:rotate(90deg)}
 @media (max-width:760px){.shell .nav .nav-extra-toggle{display:none}}
+/* calmer home: steps + real app */
+.tb-steps{list-style:none;margin:0 0 72px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;counter-reset:st}
+.tb-steps li{counter-increment:st;display:flex;flex-direction:column;gap:4px;padding-top:16px;border-top:1px solid var(--rule)}
+.tb-steps li::before{content:counter(st);font-size:12px;font-weight:600;color:var(--ac);margin-bottom:6px}
+.tb-steps b{font-size:16px;font-weight:600;color:var(--fg)}
+.tb-steps span{font-size:14.5px;line-height:1.55;color:var(--fg2)}
+.tb-real{margin-bottom:72px}
+.tb-real-cap{text-align:center;font-size:13px;color:var(--fg2);margin-top:12px}
+.tb-end{display:flex;justify-content:center;margin:8px 0 72px}
+@media (max-width:760px){.tb-steps{grid-template-columns:1fr;gap:18px;margin-bottom:48px}.tb-real,.tb-end{margin-bottom:48px}}
 </style>
 
 <a href="#canvas" class="skip-link">Skip to main content</a>
@@ -4087,9 +4097,8 @@ function pageLogin(){
           <p>Connect Airbnb, Vrbo or any calendar link. Turn Board lays out every checkout-to-check-in window, flags same-day turns and ${SMS_LIVE?"texts or emails":"emails"} your cleaners where to be. Cleaners open their schedule from a link, no account needed.</p>
           <div class="land-cta">
             <button class="btn" data-auth-view="signup">Get started free</button>
-            <button class="btn-secondary" data-auth-view="login">Sign in</button>
           </div>
-          <p class="land-meta">Free for one property. No card needed.</p>
+          <p class="land-meta">Free for one property.</p>
         </div>
       </div>
       <div class="tb-sched-wrap">
@@ -4104,66 +4113,20 @@ function pageLogin(){
       </div>
 
       </div>
-      <div class="land-sec-hd land-reveal" aria-label="Features">
-        <h2>Everything you need to manage turnovers</h2>
-        <p>From calendar sync to cleaner alerts, Turn Board handles the scheduling so you can focus on your guests.</p>
-      </div>
+      <ol class="tb-steps" aria-label="How it works">
+        <li><b>Paste your calendar link</b><span>From Airbnb, Vrbo or any calendar app.</span></li>
+        <li><b>See every cleaning</b><span>Same-day turns are marked so you spot them early.</span></li>
+        <li><b>Your cleaners get a link</b><span>Their cleanings on their phone. No account needed.</span></li>
+      </ol>
 
-      <div class="land-grid land-stagger">
-        <div class="land-feat">
-          <div class="land-feat-ic"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="14" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/></svg></div>
-          <h3>Accurate iCal sync</h3>
-          <p>Reads Airbnb and Vrbo calendars accurately, ignores owner blocks, and flags same-day turnovers automatically.</p>
-        </div>
-        <div class="land-feat">
-          <div class="land-feat-ic"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14z"/><path d="M6 10l3 3 5-5"/></svg></div>
-          <h3>Zero-login share links</h3>
-          <p>Give cleaners a mobile-friendly page and a subscribable .ics feed. Brand it with your own domain on Pro.</p>
-        </div>
-        <div class="land-feat">
-          <div class="land-feat-ic"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12v10H4z"/><path d="M4 7h12M10 14v3M7 17h6"/></svg></div>
-          <h3>Automated alerts</h3>
-          <p>${SMS_LIVE?"Send email or SMS alerts":"Send email alerts"} when new stays book and route replies to your inbox. Invite co-hosts and owners too.</p>
-        </div>
-      </div>
-
-      <section class="land-video land-reveal" aria-label="See Turn Board in action">
-        <div class="land-sec-hd">
-          <h2>See it in action</h2>
-          <p>A short look at the real app with sample rentals.</p>
-        </div>
+      <section class="land-video tb-real" aria-label="The real app">
         <div class="land-video-frame">
           <div class="land-video-bar" aria-hidden="true"><i></i><i></i><i></i><span>turn-board.app</span></div>
           <video src="/app-tour.mp4?v=2" poster="/app-tour-poster.jpg?v=2" autoplay muted loop playsinline preload="metadata" width="1200" height="750" aria-label="Short silent recording of the Turn Board app: the schedule calendar, the list of cleanings, properties and cleaners"></video>
           <img src="/app-tour-poster.jpg?v=2" alt="The Turn Board schedule with sample rentals" width="1200" height="750" loading="lazy" decoding="async">
         </div>
+        <p class="tb-real-cap">The real app, with sample rentals.</p>
       </section>
-
-      <div class="lm-stats land-stagger">
-        <div class="land-feat"><b>2 min</b><span>to connect your first calendar</span></div>
-        <div class="land-feat"><b>30 min</b><span>between automatic calendar checks</span></div>
-        <div class="land-feat"><b>25</b><span>free cleaner emails every month</span></div>
-      </div>
-
-      <div class="land-mid-cta land-reveal-scale">
-        <h2>Ready to simplify your turnovers?</h2>
-        <p>Set up in under 2 minutes. Paste your calendar link and you're live.</p>
-        <div class="land-cta">
-          <button class="btn" data-auth-view="signup">Get started free</button>
-          <button class="btn-secondary" data-auth-view="login">Sign in</button>
-        </div>
-      </div>
-
-      <div class="land-capture land-reveal" aria-label="Stay updated">
-        <h3>Not ready to sign up yet?</h3>
-        <p>Get tips on managing Airbnb turnovers and product updates — no spam, unsubscribe anytime.</p>
-        <form class="land-capture-form" id="landCaptureForm" aria-label="Email signup">
-          <label for="landCaptureEmail" class="sr-only">Email address</label>
-          <input type="email" id="landCaptureEmail" placeholder="you@example.com" required autocomplete="email" aria-required="true">
-          <button type="submit" class="btn">Subscribe</button>
-        </form>
-        <div class="land-capture-ok" id="landCaptureOk" role="status" aria-live="polite">Thanks! We'll be in touch.</div>
-      </div>
 
 `,
       how:`
@@ -4282,19 +4245,12 @@ function pageLogin(){
         </div>
       </div>
 
-      <div class="land-mid-cta land-reveal-scale">
-        <h2>Ready to simplify your turnovers?</h2>
-        <p>Set up in under 2 minutes. Paste your calendar link and you're live.</p>
-        <div class="land-cta">
-          <button class="btn" data-auth-view="signup">Get started free</button>
-          <button class="btn-secondary" data-auth-view="login">Sign in</button>
-        </div>
-      </div>
+      <div class="tb-end"><button class="btn subtle" data-auth-view="signup">Get started free</button></div>
 
 `,
       pricing:`
       <div class="land-sec-hd land-page-hd">
-        <h1>Simple, transparent pricing</h1>
+        <h1>Pricing</h1>
         <p>Start free with one property and upgrade only when your portfolio grows.</p>
       </div>
       <div class="plan-grid land-stagger">
@@ -4340,14 +4296,7 @@ function pageLogin(){
         <details><summary>I run a cleaning business. Can I use it?</summary><p>Yes. Ask each host for their calendar link, add the rentals by client, and filter your schedule by client.</p></details>
       </div>
 
-      <div class="land-mid-cta land-reveal-scale">
-        <h2>Ready to simplify your turnovers?</h2>
-        <p>Set up in under 2 minutes. Paste your calendar link and you're live.</p>
-        <div class="land-cta">
-          <button class="btn" data-auth-view="signup">Get started free</button>
-          <button class="btn-secondary" data-auth-view="login">Sign in</button>
-        </div>
-      </div>
+      <div class="tb-end"><button class="btn subtle" data-auth-view="signup">Get started free</button></div>
 
 `
     };
