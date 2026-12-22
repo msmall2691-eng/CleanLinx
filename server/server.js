@@ -1862,6 +1862,27 @@ const server = createServer(async (req, res) => {
     return json(res, 200, { ok: true });
   }
 
+  /* A page view, sent by the page itself once it has loaded. Pages report this
+     rather than the server counting HTML it sends, because the app's offline
+     cache serves repeat visits without asking the server for the page. */
+  if (url.pathname === '/api/hit' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { if (body.length < 1024) body += c; });
+    req.on('end', () => {
+      if (HOSTED_MODE) {
+        try {
+          const b = JSON.parse(body || '{}');
+          const p = String(b.p || '').replace(/\/+$/, '') || '/';
+          const page = b.p === 'cleaner' ? 'cleaner page' : b.p === 'owner' ? 'owner page'
+            : p.startsWith('/invite/') ? 'invite link'
+            : (p === '/' || SITE_PAGE_PATHS.has(p) || ['/login', '/signup', '/reset', '/verify'].includes(p)) ? p : 'other';
+          analytics.recordVisit(req, page, typeof b.r === 'string' ? b.r.slice(0, 300) : '');
+        } catch { /* ignore a bad body */ }
+      }
+      res.writeHead(204); res.end();
+    });
+    return;
+  }
   if (url.pathname === '/api/client-error' && req.method === 'POST') {
     let body = '';
     req.on('data', c => { if (body.length < 2048) body += c; });
@@ -3141,7 +3162,6 @@ const server = createServer(async (req, res) => {
           'Cache-Control': 'no-cache' });
         return res.end(shareIcs(found.ctx, found.share));
       }
-      analytics.recordVisit(req, 'owner page');
       const file = join(HERE, '..', 'shared.html');
       if (!existsSync(file)) { res.writeHead(500); return res.end('shared.html missing') }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -3214,7 +3234,6 @@ const server = createServer(async (req, res) => {
           'Content-Disposition': 'inline; filename="my-cleanings.ics"', 'Cache-Control': 'no-cache' });
         return res.end(cleanerIcs(found.ctx, found.cleaner, `${originOf(req)}/c/${ctok}`));
       }
-      analytics.recordVisit(req, 'cleaner page');
       const file = join(HERE, '..', 'cleaner.html');
       if (!existsSync(file)) { res.writeHead(500); return res.end('cleaner.html missing') }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -3515,7 +3534,6 @@ const server = createServer(async (req, res) => {
             return res.end(body);
           }
           if (rel === 'index.html') {
-            analytics.recordVisit(req, url.pathname.startsWith('/invite/') ? 'invite link' : (url.pathname.replace(/\/+$/, '') || '/'));
             const src = body.toString('utf8');
             const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">'
               + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'

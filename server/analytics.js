@@ -18,7 +18,8 @@ export function createAnalytics({ dataDir, timezone = 'America/New_York', now = 
 
   const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
   const today = () => dayFmt.format(now());
-  let saltDay = '', salt = '', seen = new Set();
+  let saltDay = '', salt = '', seen = new Map();
+  const MAX_VIEWS_PER_VISITOR = 300; // a day; stops one script from inflating the totals
   let timer = null;
 
   function save() {
@@ -37,23 +38,27 @@ export function createAnalytics({ dataDir, timezone = 'America/New_York', now = 
     return (doc.days[d] ??= { views: 0, visitors: 0, pages: {}, refs: {} });
   }
 
-  /** Count one page view. `page` is a label such as "/pricing" or "cleaner page". */
-  function recordVisit(req, page) {
+  /** Count one page view. `page` is a label such as "/pricing" or "cleaner page";
+      `referrer` is the page the visitor came from, as the browser reported it. */
+  function recordVisit(req, page, referrer = '') {
     const ua = String(req.headers['user-agent'] || '');
     if (!ua || BOT_RE.test(ua)) return;
     if (req.headers['purpose'] === 'prefetch' || req.headers['sec-purpose']?.includes('prefetch')) return;
     const d = today();
-    if (d !== saltDay) { saltDay = d; salt = randomBytes(16).toString('hex'); seen = new Set(); }
+    if (d !== saltDay) { saltDay = d; salt = randomBytes(16).toString('hex'); seen = new Map(); }
     const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim();
     const id = createHash('sha256').update(salt + '|' + ip + '|' + ua).digest('hex').slice(0, 24);
+    const n = seen.get(id) || 0;
+    if (n >= MAX_VIEWS_PER_VISITOR) return;
+    seen.set(id, n + 1);
     const day = dayDoc(d);
     day.views++;
-    if (!seen.has(id)) { seen.add(id); day.visitors++; }
+    if (!n) day.visitors++;
     const label = String(page).slice(0, 40);
     day.pages[label] = (day.pages[label] || 0) + 1;
     let ref = '';
     try {
-      const r = new URL(String(req.headers.referer || ''));
+      const r = new URL(String(referrer || ''));
       const host = String(req.headers.host || '').split(':')[0];
       if (r.hostname && r.hostname !== host) ref = r.hostname.replace(/^www\./, '').slice(0, 60);
     } catch { /* no referrer */ }
@@ -76,9 +81,10 @@ export function createAnalytics({ dataDir, timezone = 'America/New_York', now = 
   /** Daily totals for the last `n` days (oldest first) plus top pages and referrers over that span. */
   function summary(n = 30) {
     const out = [], pages = {}, refs = {};
-    const end = now();
+    // Step through calendar dates (in UTC, which has no clock changes) so each day appears once.
+    const [y, m, dd] = today().split('-').map(Number);
     for (let i = n - 1; i >= 0; i--) {
-      const d = dayFmt.format(new Date(end.getTime() - i * 864e5));
+      const d = new Date(Date.UTC(y, m - 1, dd - i)).toISOString().slice(0, 10);
       const day = doc.days[d];
       out.push({ date: d, views: day?.views || 0, visitors: day?.visitors || 0 });
       if (day) {

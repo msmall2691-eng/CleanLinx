@@ -4923,7 +4923,7 @@ function wire(){
     if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button) return;
     e.preventDefault();
     const pg=LAND_PAGES.find(x=>x[0]===n.dataset.landGo); if(!pg) return;
-    if(pg[0]!==landPage || authView!=="landing"){ landPage=pg[0]; authView="landing"; try{ history.pushState(null,"",pg[1]) }catch{} render() }
+    if(pg[0]!==landPage || authView!=="landing"){ landPage=pg[0]; authView="landing"; try{ history.pushState(null,"",pg[1]) }catch{} render(); countVisit() }
     window.scrollTo(0,0);
     const h=el(".land h1"); if(h){ h.setAttribute("tabindex","-1"); h.focus({preventScroll:true}) }
   });
@@ -6056,6 +6056,10 @@ function trapFocus(container){
   });
   first.focus();
 }
+
+/* Visit count for the site owner's Admin page: no cookies, nothing about the visitor is kept. */
+function countVisit(ref){ try{ navigator.sendBeacon("/api/hit",JSON.stringify({p:location.pathname,r:ref||""})) }catch{} }
+countVisit(document.referrer);
 
 /* Error monitoring — reports uncaught errors to the server */
 window.onerror=function(msg,src,line,col,err){
