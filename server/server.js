@@ -21,6 +21,7 @@ import { pushShifts, deleteShift, updateShifts, listShifts, ownShiftTitles, zone
 import { hookSettings, hookPayload, deliverHook, logHook as logZapier, validateHookUrl, maskHookUrl, HOOK_EVENTS } from './zapier.js';
 import { renderPrivacyHtml, renderTermsHtml, renderSmsProgramHtml, SMS_CONSENT_TEXT } from './legal.js';
 import { safeFetchIcal } from './ssrf.js';
+import { createAnalytics } from './analytics.js';
 import { feedDue } from './feed-backoff.js';
 import { buildCsp, withScriptNonce } from './csp.js';
 import {
@@ -137,6 +138,14 @@ function saveJson(p, obj) {
 
 /* ---------- tenant vs single-tenant storage ---------- */
 let tenantMgr = null;
+const analytics = createAnalytics({ dataDir: DATA_DIR, timezone: process.env.TZ || 'America/New_York' });
+// The site owner's admin page. Only these signed-in, email-verified accounts can see it.
+const PLATFORM_ADMIN_EMAILS = new Set(String(process.env.PLATFORM_ADMIN_EMAILS || '')
+  .split(',').map(e => e.trim().toLowerCase()).filter(Boolean));
+function isPlatformAdmin(user) {
+  return HOSTED_MODE && !!user && !!user.emailVerified
+    && PLATFORM_ADMIN_EMAILS.has(String(user.email || '').toLowerCase());
+}
 let licenseStore = null;
 let singleCtx = null;
 
@@ -1853,6 +1862,27 @@ const server = createServer(async (req, res) => {
     return json(res, 200, { ok: true });
   }
 
+  /* A page view, sent by the page itself once it has loaded. Pages report this
+     rather than the server counting HTML it sends, because the app's offline
+     cache serves repeat visits without asking the server for the page. */
+  if (url.pathname === '/api/hit' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { if (body.length < 1024) body += c; });
+    req.on('end', () => {
+      if (HOSTED_MODE) {
+        try {
+          const b = JSON.parse(body || '{}');
+          const p = String(b.p || '').replace(/\/+$/, '') || '/';
+          const page = b.p === 'cleaner' ? 'cleaner page' : b.p === 'owner' ? 'owner page'
+            : p.startsWith('/invite/') ? 'invite link'
+            : (p === '/' || SITE_PAGE_PATHS.has(p) || ['/login', '/signup', '/reset', '/verify'].includes(p)) ? p : 'other';
+          analytics.recordVisit(req, page, typeof b.r === 'string' ? b.r.slice(0, 300) : '');
+        } catch { /* ignore a bad body */ }
+      }
+      res.writeHead(204); res.end();
+    });
+    return;
+  }
   if (url.pathname === '/api/client-error' && req.method === 'POST') {
     let body = '';
     req.on('data', c => { if (body.length < 2048) body += c; });
@@ -2012,13 +2042,38 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/api/me' && req.method === 'GET') {
       const auth = getAdminContext(req);
       if (!auth.ok) return json(res, auth.status, { error: auth.error, hostedMode: HOSTED_MODE });
+      if (HOSTED_MODE) analytics.touchUser(auth.ctx.user.id);
       return json(res, 200, { ok: true, hostedMode: HOSTED_MODE, user: auth.ctx.user,
+        ...(isPlatformAdmin(auth.ctx.user) ? { platformAdmin: true } : {}),
         ...(HOSTED_MODE ? {
           billing: billingStatus(),
           workspaceId: auth.ctx.workspaceId,
           role: auth.ctx.role,
           workspaces: tenantMgr.listWorkspacesForUser(auth.ctx.user.id),
         } : {}) });
+    }
+
+    /* ---- Site owner's admin page: users and visits ---- */
+    if (url.pathname === '/api/platform/stats' && req.method === 'GET') {
+      const sess = HOSTED_MODE ? getHostedSession(req) : null;
+      // Anyone else gets a plain "not found", so the page doesn't reveal it exists.
+      if (!sess || !isPlatformAdmin(tenantMgr.getUserById(sess.user.id))) return json(res, 404, { error: 'Not found' });
+      res.setHeader('Cache-Control', 'no-store');
+      const nowMs = Date.now();
+      const users = tenantMgr.listAllUsers().map(u => {
+        let properties = 0;
+        try { properties = (tenantMgr.getTenant(u.id).config.doors || []).length; } catch { /* missing workspace */ }
+        return { id: u.id, email: u.email, name: u.name, plan: u.plan, emailVerified: u.emailVerified,
+          googleLinked: u.googleLinked, createdAt: u.createdAt, lastSeenAt: analytics.lastSeen(u.id), properties };
+      }).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      const since = (days) => users.filter(u => nowMs - (Date.parse(u.createdAt || '') || 0) <= days * 864e5).length;
+      const active = (days) => users.filter(u => u.lastSeenAt && nowMs - Date.parse(u.lastSeenAt) <= days * 864e5).length;
+      return json(res, 200, { ok: true,
+        totals: { users: users.length, pro: users.filter(u => u.plan === 'pro').length,
+          signups7: since(7), signups30: since(30), active7: active(7), active30: active(30),
+          properties: users.reduce((n, u) => n + u.properties, 0) },
+        visits: analytics.summary(30),
+        users });
     }
 
     /* ---- Account Management Routes (HOSTED_MODE) ---- */
@@ -2127,6 +2182,7 @@ const server = createServer(async (req, res) => {
           confirmText: b.confirmText,
         });
         if (!r.ok) return json(res, r.status, { error: r.error });
+        analytics.forgetUser(ctx.user.id);
         if (isSqlConfigured()) {
           deleteWorkspaceDataInSql(r.workspaceId, r.ownerUid)
             .catch(e => log('sql delete cleanup warning:', e.message));
@@ -2353,7 +2409,9 @@ const server = createServer(async (req, res) => {
       // Viewers are read-only: cleaner links and the linen webhook path both accept writes,
       // so they are left out of what a viewer is sent.
       const writer = canWriteWorkspace(ctx);
+      if (HOSTED_MODE) analytics.touchUser(ctx.user.id);
       const payload = {
+        ...(isPlatformAdmin(ctx.user) ? { platformAdmin: true } : {}),
         lastPoll: ctx.store.lastPoll,
         doors: (ctx.config.doors || []).map(d => {
           const st = ctx.store.doors[d.id] || {};

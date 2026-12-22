@@ -171,6 +171,9 @@ footer{border-top:0}
 </div>
 
 <script>
+/* Visit count for the site owner: no cookies, nothing about the visitor is kept. */
+try{ navigator.sendBeacon("/api/hit",JSON.stringify({p:"owner",r:document.referrer})) }catch{}
+
 /* theme */
 const THEMES=["light","dark"],LABEL={light:"Light",dark:"Dark"};
 let theme="light";
