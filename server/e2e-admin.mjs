@@ -16,7 +16,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/6
 
 const start = () => spawn('node', [join(HERE, 'server.js')], { stdio: 'ignore', env: { ...process.env,
   PORT: String(PORT), DATA_DIR: DATA, SESSION_SECRET: 'admin-test', SQL_HOST: '', HOSTED_MODE: '1',
-  PLATFORM_ADMIN_EMAILS: ' Boss@Example.com , other@example.com', TZ: 'America/New_York' } });
+  PLATFORM_ADMIN_EMAILS: ' Boss@Example.com , other@example.com', CLARITY_PROJECT_ID: 'abc123def4', TZ: 'America/New_York' } });
 const up = async () => { for (let i = 0; i < 80; i++) { try { if ((await fetch(B + '/')).ok) return; } catch {} await sleep(150); } throw new Error('server did not start'); };
 const P = (u, body, ck) => fetch(B + u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(ck ? { Cookie: ck } : {}) }, body: JSON.stringify(body || {}) });
 const G = (u, ck, ua = UA) => fetch(B + u, { headers: { 'User-Agent': ua, ...(ck ? { Cookie: ck } : {}) } });
@@ -81,7 +81,56 @@ try {
   const hostRow = s.users.find(u => u.email === 'host@example.com');
   t('last active comes from using the app', !!hostRow.lastSeenAt);
 
-  console.log('\n=== 4. nothing personal is saved ===');
+  console.log('\n=== 4. admin exclusion, funnel, real-only filter, tagging, and delete ===');
+  // Signed-in admin visits and events must not inflate the counts
+  await fetch(B + '/api/hit', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'text/plain', Cookie: boss }, body: JSON.stringify({ p: '/', r: '' }) });
+  await fetch(B + '/api/event', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'text/plain' }, body: JSON.stringify({ e: 'signup_opened' }) });
+  await fetch(B + '/api/event', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'text/plain' }, body: JSON.stringify({ e: 'not_a_real_event' }) });
+  await fetch(B + '/api/event', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'text/plain', Cookie: boss }, body: JSON.stringify({ e: 'signup_opened' }) });
+
+  // Add a real (non-example.com) user and a cleaner to verify realTotals + setup signals + activity
+  const realSignup = await P('/api/signup', { email: 'sarah@coastalrentals.co', password: 'pw-real-123', name: 'Sarah' });
+  const realCk = cookie(realSignup);
+  await P('/api/setup/cleaner', { name: 'Rosa' }, realCk);
+  await P('/api/shares/new', { name: 'Owner View', properties: [] }, realCk);
+
+  const s3 = await (await G('/api/platform/stats', boss)).json();
+  t('signed-in admin visits are skipped', s3.visits.days.at(-1).views === s2.visits.days.at(-1).views, `${s3.visits.days.at(-1).views} vs ${s2.visits.days.at(-1).views}`);
+  t('public funnel event counted once (admin skipped, unknown ignored)', s3.visits.events.signup_opened === 1 && !s3.visits.events.not_a_real_event, JSON.stringify(s3.visits.events));
+  t('milestone activity recorded for signup, cleaner, share link',
+    s3.visits.recentActivity.some(a => a.type === 'signup' && a.email === 'sarah@coastalrentals.co')
+    && s3.visits.recentActivity.some(a => a.type === 'cleaner_added' && a.email === 'sarah@coastalrentals.co')
+    && s3.visits.recentActivity.some(a => a.type === 'share_link_created' && a.email === 'sarah@coastalrentals.co'));
+  t('realTotals excludes admin and @example.com test users', s3.realTotals.users === 1 && s3.totals.users === 3 && s3.hiddenCount === 2, JSON.stringify({ real: s3.realTotals.users, all: s3.totals.users, hidden: s3.hiddenCount }));
+  const sarahRow = s3.users.find(u => u.email === 'sarah@coastalrentals.co');
+  t('setup counts show cleaners and share links', sarahRow.cleaners === 1 && sarahRow.shares === 1 && !sarahRow.internal);
+
+  // Non-admin cannot access internal toggle or delete
+  t('non-admin cannot toggle internal', (await P('/api/platform/users/internal', { email: 'sarah@coastalrentals.co', internal: true }, realCk)).status === 404);
+  t('non-admin cannot delete users', (await P('/api/platform/users/delete', { userId: hostRow.id }, realCk)).status === 404);
+
+  // Admin can tag an account as Mine/internal and untag it
+  t('admin can tag account as internal', (await P('/api/platform/users/internal', { email: 'sarah@coastalrentals.co', internal: true }, boss)).status === 200);
+  const s4 = await (await G('/api/platform/stats', boss)).json();
+  t('tagged account hidden from realTotals', s4.realTotals.users === 0 && s4.hiddenCount === 3);
+  await P('/api/platform/users/internal', { email: 'sarah@coastalrentals.co', internal: false }, boss);
+
+  // Admin cannot delete themselves, CAN delete a test account
+  const bossRow = s4.users.find(u => u.email === 'boss@example.com');
+  t('admin cannot delete own account', (await P('/api/platform/users/delete', { userId: bossRow.id }, boss)).status === 400);
+  t('admin can delete test account', (await P('/api/platform/users/delete', { userId: hostRow.id }, boss)).status === 200);
+  const s5 = await (await G('/api/platform/stats', boss)).json();
+  t('deleted test account is gone', !s5.users.some(u => u.id === hostRow.id) && s5.totals.users === 2);
+  t('integrations status reflects configured env vars', s5.integrations?.clarity === true && s5.integrations?.posthog === false);
+
+  const pubPage = await G('/');
+  const pubHtml = await pubPage.text();
+  const pubCsp = pubPage.headers.get('content-security-policy') || '';
+  t('public page includes Clarity snippet with CSP allowlist', pubHtml.includes('clarity.ms/tag/') && pubHtml.includes('abc123def4') && pubCsp.includes('https://www.clarity.ms'));
+  const admHtml = await (await G('/', boss)).text();
+  t('admin page skips Clarity snippet', !admHtml.includes('clarity.ms/tag/'));
+
+  console.log('\n=== 5. nothing personal is saved ===');
   await sleep(5600);
   const file = join(DATA, 'analytics.json');
   t('counts are saved to disk', existsSync(file));

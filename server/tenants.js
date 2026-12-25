@@ -428,14 +428,16 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
     });
   }
 
-  async function deleteAccount(userId, { password = '', confirmText = '' } = {}) {
+  async function deleteAccount(userId, { password = '', confirmText = '', bypassAuth = false } = {}) {
     const user = getRawUserById(userId);
     if (!user) return { ok: false, status: 404, error: 'Account not found.' };
-    if (user.passwordHash) {
-      const okPw = await bcrypt.compare(String(password || ''), user.passwordHash);
-      if (!okPw) return { ok: false, status: 401, error: 'Enter your current password to delete your account.' };
-    } else if (String(confirmText || '').trim().toUpperCase() !== 'DELETE') {
-      return { ok: false, status: 400, error: 'Type DELETE to confirm account deletion.' };
+    if (!bypassAuth) {
+      if (user.passwordHash) {
+        const okPw = await bcrypt.compare(String(password || ''), user.passwordHash);
+        if (!okPw) return { ok: false, status: 401, error: 'Enter your current password to delete your account.' };
+      } else if (String(confirmText || '').trim().toUpperCase() !== 'DELETE') {
+        return { ok: false, status: 400, error: 'Type DELETE to confirm account deletion.' };
+      }
     }
 
     // Remove this user from any shared workspaces they joined.
@@ -467,7 +469,7 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
     const ownerUid = user.firebaseUid || user.id;
     usersDoc.users = usersDoc.users.filter(u => u.id !== user.id);
     saveUsers();
-    return { ok: true, workspaceId: user.id, ownerUid };
+    return { ok: true, workspaceId: user.id, ownerUid, email: user.email };
   }
 
   function getRawUserById(userId) {

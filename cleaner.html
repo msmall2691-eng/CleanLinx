@@ -273,7 +273,7 @@ details.getin .gi{padding:0 13px 12px;font-size:14px;line-height:1.5;white-space
 
 <script>
 /* Visit count for the site owner: no cookies, nothing about the visitor is kept. */
-try{ navigator.sendBeacon("/api/hit",JSON.stringify({p:"cleaner",r:document.referrer})) }catch{}
+try{ if(localStorage.getItem("tb_analytics_ignore")!=="1") navigator.sendBeacon("/api/hit",JSON.stringify({p:"cleaner",r:document.referrer})) }catch{}
 
 /* ===== light / dark / follow-the-device ===== */
 const THEMES=["light","dark"];

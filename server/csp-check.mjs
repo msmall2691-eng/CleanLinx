@@ -14,6 +14,11 @@ assert.ok(dir('connect-src').includes('https://identitytoolkit.googleapis.com'))
 assert.ok(dir('img-src').includes('https://lh3.googleusercontent.com'), 'Google profile photos');
 assert.ok(dir('script-src').includes('https://js.stripe.com'), 'Stripe still allowed');
 assert.ok(!buildCsp('abc', '').includes('undefined'), 'no auth domain configured stays valid');
+assert.ok(!csp.includes('clarity.ms') && !csp.includes('posthog.com'), 'third-party analytics omitted unless configured');
+const cspClarity = buildCsp('abc', '', { clarity: true });
+assert.ok(cspClarity.includes('https://www.clarity.ms') && cspClarity.includes('https://*.clarity.ms'), 'Clarity allowed when configured');
+const cspPh = buildCsp('abc', '', { posthogHost: 'https://us.i.posthog.com', posthogOrigins: ['https://us.i.posthog.com', 'https://us-assets.i.posthog.com'] });
+assert.ok(cspPh.includes('https://us.i.posthog.com') && cspPh.includes('https://us-assets.i.posthog.com'), 'PostHog allowed when configured');
 console.log('csp-check: ok');
 
 import { withScriptNonce } from './csp.js';

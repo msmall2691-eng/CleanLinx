@@ -142,9 +142,75 @@ const analytics = createAnalytics({ dataDir: DATA_DIR, timezone: process.env.TZ 
 // The site owner's admin page. Only these signed-in, email-verified accounts can see it.
 const PLATFORM_ADMIN_EMAILS = new Set(String(process.env.PLATFORM_ADMIN_EMAILS || '')
   .split(',').map(e => e.trim().toLowerCase()).filter(Boolean));
+const PLATFORM_INTERNAL_EMAILS = new Set(String(process.env.PLATFORM_INTERNAL_EMAILS || '')
+  .split(',').map(e => e.trim().toLowerCase()).filter(Boolean));
+const TEST_EMAIL_RE = /@example\.(com|org|net)$/i;
+function isTestEmail(email) {
+  return TEST_EMAIL_RE.test(String(email || '').trim().toLowerCase());
+}
+function isInternalAccount(email) {
+  const e = String(email || '').trim().toLowerCase();
+  if (!e) return false;
+  return PLATFORM_ADMIN_EMAILS.has(e) || PLATFORM_INTERNAL_EMAILS.has(e)
+    || analytics.isInternalEmail(e) || isTestEmail(e);
+}
 function isPlatformAdmin(user) {
   return HOSTED_MODE && !!user && !!user.emailVerified
     && PLATFORM_ADMIN_EMAILS.has(String(user.email || '').toLowerCase());
+}
+function isAdminOrInternalRequest(req) {
+  if (!HOSTED_MODE) return false;
+  try {
+    const sess = getHostedSession(req);
+    if (!sess) return false;
+    const u = tenantMgr.getUserById(sess.user.id);
+    return isPlatformAdmin(u) || isInternalAccount(u?.email);
+  } catch { return false; }
+}
+const PUBLIC_ANALYTICS_EVENTS = new Set([
+  'signup_opened', 'login_opened', 'pricing_viewed', 'faq_viewed',
+  'tour_played', 'sample_tapped', 'upgrade_clicked',
+]);
+
+/* Optional session-replay & heatmap analytics (Microsoft Clarity and/or PostHog).
+   Disabled unless the corresponding env var is set and passes strict validation. */
+const CLARITY_PROJECT_ID = (() => {
+  const raw = String(process.env.CLARITY_PROJECT_ID || '').trim();
+  return /^[a-zA-Z0-9]{6,20}$/.test(raw) ? raw : '';
+})();
+const POSTHOG_KEY = (() => {
+  const raw = String(process.env.POSTHOG_KEY || '').trim();
+  return /^phc_[a-zA-Z0-9_-]{10,120}$/.test(raw) ? raw : '';
+})();
+const POSTHOG_HOST = (() => {
+  const raw = String(process.env.POSTHOG_HOST || 'https://us.i.posthog.com').trim();
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' ? u.origin : 'https://us.i.posthog.com';
+  } catch { return 'https://us.i.posthog.com'; }
+})();
+const POSTHOG_ASSET_HOST = POSTHOG_HOST === 'https://us.i.posthog.com'
+  ? 'https://us-assets.i.posthog.com'
+  : POSTHOG_HOST === 'https://eu.i.posthog.com'
+    ? 'https://eu-assets.i.posthog.com'
+    : POSTHOG_HOST;
+const POSTHOG_ORIGINS = POSTHOG_KEY ? [...new Set([POSTHOG_HOST, POSTHOG_ASSET_HOST])] : [];
+const CSP_ANALYTICS_OPTS = {
+  clarity: Boolean(CLARITY_PROJECT_ID),
+  posthogHost: POSTHOG_KEY ? POSTHOG_HOST : '',
+  posthogOrigins: POSTHOG_ORIGINS,
+};
+
+function analyticsHeadSnippet(nonce) {
+  if (!CLARITY_PROJECT_ID && !POSTHOG_KEY) return '';
+  const parts = [];
+  if (CLARITY_PROJECT_ID) {
+    parts.push(`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script",${JSON.stringify(CLARITY_PROJECT_ID)});`);
+  }
+  if (POSTHOG_KEY) {
+    parts.push(`!function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=${JSON.stringify(POSTHOG_ASSET_HOST)}+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register register_once unregister identify reset opt_out_capturing has_opted_out_capturing opt_in_capturing".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);posthog.init(${JSON.stringify(POSTHOG_KEY)},{api_host:${JSON.stringify(POSTHOG_HOST)},person_profiles:"identified_only",session_recording:{maskAllInputs:true}});`);
+  }
+  return `<script nonce="${nonce}">(function(){try{if(localStorage.getItem("tb_analytics_ignore")==="1")return;var p=location.pathname;if(p==="/reset"||p==="/verify")return;}catch{}${parts.join('')}})();</script>`;
 }
 let licenseStore = null;
 let singleCtx = null;
@@ -1831,7 +1897,7 @@ const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Content-Security-Policy', buildCsp(nonce, FIREBASE_AUTH_ORIGIN));
+  res.setHeader('Content-Security-Policy', buildCsp(nonce, FIREBASE_AUTH_ORIGIN, CSP_ANALYTICS_OPTS));
   if (PUBLIC_ORIGIN && PUBLIC_ORIGIN.startsWith('https:')) {
     res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
   }
@@ -1869,7 +1935,7 @@ const server = createServer(async (req, res) => {
     let body = '';
     req.on('data', c => { if (body.length < 1024) body += c; });
     req.on('end', () => {
-      if (HOSTED_MODE) {
+      if (HOSTED_MODE && !isAdminOrInternalRequest(req)) {
         try {
           const b = JSON.parse(body || '{}');
           const p = String(b.p || '').replace(/\/+$/, '') || '/';
@@ -1877,6 +1943,22 @@ const server = createServer(async (req, res) => {
             : p.startsWith('/invite/') ? 'invite link'
             : (p === '/' || SITE_PAGE_PATHS.has(p) || ['/login', '/signup', '/reset', '/verify'].includes(p)) ? p : 'other';
           analytics.recordVisit(req, page, typeof b.r === 'string' ? b.r.slice(0, 300) : '');
+        } catch { /* ignore a bad body */ }
+      }
+      res.writeHead(204); res.end();
+    });
+    return;
+  }
+  /* Anonymous public funnel event beacon (whitelisted names only, no PII, skips bots & admins). */
+  if (url.pathname === '/api/event' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { if (body.length < 512) body += c; });
+    req.on('end', () => {
+      if (HOSTED_MODE && !isAdminOrInternalRequest(req)) {
+        try {
+          const b = JSON.parse(body || '{}');
+          const name = String(b.e || '').trim();
+          if (PUBLIC_ANALYTICS_EVENTS.has(name)) analytics.recordEvent(req, name);
         } catch { /* ignore a bad body */ }
       }
       res.writeHead(204); res.end();
@@ -1925,6 +2007,9 @@ const server = createServer(async (req, res) => {
         tenantMgr.acceptInvite({ rawToken: b.inviteToken, userId: resUser.user.id });
       }
       syncUserBestEffort(resUser.user);
+      if (resUser.created) {
+        analytics.recordActivity({ type: 'signup', userId: resUser.user.id, email: resUser.user.email, detail: 'Google' });
+      }
       const token = signSessionToken(resUser.user.id, SESSION_SECRET, 60 * 60 * 24 * 30, resUser.tokenVersion || 0);
       setHostedCookie(req, res, token);
       log(`google sign-in: ${resUser.user.id} (${resUser.user.email})`);
@@ -1939,6 +2024,7 @@ const server = createServer(async (req, res) => {
         tenantMgr.acceptInvite({ rawToken: b.inviteToken, userId: created.user.id });
       }
       syncUserBestEffort(created.user);
+      analytics.recordActivity({ type: 'signup', userId: created.user.id, email: created.user.email });
       const token = signSessionToken(created.user.id, SESSION_SECRET, 60 * 60 * 24 * 30, created.tokenVersion || 0);
       setHostedCookie(req, res, token);
       log(`new account: ${created.user.id} (${created.user.email})`);
@@ -2053,27 +2139,112 @@ const server = createServer(async (req, res) => {
         } : {}) });
     }
 
-    /* ---- Site owner's admin page: users and visits ---- */
-    if (url.pathname === '/api/platform/stats' && req.method === 'GET') {
+    /* ---- Site owner's admin page: users, visits, funnel, and cleanup ---- */
+    if (url.pathname.startsWith('/api/platform/')) {
       const sess = HOSTED_MODE ? getHostedSession(req) : null;
-      // Anyone else gets a plain "not found", so the page doesn't reveal it exists.
-      if (!sess || !isPlatformAdmin(tenantMgr.getUserById(sess.user.id))) return json(res, 404, { error: 'Not found' });
+      const adminUser = sess ? tenantMgr.getUserById(sess.user.id) : null;
+      // Anyone else gets a plain "not found", so these routes don't reveal they exist.
+      if (!sess || !isPlatformAdmin(adminUser)) return json(res, 404, { error: 'Not found' });
       res.setHeader('Cache-Control', 'no-store');
-      const nowMs = Date.now();
-      const users = tenantMgr.listAllUsers().map(u => {
-        let properties = 0;
-        try { properties = (tenantMgr.getTenant(u.id).config.doors || []).length; } catch { /* missing workspace */ }
-        return { id: u.id, email: u.email, name: u.name, plan: u.plan, emailVerified: u.emailVerified,
-          googleLinked: u.googleLinked, createdAt: u.createdAt, lastSeenAt: analytics.lastSeen(u.id), properties };
-      }).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-      const since = (days) => users.filter(u => nowMs - (Date.parse(u.createdAt || '') || 0) <= days * 864e5).length;
-      const active = (days) => users.filter(u => u.lastSeenAt && nowMs - Date.parse(u.lastSeenAt) <= days * 864e5).length;
-      return json(res, 200, { ok: true,
-        totals: { users: users.length, pro: users.filter(u => u.plan === 'pro').length,
-          signups7: since(7), signups30: since(30), active7: active(7), active30: active(30),
-          properties: users.reduce((n, u) => n + u.properties, 0) },
-        visits: analytics.summary(30),
-        users });
+
+      if (url.pathname === '/api/platform/stats' && req.method === 'GET') {
+        const nowMs = Date.now();
+        const users = tenantMgr.listAllUsers().map(u => {
+          let properties = 0, feeds = 0, bookings = 0, cleaners = 0, shares = 0;
+          try {
+            const t = tenantMgr.getTenant(u.id);
+            const doors = t.config.doors || [];
+            properties = doors.length;
+            cleaners = (t.config.cleaners || []).length;
+            shares = (t.config.shares || []).length;
+            for (const d of doors) {
+              if (d.ical) feeds++;
+              if (Array.isArray(d.icalExtra)) feeds += d.icalExtra.filter(Boolean).length;
+              const st = t.store?.doors?.[d.id];
+              if (st?.ics) {
+                try { bookings += parseFeed(st.ics).length; } catch {}
+              }
+            }
+          } catch { /* missing workspace */ }
+          const emailLower = String(u.email || '').toLowerCase();
+          const isAdmin = PLATFORM_ADMIN_EMAILS.has(emailLower);
+          const isTest = isTestEmail(emailLower);
+          const internal = isInternalAccount(emailLower);
+          return {
+            id: u.id, email: u.email, name: u.name, plan: u.plan, emailVerified: u.emailVerified,
+            googleLinked: u.googleLinked, createdAt: u.createdAt, lastSeenAt: analytics.lastSeen(u.id),
+            properties, feeds, bookings, cleaners, shares,
+            internal, isTest, isAdmin,
+            markedInternal: analytics.isInternalEmail(emailLower),
+          };
+        }).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
+        const calcTotals = (list) => {
+          const since = (days) => list.filter(u => nowMs - (Date.parse(u.createdAt || '') || 0) <= days * 864e5).length;
+          const active = (days) => list.filter(u => u.lastSeenAt && nowMs - Date.parse(u.lastSeenAt) <= days * 864e5).length;
+          return {
+            users: list.length,
+            pro: list.filter(u => u.plan === 'pro').length,
+            signups7: since(7),
+            signups30: since(30),
+            active7: active(7),
+            active30: active(30),
+            properties: list.reduce((n, u) => n + u.properties, 0),
+            feeds: list.reduce((n, u) => n + u.feeds, 0),
+            cleaners: list.reduce((n, u) => n + u.cleaners, 0),
+            shares: list.reduce((n, u) => n + u.shares, 0),
+          };
+        };
+
+        const realUsers = users.filter(u => !u.internal);
+        const visits = analytics.summary(30);
+        visits.recentActivity = (visits.recentActivity || []).map(a => ({
+          ...a,
+          internal: a.email ? isInternalAccount(a.email) : false,
+        }));
+
+        return json(res, 200, {
+          ok: true,
+          totals: calcTotals(users),
+          realTotals: calcTotals(realUsers),
+          hiddenCount: users.length - realUsers.length,
+          integrations: {
+            clarity: Boolean(CLARITY_PROJECT_ID),
+            posthog: Boolean(POSTHOG_KEY),
+          },
+          visits,
+          users,
+        });
+      }
+
+      if (url.pathname === '/api/platform/users/internal' && req.method === 'POST') {
+        const b = await readBody(req);
+        const email = String(b.email || '').trim().toLowerCase();
+        if (!email || !email.includes('@')) return json(res, 400, { error: 'Enter a valid email.' });
+        analytics.setInternalEmail(email, Boolean(b.internal));
+        return json(res, 200, { ok: true, email, internal: isInternalAccount(email) });
+      }
+
+      if (url.pathname === '/api/platform/users/delete' && req.method === 'POST') {
+        const b = await readBody(req);
+        const targetId = String(b.userId || '').trim();
+        const target = tenantMgr.getUserById(targetId);
+        if (!target) return json(res, 404, { error: 'Account not found.' });
+        if (target.id === adminUser.id || PLATFORM_ADMIN_EMAILS.has(String(target.email || '').toLowerCase())) {
+          return json(res, 400, { error: 'Cannot delete a site admin account from this page.' });
+        }
+        const r = await tenantMgr.deleteAccount(target.id, { bypassAuth: true });
+        if (!r.ok) return json(res, r.status, { error: r.error });
+        analytics.forgetUser(target.id);
+        if (isSqlConfigured()) {
+          deleteWorkspaceDataInSql(r.workspaceId, r.ownerUid)
+            .catch(e => log('sql admin delete cleanup warning:', e.message));
+        }
+        log(`admin deleted account: ${r.workspaceId} (${r.email})`);
+        return json(res, 200, { ok: true, deletedId: target.id });
+      }
+
+      return json(res, 404, { error: 'Not found' });
     }
 
     /* ---- Account Management Routes (HOSTED_MODE) ---- */
@@ -2083,6 +2254,7 @@ const server = createServer(async (req, res) => {
       const r = tenantMgr.consumeEmailVerification(b.token);
       if (!r.ok) return json(res, r.status, { error: r.error });
       syncUserBestEffort(r.user);
+      analytics.recordActivity({ type: 'email_verified', userId: r.user.id, email: r.user.email });
       log(`email verified for ${r.user.id}`);
       return json(res, 200, { ok: true, user: r.user });
     }
@@ -2216,7 +2388,11 @@ const server = createServer(async (req, res) => {
             subscriptionStatus: 'active',
             eventCreated: event.created || null,
           });
-          if (updated) { syncUserBestEffort(updated); log(`billing: ${updated.id} upgraded to Pro via Stripe checkout`); }
+          if (updated) {
+            syncUserBestEffort(updated);
+            analytics.recordActivity({ type: 'upgraded_pro', userId: updated.id, email: updated.email, detail: 'Stripe' });
+            log(`billing: ${updated.id} upgraded to Pro via Stripe checkout`);
+          }
         }
       } else if (type === 'customer.subscription.created' || type === 'customer.subscription.updated' || type === 'customer.subscription.deleted') {
         const status = type === 'customer.subscription.deleted' ? 'canceled' : String(obj.status || 'canceled');
@@ -2331,6 +2507,7 @@ const server = createServer(async (req, res) => {
         }
         const rawUser = tenantMgr.getRawUserById(ctx.user.id);
         const session = await createCheckoutSession({ user: rawUser, origin: originOf(req) });
+        analytics.recordActivity({ type: 'checkout_started', userId: ctx.user.id, email: ctx.user.email });
         return json(res, 200, { ok: true, url: session.url, sessionId: session.id });
       }
       if (part === 'portal' && req.method === 'POST') {
@@ -2365,6 +2542,7 @@ const server = createServer(async (req, res) => {
           subscriptionStatus: 'active',
         });
         syncUserBestEffort(updated);
+        analytics.recordActivity({ type: 'upgraded_pro', userId: updated.id, email: updated.email, detail: 'Stripe' });
         log(`billing: ${updated.id} verified Checkout session -> Pro`);
         return json(res, 200, { ok: true, user: updated });
       }
@@ -2380,6 +2558,9 @@ const server = createServer(async (req, res) => {
           licenseLabel: result.label,
         });
         syncUserBestEffort(updated);
+        if (!result.alreadyOwned) {
+          analytics.recordActivity({ type: 'upgraded_pro', userId: updated.id, email: updated.email, detail: 'License' });
+        }
         log(`billing: ${updated.id} unlocked Pro via license (${result.label})`);
         return json(res, 200, { ok: true, user: updated, alreadyOwned: !!result.alreadyOwned });
       }
@@ -2786,6 +2967,9 @@ const server = createServer(async (req, res) => {
         if (door) Object.assign(door, fields);
         else { door = { id: freeId(ctx, slug(name)), ...fields }; ctx.config.doors.push(door); }
         ctx.saveConfig();
+        if (HOSTED_MODE && isNewDoor) {
+          analytics.recordActivity({ type: 'property_added', userId: ctx.workspaceId, email: ctx.workspaceOwner?.email || ctx.user?.email || '', detail: icalUrl ? sourceOf(icalUrl) : '' });
+        }
         await inPollLane(ctx, () => pollDoor(door, fetch, ctx));
         ctx.saveStore();
         const newlyAssigned = pick.cleaner && (isNewDoor || !sameName(prevCleaner, pick.name));
@@ -2967,6 +3151,9 @@ const server = createServer(async (req, res) => {
           if (r.cleaner === c) { d.cleaner = d.who = c.name; linked.push(d.name); }
         }
         ctx.saveConfig();
+        if (HOSTED_MODE) {
+          analytics.recordActivity({ type: 'cleaner_added', userId: ctx.workspaceId, email: ctx.workspaceOwner?.email || ctx.user?.email || '' });
+        }
         const intro = linked.length ? await sendScheduleIntro(ctx, c, { origin: originOf(req) }) : null;
         return json(res, 200, { ok: true, cleaner: { ...c, smsOptedOut: Boolean(c.smsOptOut), link: `/c/${c.token}` },
           linked, intro, introNote: introNote(intro, c.name) });
@@ -3200,6 +3387,9 @@ const server = createServer(async (req, res) => {
         const sh = { id: 'sh' + Date.now().toString(36), name: String(b.name || '').trim() || 'Shared schedule',
           token: newSecret(), properties: Array.isArray(b.properties) ? b.properties : [], note: '' };
         ctx.config.shares.push(sh); ctx.saveConfig();
+        if (HOSTED_MODE) {
+          analytics.recordActivity({ type: 'share_link_created', userId: ctx.workspaceId, email: ctx.workspaceOwner?.email || ctx.user?.email || '' });
+        }
         return json(res, 200, { ok: true, share: { ...sh, link: `/s/${sh.token}` } });
       }
       if (part === 'update' && req.method === 'POST') {
@@ -3535,10 +3725,12 @@ const server = createServer(async (req, res) => {
           }
           if (rel === 'index.html') {
             const src = body.toString('utf8');
+            const analyticsTag = isAdminOrInternalRequest(req) ? '' : analyticsHeadSnippet(nonce);
             const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">'
               + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
               + '<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}'
               + 'img{max-width:100%}[hidden]{display:none!important}</style>'
+              + analyticsTag
               + src.replace('<script>', `<script nonce="${nonce}">`) + '</body></html>';
             res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
             return res.end(html);
