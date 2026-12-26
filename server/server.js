@@ -1946,7 +1946,7 @@ const server = createServer(async (req, res) => {
           const page = b.p === 'cleaner' ? 'cleaner page' : b.p === 'owner' ? 'owner page'
             : p.startsWith('/invite/') ? 'invite link'
             : (p === '/' || SITE_PAGE_PATHS.has(p) || ['/login', '/signup', '/reset', '/verify'].includes(p)) ? p : 'other';
-          analytics.recordVisit(req, page, typeof b.r === 'string' ? b.r.slice(0, 300) : '');
+          analytics.recordVisit(req, page, typeof b.r === 'string' ? b.r.slice(0, 300) : '', typeof b.u === 'string' ? b.u.slice(0, 60) : '');
         } catch { /* ignore a bad body */ }
       }
       res.writeHead(204); res.end();
@@ -2186,16 +2186,24 @@ const server = createServer(async (req, res) => {
         const calcTotals = (list) => {
           const since = (days) => list.filter(u => nowMs - (Date.parse(u.createdAt || '') || 0) <= days * 864e5).length;
           const active = (days) => list.filter(u => u.lastSeenAt && nowMs - Date.parse(u.lastSeenAt) <= days * 864e5).length;
+          const pro = list.filter(u => u.plan === 'pro').length;
+          const activated = list.filter(u => u.properties > 0).length;
+          const properties = list.reduce((n, u) => n + u.properties, 0);
           return {
             users: list.length,
-            pro: list.filter(u => u.plan === 'pro').length,
+            pro,
+            proPct: list.length ? Math.round((pro / list.length) * 100) : 0,
+            activated,
+            activationPct: list.length ? Math.round((activated / list.length) * 100) : 0,
+            avgProps: activated ? Number((properties / activated).toFixed(1)) : 0,
             signups7: since(7),
             signups30: since(30),
             activeToday: active(1),
             active7: active(7),
             active30: active(30),
-            properties: list.reduce((n, u) => n + u.properties, 0),
+            properties,
             feeds: list.reduce((n, u) => n + u.feeds, 0),
+            bookings: list.reduce((n, u) => n + u.bookings, 0),
             cleaners: list.reduce((n, u) => n + u.cleaners, 0),
             shares: list.reduce((n, u) => n + u.shares, 0),
           };
