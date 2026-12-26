@@ -139,9 +139,11 @@ function saveJson(p, obj) {
 /* ---------- tenant vs single-tenant storage ---------- */
 let tenantMgr = null;
 const analytics = createAnalytics({ dataDir: DATA_DIR, timezone: process.env.TZ || 'America/New_York' });
-// The site owner's admin page. Only these signed-in, email-verified accounts can see it.
-const PLATFORM_ADMIN_EMAILS = new Set(String(process.env.PLATFORM_ADMIN_EMAILS || '')
-  .split(',').map(e => e.trim().toLowerCase()).filter(Boolean));
+// The site owner's admin page. Locked strictly to the owner's verified email in production.
+const OWNER_ADMIN_EMAIL = 'msmall2691@gmail.com';
+const PLATFORM_ADMIN_EMAILS = process.env.ALLOW_TEST_ADMIN_EMAILS === '1'
+  ? new Set(String(process.env.PLATFORM_ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean))
+  : new Set([OWNER_ADMIN_EMAIL]);
 const PLATFORM_INTERNAL_EMAILS = new Set(String(process.env.PLATFORM_INTERNAL_EMAILS || '')
   .split(',').map(e => e.trim().toLowerCase()).filter(Boolean));
 const TEST_EMAIL_RE = /@example\.(com|org|net)$/i;
@@ -170,6 +172,8 @@ function isAdminOrInternalRequest(req) {
 const PUBLIC_ANALYTICS_EVENTS = new Set([
   'signup_opened', 'login_opened', 'pricing_viewed', 'faq_viewed',
   'tour_played', 'sample_tapped', 'upgrade_clicked',
+  'app_schedule', 'app_props', 'app_cleaners', 'app_notify',
+  'app_share', 'app_integrations', 'app_team', 'app_billing', 'app_account',
 ]);
 
 /* Optional session-replay & heatmap analytics (Microsoft Clarity and/or PostHog).
@@ -2187,6 +2191,7 @@ const server = createServer(async (req, res) => {
             pro: list.filter(u => u.plan === 'pro').length,
             signups7: since(7),
             signups30: since(30),
+            activeToday: active(1),
             active7: active(7),
             active30: active(30),
             properties: list.reduce((n, u) => n + u.properties, 0),

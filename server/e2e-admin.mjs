@@ -16,7 +16,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/6
 
 const start = () => spawn('node', [join(HERE, 'server.js')], { stdio: 'ignore', env: { ...process.env,
   PORT: String(PORT), DATA_DIR: DATA, SESSION_SECRET: 'admin-test', SQL_HOST: '', HOSTED_MODE: '1',
-  PLATFORM_ADMIN_EMAILS: ' Boss@Example.com , other@example.com', CLARITY_PROJECT_ID: 'abc123def4', TZ: 'America/New_York' } });
+  ALLOW_TEST_ADMIN_EMAILS: '1', PLATFORM_ADMIN_EMAILS: ' Boss@Example.com , other@example.com', CLARITY_PROJECT_ID: 'abc123def4', TZ: 'America/New_York' } });
 const up = async () => { for (let i = 0; i < 80; i++) { try { if ((await fetch(B + '/')).ok) return; } catch {} await sleep(150); } throw new Error('server did not start'); };
 const P = (u, body, ck) => fetch(B + u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(ck ? { Cookie: ck } : {}) }, body: JSON.stringify(body || {}) });
 const G = (u, ck, ua = UA) => fetch(B + u, { headers: { 'User-Agent': ua, ...(ck ? { Cookie: ck } : {}) } });

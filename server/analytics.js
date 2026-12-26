@@ -53,9 +53,28 @@ export function createAnalytics({ dataDir, timezone = 'America/New_York', now = 
   const saveSoon = () => { if (!timer) { timer = setTimeout(save, 5000); timer.unref?.(); } };
 
   function dayDoc(d) {
-    const day = (doc.days[d] ??= { views: 0, visitors: 0, pages: {}, refs: {}, events: {} });
+    const day = (doc.days[d] ??= { views: 0, visitors: 0, pages: {}, refs: {}, events: {}, devices: {}, countries: {} });
     if (!day.events || typeof day.events !== 'object') day.events = {};
+    if (!day.devices || typeof day.devices !== 'object') day.devices = {};
+    if (!day.countries || typeof day.countries !== 'object') day.countries = {};
     return day;
+  }
+
+  function deviceClass(ua) {
+    if (/ipad|tablet|playbook|silk|(android(?!.*mobi))/i.test(ua)) return 'Tablet';
+    if (/mobile|iphone|ipod|android|blackberry|iemobile|opera mini/i.test(ua)) return 'Mobile';
+    return 'Desktop';
+  }
+
+  function countryCode(req) {
+    const raw = String(
+      req.headers['cf-ipcountry']
+      || req.headers['x-vercel-ip-country']
+      || req.headers['x-country-code']
+      || req.headers['fly-client-country']
+      || ''
+    ).trim().toUpperCase();
+    return /^[A-Z]{2}$/.test(raw) && raw !== 'XX' && raw !== 'T1' ? raw : '';
   }
 
   function visitorHash(req, d) {
@@ -78,7 +97,13 @@ export function createAnalytics({ dataDir, timezone = 'America/New_York', now = 
     seen.set(id, n + 1);
     const day = dayDoc(d);
     day.views++;
-    if (!n) day.visitors++;
+    if (!n) {
+      day.visitors++;
+      const dev = deviceClass(String(req.headers['user-agent'] || ''));
+      day.devices[dev] = (day.devices[dev] || 0) + 1;
+      const cc = countryCode(req);
+      if (cc) day.countries[cc] = (day.countries[cc] || 0) + 1;
+    }
     const label = String(page).slice(0, 40);
     day.pages[label] = (day.pages[label] || 0) + 1;
     let ref = '';
@@ -161,9 +186,9 @@ export function createAnalytics({ dataDir, timezone = 'America/New_York', now = 
     return true;
   }
 
-  /** Daily totals for the last `n` days (oldest first) plus top pages, referrers, funnel events, and recent activity. */
+  /** Daily totals for the last `n` days (oldest first) plus top pages, referrers, devices, countries, funnel events, and recent activity. */
   function summary(n = 30) {
-    const out = [], pages = {}, refs = {}, events = {};
+    const out = [], pages = {}, refs = {}, events = {}, devices = {}, countries = {};
     // Step through calendar dates (in UTC, which has no clock changes) so each day appears once.
     const [y, m, dd] = today().split('-').map(Number);
     for (let i = n - 1; i >= 0; i--) {
@@ -174,6 +199,8 @@ export function createAnalytics({ dataDir, timezone = 'America/New_York', now = 
         for (const [k, v] of Object.entries(day.pages || {})) pages[k] = (pages[k] || 0) + v;
         for (const [k, v] of Object.entries(day.refs || {})) refs[k] = (refs[k] || 0) + v;
         for (const [k, v] of Object.entries(day.events || {})) events[k] = (events[k] || 0) + v;
+        for (const [k, v] of Object.entries(day.devices || {})) devices[k] = (devices[k] || 0) + v;
+        for (const [k, v] of Object.entries(day.countries || {})) countries[k] = (countries[k] || 0) + v;
       }
     }
     const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name, count]) => ({ name, count }));
@@ -181,6 +208,8 @@ export function createAnalytics({ dataDir, timezone = 'America/New_York', now = 
       days: out,
       topPages: top(pages),
       topReferrers: top(refs),
+      topDevices: top(devices),
+      topCountries: top(countries),
       events,
       recentActivity: doc.activity.slice(0, 60),
     };
