@@ -484,6 +484,7 @@ function mergedSummary(st) {
   return { guests: guests.length, blocks: ev.length - guests.length, bySite };
 }
 function linkSummary(door, st) {
+  if (door.homeDates) return [];
   const extra = (st && st.extra) || [];
   return [{ source: sourceOf(door.ical), main: true, failures: (st && st.failures) || 0 },
     ...extraLinks(door).map((url, i) => {
@@ -541,7 +542,11 @@ async function pollDoor(door, fetchImpl = fetch, ctx = singleCtx, { scheduled = 
   if (!scheduled || feedDue(st)) {
     st.lastTry = now();
     try {
-      const text = guardEmptyFeed(st, st.mainIcs, await grab(door.ical), today(ctx));
+      // Encode each visit as a local calendar entry for the existing sync and assignment pipeline.
+      const text = door.homeDates ? eventsToIcs(door.homeDates.map(date => ({
+        uid: 'home-' + date, firstNight: addDays(date, -1), checkout: date,
+        summary: 'Home cleaning', source: 'Residential'
+      }))) : guardEmptyFeed(st, st.mainIcs, await grab(door.ical), today(ctx));
       Object.assign(st, { failures: 0, lastOk: now() });
       if (text === null) mainError = heldMessage(st);
       else { st.mainIcs = text; fresh = true; }
@@ -648,7 +653,7 @@ function jobsFor(door, stIn, ctx = singleCtx) {
   const st = stIn || (ctx ? ctx.store.doors[door.id] : null);
   if (!st || !st.ics) return [];
   const jobs = deriveJobs({
-    id: door.id, name: door.name, hostName: door.who || '', platform: door.platform || 'ical',
+    id: door.id, name: door.name, hostName: door.who || '', platform: door.homeDates ? 'residential' : door.platform || 'ical',
     cleanerId: door.cleaner || '', cleanMinutes: door.minutes || 120,
     checkoutTime: door.checkout || '11:00', checkinTime: door.checkin || '15:00',
   }, doorEvents(door, st));
@@ -2154,7 +2159,7 @@ const server = createServer(async (req, res) => {
       if (url.pathname === '/api/platform/stats' && req.method === 'GET') {
         const nowMs = Date.now();
         const users = tenantMgr.listAllUsers().map(u => {
-          let properties = 0, feeds = 0, bookings = 0, cleaners = 0, shares = 0;
+          let homes = 0, homeVisits = 0, properties = 0, feeds = 0, bookings = 0, cleaners = 0, shares = 0;
           try {
             const t = tenantMgr.getTenant(u.id);
             const doors = t.config.doors || [];
@@ -2162,6 +2167,11 @@ const server = createServer(async (req, res) => {
             cleaners = (t.config.cleaners || []).length;
             shares = (t.config.shares || []).length;
             for (const d of doors) {
+              if (d.homeDates) {
+                homes++;
+                homeVisits += d.homeDates.filter(date => date >= today(t)).length;
+                continue;
+              }
               if (d.ical) feeds++;
               if (Array.isArray(d.icalExtra)) feeds += d.icalExtra.filter(Boolean).length;
               const st = t.store?.doors?.[d.id];
@@ -2177,7 +2187,7 @@ const server = createServer(async (req, res) => {
           return {
             id: u.id, email: u.email, name: u.name, plan: u.plan, emailVerified: u.emailVerified,
             googleLinked: u.googleLinked, createdAt: u.createdAt, lastSeenAt: analytics.lastSeen(u.id),
-            properties, feeds, bookings, cleaners, shares,
+            homes, homeVisits, properties, feeds, bookings, cleaners, shares,
             internal, isTest, isAdmin,
             markedInternal: analytics.isInternalEmail(emailLower),
           };
@@ -2951,7 +2961,22 @@ const server = createServer(async (req, res) => {
 
         /* Editing a property may leave the calendar link empty to keep the saved one. */
         const icalUrl = door && !String(b.ical || '').trim() ? door.ical : b.ical;
-        const check = await inspectCalendar(icalUrl || '', fetch, ctx);
+        let homeDates;
+        if (door?.homeDates || b.homeDates !== undefined) {
+          if (icalUrl || (door && !door.homeDates) || b.icalExtraAdd?.length)
+            return json(res, 400, { error: 'Use a separate property for a rental calendar.' });
+          const dates = b.homeDates === undefined ? door.homeDates : b.homeDates;
+          if (!Array.isArray(dates) || !dates.length || dates.length > 366 ||
+              dates.some(d => typeof d !== 'string' || !/^20\d\d-\d\d-\d\d$/.test(d) ||
+                !Number.isFinite(Date.parse(d)) || new Date(d).toISOString().slice(0,10) !== d))
+            return json(res, 400, { error: 'Choose between 1 and 366 valid cleaning dates.' });
+          const [hour, minute] = co.v.split(':').map(Number);
+          if (hour * 60 + minute + minutes > 20 * 60)
+            return json(res, 400, { error: 'Choose an earlier start or shorter duration so cleaning finishes by 8 PM.' });
+          homeDates = [...new Set(dates)].sort();
+        }
+        const check = homeDates ? { ok: true, upcoming: homeDates.filter(d => d >= today(ctx)).length }
+          : await inspectCalendar(icalUrl || '', fetch, ctx);
         if (!check.ok) return json(res, 400, { error: check.error });
         if (!name) name = nameFromLink(ctx, icalUrl, check.calName);
         /* Other sites' links: keep the saved ones not removed, then add new ones. */
@@ -2971,7 +2996,7 @@ const server = createServer(async (req, res) => {
         const prevCleaner = door ? (door.cleaner || door.who || '') : '';
         const cleanerSent = b.cleaner !== undefined || b.who !== undefined;
         const pick = resolveCleaner(ctx, cleanerSent ? (b.cleaner || b.who || '') : prevCleaner);
-        const fields = { name, ical: icalUrl, icalExtra: extra.length ? extra : undefined, client: cleanClient(b.client !== undefined ? b.client : door?.client), who: pick.name, cleaner: pick.name,
+        const fields = { name, homeDates, ical: icalUrl, icalExtra: extra.length ? extra : undefined, client: cleanClient(b.client !== undefined ? b.client : door?.client), who: pick.name, cleaner: pick.name,
           minutes, checkout: co.v,
           checkin: ci.v, externalId: (b.externalId !== undefined ? b.externalId : door?.externalId) || undefined,
           address: cleanText(b.address !== undefined ? b.address : door?.address, 200).replace(/,?\s*\n\s*/g, ', '),

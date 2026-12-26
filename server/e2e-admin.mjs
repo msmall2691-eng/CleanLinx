@@ -94,6 +94,20 @@ try {
   await P('/api/setup/cleaner', { name: 'Rosa' }, realCk);
   await P('/api/shares/new', { name: 'Owner View', properties: [] }, realCk);
 
+  const dayAhead = n => new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+  const visit = { name: 'Oak House', homeDates: [dayAhead(3),dayAhead(2),dayAhead(2)], cleaner: 'Rosa' };
+  const save = body => P('/api/setup/property', body, realCk);
+  t('invalid visit refused', (await save({...visit, homeDates:['2099-02-30']})).status === 400);
+  t('late visit refused', (await save({...visit, checkout:'19:30'})).status === 400);
+  const home = await (await save(visit)).json();
+  t('residential property needs no feed', home.ok && home.calendar.upcoming === 2, JSON.stringify(home));
+  const state = await (await G('/api/state', realCk)).json();
+  t('consecutive dates remain independent', state.jobs.length === 2 && state.jobs.every(j => j.kind === 'open' && j.who === 'Rosa'), JSON.stringify(state.jobs));
+  const setup = await (await G('/api/setup', realCk)).json();
+  const cleanerPage = () => G('/api/c/' + setup.cleaners[0].token).then(r => r.json());
+  const beforeEdit = await cleanerPage();
+  t('private cleaner schedule shows both home visits', beforeEdit.jobs?.length === 2 && beforeEdit.jobs.every(j => j.source === 'Residential'));
+  t('home respects plan limit', (await save(visit)).status === 403);
   const s3 = await (await G('/api/platform/stats', boss)).json();
   t('signed-in admin visits are skipped', s3.visits.days.at(-1).views === s2.visits.days.at(-1).views, `${s3.visits.days.at(-1).views} vs ${s2.visits.days.at(-1).views}`);
   t('public funnel event counted once (admin skipped, unknown ignored)', s3.visits.events.signup_opened === 1 && !s3.visits.events.not_a_real_event, JSON.stringify(s3.visits.events));
@@ -103,6 +117,9 @@ try {
     && s3.visits.recentActivity.some(a => a.type === 'share_link_created' && a.email === 'sarah@coastalrentals.co'));
   t('realTotals excludes admin and @example.com test users', s3.realTotals.users === 1 && s3.totals.users === 3 && s3.hiddenCount === 2, JSON.stringify({ real: s3.realTotals.users, all: s3.totals.users, hidden: s3.hiddenCount }));
   const sarahRow = s3.users.find(u => u.email === 'sarah@coastalrentals.co');
+  t('homes counted separately', sarahRow.homes === 1 && sarahRow.homeVisits === 2 && !sarahRow.bookings && !sarahRow.feeds);
+  t('edit removes a date', (await (await save({id:home.property.id,homeDates:[dayAhead(3)]})).json()).calendar.upcoming === 1);
+  t('private cleaner schedule updates after edit', (await cleanerPage()).jobs?.length === 1);
   t('setup counts show cleaners and share links', sarahRow.cleaners === 1 && sarahRow.shares === 1 && !sarahRow.internal);
 
   // Non-admin cannot access internal toggle or delete

@@ -1,5 +1,5 @@
-<title>Turn Board — Airbnb & Vrbo Cleaning Turnover Schedule</title>
-<meta name="description" content="Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.">
+<title>Turn Board — Home & Rental Cleaning Schedules</title>
+<meta name="description" content="Schedule home visits or sync Airbnb and Vrbo calendars. Assign cleaners, spot same-day turns and share live schedules.">
 <meta property="og:title" content="Turn Board — Cleaning Turnover Schedule">
 <meta property="og:description" content="See your Airbnb and Vrbo cleaning schedule in one Notion-clean workspace, flag same-day turns, and share live calendar links.">
 <meta property="og:type" content="website">
@@ -10,7 +10,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Turn Board — Cleaning Turnover Schedule">
-<meta name="twitter:description" content="Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.">
+<meta name="twitter:description" content="Schedule home visits or sync Airbnb and Vrbo calendars. Assign cleaners, spot same-day turns and share live schedules.">
 <meta name="twitter:image" content="https://turn-board.app/og-image.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#2563eb">
@@ -19,7 +19,7 @@
 <link rel="icon" href="/icon-v2.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-v2-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Turn Airbnb and Vrbo calendar exports into a live cleaning turnover schedule. Automatically spot same-day arrivals and share live links with cleaners.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","screenshot":"https://turn-board.app/og-image.png","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free","description":"1 property, 25 cleaner emails/month"},{"@type":"Offer","price":"19","priceCurrency":"USD","name":"Pro","description":"Unlimited properties, 500 cleaner emails/month","priceSpecification":{"@type":"UnitPriceSpecification","price":"19","priceCurrency":"USD","billingDuration":"P1M"}}],"featureList":"iCal sync, same-day turnover flags, cleaner share links, email alerts, team access"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Schedule home visits or sync Airbnb and Vrbo calendars. Assign cleaners, spot same-day turns and share live schedules.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","screenshot":"https://turn-board.app/og-image.png","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free","description":"1 property, 25 cleaner emails/month"},{"@type":"Offer","price":"19","priceCurrency":"USD","name":"Pro","description":"Unlimited properties, 500 cleaner emails/month","priceSpecification":{"@type":"UnitPriceSpecification","price":"19","priceCurrency":"USD","billingDuration":"P1M"}}],"featureList":"iCal sync, same-day turnover flags, cleaner share links, email alerts, team access"}</script>
 <link rel="dns-prefetch" href="https://fonts.googleapis.com">
 <link rel="dns-prefetch" href="https://fonts.gstatic.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2278,10 +2278,10 @@ const whenTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`:`After ${c
 // Name the arrival date: "tomorrow" or "in 3 days" would read as from today, but it is counted from checkout.
 const ndate=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||""));if(!m)return "";const x=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],12));return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][x.getUTCDay()]+", "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][x.getUTCMonth()]+" "+x.getUTCDate()};
 /* A clean's title and its whole window, checkout to the next check-in. */
-const cleanTitle=j=>`${j.door} Turnover Clean`;
-const spanTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`
+const cleanTitle=j=>`${j.door} ${j.src==="Residential"?"Home Cleaning":"Turnover Clean"}`;
+const spanTxt=j=>j.src==="Residential"||j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`
   :j.next?`${clk(j.from)} – ${dowS(j.next)} ${clk(j.checkinAt||j.to)}`:`From ${clk(j.from)}`;
-const nextTxt=j=>{if(j.kind==="sameday")return `Same-day turn · check-in ${clk(j.to)}`;const n=ndate(j.next||j.nextArrival);return n?`Next check-in ${n}`:"No check-in booked yet"};
+const nextTxt=j=>{if((j.src||j.source)==="Residential")return "Home cleaning";if(j.kind==="sameday")return `Same-day turn · check-in ${clk(j.to)}`;const n=ndate(j.next||j.nextArrival);return n?`Next check-in ${n}`:"No check-in booked yet"};
 const fmtPhone=v=>{const d=String(v||"").replace(/\D/g,"");const u=d.length===11&&d[0]==="1"?d.slice(1):d.length===10?d:"";return u?`(${u.slice(0,3)}) ${u.slice(3,6)}-${u.slice(6)}`:String(v||"")};
 const durTxt=m=>{m=+m||0;const h=Math.floor(m/60),r=m%60;return h&&r?`${h} hr ${r} min`:h?`${h} hr`:`${r} min`};
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -2352,7 +2352,7 @@ function deriveJobs(p,events){
   const linenPick=L&&L.status==="offsite"?(L.where||"the laundromat"):null;
   const linenStuck=!!(L&&L.status==="dirtyout");
   for(const ev of guests){
-    const nx=guests.filter(o=>o.uid!==ev.uid&&o.firstNight>=ev.checkout)
+    const nx=p.homeDates?null:guests.filter(o=>o.uid!==ev.uid&&o.firstNight>=ev.checkout)
       .sort((a,b)=>a.firstNight.localeCompare(b.firstNight))[0];
     let kind="open",next=null,slack=null;
     if(nx){next=nx.firstNight;slack=dd(ev.checkout,nx.firstNight);kind=slack===0?"sameday":"flex"}
@@ -2422,7 +2422,7 @@ const S={
   client:"",
   unassigned:false
 };
-const form={
+const form={homeDates:null,
   address:"",access:"",
   name:"",client:"",who:"",ical:"",minutes:"120",co:"11:00",ci:"15:00",ics:"",checklist:DEFAULT_CHECKLIST_TEXT,
   x0:"",x1:"",x2:"",xn:0,rmLinks:new Set(),
@@ -2766,9 +2766,11 @@ function setupChecklist(){
    gets the usual times; everything else can be set later on Properties. */
 function quickStartHtml(){
   if(!srv || needLogin || !canWrite() || props.length) return "";
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p role="status" class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   return `<div class="panel quick-start" id="quickStart">
-    <h2>Paste one calendar link to start</h2>
+    <h2>Schedule your first cleaning</h2>
+    <button class="btn subtle" id="homeStart">Choose home cleaning dates</button>
+    <h3>Or sync a rental calendar</h3>
     <p class="lead">Copy your rental's calendar export link from Airbnb or Vrbo and paste it here. Turn Board finds every checkout and builds your schedule. You can rename the rental and pick a cleaner after.</p>
     <form class="row qs-row" id="qsForm">
       <label class="sr-only" for="qsLink">Calendar link</label>
@@ -2855,7 +2857,7 @@ function pageSchedule(){
 
   let h=header;
   if(msg.qsDone) h+=`<div class="callout qs-done"><span>${esc(msg.qsDone.text)}</span>
-    <span class="callout-act"><button type="button" class="btn subtle sm" data-edit-prop="${esc(msg.qsDone.id)}" data-go-props="1">Edit details</button></span></div>`;
+    <span class="callout-act"><button type="button" class="btn subtle sm" data-edit-prop="${esc(msg.qsDone.id)}" data-go-props="1">Edit details</button> <button class="btn sm" data-go="cleaners">Manage cleaners</button></span></div>`;
   h+=setupChecklist();
 
 
@@ -2972,7 +2974,7 @@ function pageSchedule(){
             : `<span class="muted">On site</span>`;
         return `<tr>
           <td class="num">${esc(L.w===dowFull(j.date)?dowS(j.date)+", "+md(j.date):L.w+" · "+md(j.date))}</td>
-          <td><div class="cell-prop" style="--sw:${swatchFor(j.doorId)}"><i class="sw">${initials(j.door)}</i><span>${esc(j.door)}${j.src&&j.src!=="Calendar"?`<span class="src-tag" title="This guest booked on ${esc(j.src)}">${esc(j.src)}</span>`:""}${j.client?`<span class="cell-client">${esc(j.client)}</span>`:""}</span></div></td>
+          <td><div class="cell-prop" style="--sw:${swatchFor(j.doorId)}"><i class="sw">${initials(j.door)}</i><span>${esc(j.door)}${j.src&&j.src!=="Calendar"?`<span class="src-tag" title="${esc(j.src)}">${esc(j.src)}</span>`:""}${j.client?`<span class="cell-client">${esc(j.client)}</span>`:""}</span></div></td>
           <td>${urg}</td>
           <td class="num">${esc(whenTxt(j))}</td>
           <td>${j.who?esc(j.who):`<span class="muted">Unassigned</span>`}</td>
@@ -3086,7 +3088,7 @@ function jobRow(j){
   const who=j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`;
   return `<div class="job-row r2" data-job-id="${esc(j.id)}" data-job-info="${esc(j.id)}" style="--sw:${swatchFor(j.doorId)}">
     <div class="job-l1">
-      <span class="job-prop"><i class="sw" aria-hidden="true">${initials(j.door)}</i><button type="button" class="nm job-open" aria-label="${esc(cleanTitle(j)+", "+md(j.date)+", "+spanTxt(j))}. Open details">${esc(cleanTitle(j))}</button>${j.src&&j.src!=="Calendar"?`<span class="src-tag" title="This guest booked on ${esc(j.src)}">${esc(j.src)}</span>`:""}</span>
+      <span class="job-prop"><i class="sw" aria-hidden="true">${initials(j.door)}</i><button type="button" class="nm job-open" aria-label="${esc(cleanTitle(j)+", "+md(j.date)+", "+spanTxt(j))}. Open details">${esc(cleanTitle(j))}</button>${j.src&&j.src!=="Calendar"?`<span class="src-tag" title="${esc(j.src)}">${esc(j.src)}</span>`:""}</span>
       <span class="job-time">${esc(spanTxt(j))}</span>
     </div>
     <div class="job-l2">
@@ -3178,7 +3180,7 @@ function updatePropLiveUi(){
 
 function pageProps(){
   setTopbar("Properties", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p role="status" class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const writable=canWrite();
   const activePlan=workspaceInfo?.plan || currentUser?.plan || "free";
   const isPro=activePlan==="pro";
@@ -3190,17 +3192,13 @@ function pageProps(){
       <span class="page-ic" aria-hidden="true">${IC.home}</span>
       <h1>Properties</h1>
     </div>
-    <p class="page-desc">Paste a calendar link and your turnover schedule builds itself.</p>
+    <p class="page-desc">Manage home visits, rental calendars and cleaner assignments.</p>
     ${hostedMode && currentUser?`<div class="plan-meta">
       <b>${isPro?"Pro plan":"Free plan"}</b>
       <span>·</span>
       <span>${isPro?`${props.length} propert${props.length===1?"y":"ies"} · Unlimited`:`${props.length} of ${propLimit} property used · extra site links are free`}</span>
     </div>`:""}
   </div>`;
-
-  if(atLimit && !isPro){
-    h+=`<div class="upgrade-nudge"><div class="upgrade-nudge-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l7 14H3z"/></svg></div><div class="upgrade-nudge-text"><b>You've reached your free property limit.</b> Upgrade to Pro for unlimited properties, more cleaner emails, and custom branding.</div><button class="btn sm" data-go="billing">Upgrade to Pro</button></div>`;
-  }
 
   if(!writable){
     h+=`<div class="callout">
@@ -3215,7 +3213,7 @@ function pageProps(){
       <span><b>${pausedCount} propert${pausedCount===1?"y is":"ies are"} paused</b> — the Free plan includes ${propLimit} active property, so the others aren't being synced, scheduled or alerted. Nothing has been deleted. ${isOwner()?"Upgrade to Pro to turn them back on, or remove properties you no longer need.":"Ask the workspace owner to upgrade to Pro to turn them back on."}</span>
       ${isOwner()?`<span class="callout-act"><button class="btn sm" data-go="billing">Upgrade to Pro</button></span>`:""}
     </div>`;
-  } else if(atLimit){
+  } else if(atLimit&&!editingProp){
     h+=`<div class="callout">
       <span><b>Free plan limit reached (${propLimit} property)</b> — this workspace's Free plan includes 1 active property. ${isOwner()?"Upgrade to Pro for unlimited properties, or remove your current property below to swap listings.":"Ask the workspace owner to upgrade to Pro for unlimited properties."}</span>
       ${isOwner()?`<span class="callout-act"><button class="btn sm" data-go="billing">Upgrade to Pro</button></span>`:""}
@@ -3224,6 +3222,7 @@ function pageProps(){
 
   const editP=editingProp?props.find(p=>p.id===editingProp):null;
   const lockAdd=atLimit&&!editP;
+  if(lockAdd) return h+propTable();
   const siteNow=siteOf((form.ical||"").trim());
   const st=turnaroundStats(form.co, form.ci, form.minutes);
   const PLAT_GUIDES={
@@ -3242,11 +3241,24 @@ function pageProps(){
       <div class="prop-hero-hd">
         <div>
           <h2>${editP?`Edit ${esc(editP.name)}`:"Add a property"}</h2>
-          <p class="lead">${editP?"Update anything below and save. Leave the link blank to keep your current calendar.":"Paste one calendar link — we'll name it, detect same-day turns, and set smart defaults."}</p>
+          <p class="lead">${editP?"Update your schedule or cleaner and save changes.":"Choose how to schedule cleanings for this property."}</p>
         </div>
       </div>
 
-      ${srv ? `
+      ${srv&&!editP?`<div class="row" style="margin-bottom:16px">
+        <button type="button" class="btn ${form.homeDates?"subtle":""}" id="rentalMode" aria-pressed="${!form.homeDates}">Rental calendar</button>
+        <button type="button" class="btn ${form.homeDates?"":"subtle"}" id="homeMode" aria-pressed="${!!form.homeDates}">Home cleaning</button>
+      </div>`:""}
+      ${srv&&form.homeDates?`
+        <label class="f" for="homeTime">Earliest start (finish by 8 PM)</label>
+        <input type="time" id="homeTime" data-f="co" value="${esc(form.co)}">
+        ${form.homeDates.map((date,i)=>`<div class="row" style="margin:10px 0">
+          <label for="visit${i}">Visit ${i+1}</label>
+          <input type="date" id="visit${i}" data-visit="${i}" value="${esc(date)}">
+          ${form.homeDates.length>1?`<button type="button" class="btn ghost sm" data-drop-visit="${i}" aria-label="Remove visit ${i+1}">Remove</button>`:""}
+        </div>`).join("")}
+        <button type="button" class="btn subtle sm" id="anotherVisit">+ Add another date</button>
+      `:srv ? `
         <div class="plat-chips">
           <span class="plat-chips-lbl">Need your link?</span>
           <button type="button" class="plat-chip" data-plat-help="airbnb" aria-expanded="${propGuide==="airbnb"}"><i style="background:#ff5a5f"></i>Airbnb</button>
@@ -3281,8 +3293,8 @@ function pageProps(){
 
       <div class="prop-quick-meta">
         <div>
-          <label class="f" for="fName">Property name${editP||!srv?"":` <span class="muted">(optional)</span>`}</label>
-          <input type="text" id="fName" data-f="name" value="${esc(form.name)}" placeholder="${editP||!srv?"Harbour Studio":"Auto-named from calendar"}" ${lockAdd?"disabled":""}>
+          <label class="f" for="fName">Property name${editP||!srv||form.homeDates?"":` <span class="muted">(optional)</span>`}</label>
+          <input type="text" id="fName" data-f="name" value="${esc(form.name)}" placeholder="${editP||!srv||form.homeDates?(form.homeDates?"Maple Street":"Harbour Studio"):"Auto-named from calendar"}" ${lockAdd?"disabled":""}>
         </div>
         <div>
           <label class="f">Who cleans it?</label>
@@ -3305,7 +3317,7 @@ function pageProps(){
       <div class="prop-cta-bar">
         <button class="btn" id="add" ${lockAdd?"disabled":""}>${editP?"":IC.plus}<span>${editP?"Save changes":lockAdd?"Free plan limit reached":"Add to my board"}</span></button>
         ${editP?`<button type="button" class="btn ghost" id="cancelProp">Cancel</button>`:""}
-        <span class="prop-cta-hint">${editP?"Changes sync immediately":"Defaults: 11 AM out · 3 PM in · 2 hr clean"}</span>
+        <span class="prop-cta-hint">${form.homeDates?"One visit per date · Share from Cleaners":editP?"Changes sync immediately":"Defaults: 11 AM out · 3 PM in · 2 hr clean"}</span>
       </div>
 
       ${propJustSaved && !msg.add?.bad ? `<div class="prop-next">
@@ -3318,12 +3330,12 @@ function pageProps(){
 
       <details class="prop-details" id="propDetailsBox"${showDetails?" open":""}>
         <summary>
-          <span>Turnaround &amp; cleaner details</span>
+          <span>Duration &amp; cleaner details</span>
           <span class="prop-details-sum" id="propDetailsSum">${esc(clk(form.co||"11:00"))} – ${esc(clk(form.ci||"15:00"))} · ${esc(durTxt(st.cleanM))} · ${st.spare>=0?esc(durTxt(st.spare)+" cushion"):"tight"}</span>
         </summary>
         <div class="prop-details-body">
           <div class="turn-viz">
-            <div class="turn-viz-top">
+            <div ${form.homeDates?"hidden":""}><div class="turn-viz-top">
               <div class="turn-viz-times">
                 <label class="turn-time-box"><span>Out</span><input type="time" id="fCo" data-f="co" value="${esc(form.co)}" step="900" ${lockAdd?"disabled":""}></label>
                 <span class="muted" aria-hidden="true">→</span>
@@ -3333,7 +3345,7 @@ function pageProps(){
             </div>
             <div class="turn-track"><div class="turn-fill ${st.tone}" id="turnFill" style="width:${st.pct}%"></div></div>
             <div class="turn-axis"><span id="turnAxOut">Checkout ${esc(clk(form.co||"11:00"))}</span><span id="turnAxDur">${esc(durTxt(st.cleanM))} clean</span><span id="turnAxIn">Check-in ${esc(clk(form.ci||"15:00"))}</span></div>
-            <div class="dur-pills" role="group" aria-label="Cleaning duration">
+            </div><div class="dur-pills" role="group" aria-label="Cleaning duration">
               ${durChoices.map(v=>`<button type="button" class="dur-pill${String(form.minutes||"120")===v?" on":""}" data-dur-pill="${v}" ${lockAdd?"disabled":""}>${esc(durTxt(v))}</button>`).join("")}
             </div>
           </div>
@@ -3398,9 +3410,9 @@ function propTable(){
       /* one property can have several sites' links; name them so a second link doesn't look like a second property */
       const links=p.links&&p.links.length?p.links:[{source:"Calendar",main:true}];
       const named=[...new Set(links.map(l=>l.source).filter(x=>x&&x!=="Calendar"))];
-      const sites=links.length===1?esc(named[0]||"1 calendar link")
+      const sites=p.homeDates?"Home visits":links.length===1?esc(named[0]||"1 calendar link")
         :`${links.length} calendar links${named.length?" · "+named.map(esc).join(" + "):""}`;
-      const addSite=writable&&srv&&!p.paused&&links.length<MAX_EXTRA+1
+      const addSite=!p.homeDates&&writable&&srv&&!p.paused&&links.length<MAX_EXTRA+1
         ?`<button type="button" class="link-btn" data-edit-prop="${esc(p.id)}" data-add-site="1">+ Add a site</button>`:"";
       return `<tr>
         <td class="crew-name"><div class="cell-prop" style="--sw:${SWATCHES[i%SWATCHES.length]}"><i class="sw">${initials(p.name)}</i><span>${esc(p.name)}${p.address?`<span class="cell-sub">${esc(p.address)}</span>`:""}</span></div></td>
@@ -3408,7 +3420,7 @@ function propTable(){
           ?`<input type="text" class="client-in" data-client-for="${esc(p.id)}" value="${esc(p.client||"")}" placeholder="Add client" list="clientNameList" maxlength="80" aria-label="Client for ${esc(p.name)}">`
           :(p.client?esc(p.client):`<span class="muted">—</span>`)}</td>
         <td data-label="Cleaner">${p.who?esc(p.who):`<span class="muted">Unassigned</span>`}</td>
-        <td class="num" data-label="Times">Out ${esc(clk(p.checkoutTime||"11:00"))} · In ${esc(clk(p.checkinTime||"15:00"))}</td>
+        <td class="num" data-label="Times">${p.homeDates?"From":"Out"} ${esc(clk(p.checkoutTime||"11:00"))}${p.homeDates?"":" · In "+esc(clk(p.checkinTime||"15:00"))}</td>
         <td class="num" data-label="Takes about">${esc(dur(+p.minutes||120))}</td>
         <td class="num" data-label="Upcoming">${up.length} clean${up.length===1?"":"s"}</td>
         <td data-label="Calendars"><div class="cal-cell"><span class="cell-sites">${sites}</span><span class="cell-sub">${status}</span>${addSite}</div></td>
@@ -3420,7 +3432,7 @@ function propTable(){
 /* ===== Share Links Page ===== */
 function pageShare(){
   setTopbar("Owner links", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p role="status" class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
 
   let h=`<div class="page-hd">
     <div class="page-hd-top">
@@ -3554,7 +3566,7 @@ function cleanerCard(c,o,writable){
 }
 function pageCleaners(){
   setTopbar("Cleaners", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p role="status" class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const list=activeCleaners();
   const writable=canWrite();
   let h=`<div class="page-hd">
@@ -3621,7 +3633,7 @@ function pageCleaners(){
 
 function pageNotify(){
   setTopbar("Alerts", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p role="status" class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const st=activeNotify();
   const prov=st.providers||{};
 
@@ -3708,7 +3720,7 @@ function pageNotify(){
 /* ===== How It Works Page (Notion Doc) ===== */
 function pageIntegrations(){
   setTopbar("Integrations", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p role="status" class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   let h=`<div class="page-hd">
     <div class="page-hd-top">
       <span class="page-ic" aria-hidden="true">${IC.plug}</span>
@@ -3880,7 +3892,7 @@ function pageGuide(){
 /* ===== Team & Branding Page ===== */
 function pageTeam(){
   setTopbar("Team & Branding", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p role="status" class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const owner=isOwner();
   const isPro=(workspaceInfo?.plan || currentUser?.plan)==="pro";
   const members=teamState.members||[];
@@ -4006,7 +4018,7 @@ function pageTeam(){
 /* ===== Plan & Billing Page ===== */
 function pageBilling(){
   setTopbar("Plan & Billing", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p role="status" class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const u=currentUser||{plan:"free",propertyLimit:1};
   const owner=isOwner();
   const isPro=(workspaceInfo?.plan || u.plan)==="pro";
@@ -4142,7 +4154,7 @@ function pageAdmin(){
   setTopbar("Admin", `<button class="btn subtle sm" id="adminExportCsv" ${adminStats?"":"disabled"}>Export CSV</button><button class="btn subtle sm" id="adminRefresh" ${adminLoading?"disabled":""}>${IC.sync}<span>${adminLoading?"Loading…":"Refresh"}</span></button>`);
   let h=`<div class="page-hd">
     <div class="page-hd-top"><span class="page-ic" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 16.5h13"/><path d="M5.5 13.5v-4M10 13.5v-8M14.5 13.5v-6"/></svg></span><h1>Admin</h1></div>
-    <p class="page-desc">Real sign-ups, activation, setup progress, hourly &amp; 30-day visits, devices, browsers, OS, campaigns, and in-app usage. Locked to msmall2691@gmail.com.</p>
+    <p class="page-desc">Real sign-ups, activation, setup progress, hourly &amp; 30-day visits, devices, browsers, OS, campaigns, and in-app usage. Available to verified platform admins.</p>
   </div>`;
   if(adminErr) h+=`<p class="err">${esc(adminErr)}</p>`;
   const st=adminStats;
@@ -4224,7 +4236,7 @@ function pageAdmin(){
 
   /* 30-day funnel + recent activity */
   const funnelSteps=[
-    ["Visitors", sum(days,"visitors")],
+    ["Daily visitors summed", sum(days,"visitors")],
     ["Viewed pricing", ev.pricing_viewed||0],
     ["Opened sign-up", ev.signup_opened||0],
     ["Signed up", ev.signup||0],
@@ -4250,13 +4262,13 @@ function pageAdmin(){
   };
   h+=`<div class="admin-grid2">
     <div class="panel">
-      <h2>30-day funnel</h2>
-      <p class="lead">How visitors move from landing on the site to setting up a board (with conversion % from top of funnel).</p>
-      <ol class="admin-funnel">${funnelSteps.map(([label,ct],idx)=>{
-        const base=funnelSteps[0][1]||0;
-        const pct=(idx>0 && base>0 && ct>0) ? ` <em class="muted" style="font-weight:400">(${Math.min(100,Math.round(ct/base*100))}%)</em>` : "";
+      <h2>Residential scheduling</h2>
+      <p class="lead"><b>${sum(visibleUsers,"homes")}</b> homes · <b>${sum(visibleUsers,"homeVisits")}</b> visits scheduled from today onward, including paused homes.</p>
+      <h2>30-day activity</h2>
+      <p class="lead">Site-wide counts. Visitors are counted daily and actions can repeat.</p>
+      <ol class="admin-funnel">${funnelSteps.map(([label,ct])=>{
         return `<li>
-        <div class="admin-funnel-hd"><span>${esc(label)}</span><b>${ct}${pct}</b></div>
+        <div class="admin-funnel-hd"><span>${esc(label)}</span><b>${ct}</b></div>
         <div class="admin-funnel-track"><span style="width:${ct?Math.max(3,Math.round(ct/fMax*100)):0}%"></span></div>
       </li>`;
       }).join("")}</ol>
@@ -4315,7 +4327,7 @@ function pageAdmin(){
 
 function pageAccount(){
   setTopbar("Account", "");
-  const M=k=>msg[k]?`<p class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
+  const M=k=>msg[k]?`<p role="status" class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
   const u=currentUser||{};
   const owner=isOwner();
 
@@ -4481,14 +4493,17 @@ function pageLogin(){
       home:`
       <div class="tb-hero">
       <div class="tb-top" aria-label="Hero">
-        <h1>Your bookings<span class="tb-punct">,</span> turned into a cleaning schedule<span class="tb-punct">.</span></h1>
+        <h1>A clear cleaning schedule for every home<span class="tb-punct">.</span></h1>
         <div>
-          <p>Connect Airbnb, Vrbo or any calendar link. Turn Board lays out every checkout-to-check-in window, flags same-day turns and ${SMS_LIVE?"texts or emails":"emails"} your cleaners where to be. Cleaners open their schedule from a link, no account needed.</p>
+          <p>Choose dates for a home or sync Airbnb and Vrbo checkouts. Assign your cleaner and share a private schedule that updates when plans change.</p>
           <div class="land-cta">
             <button class="btn" data-auth-view="signup">Get started free</button>
             <button class="btn-secondary" data-auth-view="login">Sign in</button>
           </div>
           <p class="land-meta">Free for one property. No card needed.</p>
+          <details class="ntoggle"><summary>Cleaning for someone? Find your jobs</summary>
+            <p>Open the private schedule link your client sent by email or text. No account needed. Missing the link? Ask them to open Cleaners and resend your link. Each client has a separate schedule.</p>
+          </details>
         </div>
       </div>
       <div class="tb-sched-wrap">
@@ -4772,7 +4787,7 @@ function pageLogin(){
         <div class="row" style="margin-top:16px">
           <button class="btn" id="forgotBtn" style="width:100%">Send reset link</button>
         </div>
-        ${msg.login?`<p class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
+        ${msg.login?`<p role="alert" class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
         <div class="auth-links">
           <button type="button" class="link-btn" data-auth-view="login">&larr; Back to sign in</button>
           <button type="button" class="link-btn" data-auth-view="reset">Have a reset token?</button>
@@ -4804,7 +4819,7 @@ function pageLogin(){
         <div class="row" style="margin-top:16px">
           <button class="btn" id="resetBtn" style="width:100%">Update password</button>
         </div>
-        ${msg.login?`<p class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
+        ${msg.login?`<p role="alert" class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
         <div class="auth-links">
           <button type="button" class="link-btn" data-auth-view="login">&larr; Back to sign in</button>
           <button type="button" class="link-btn" data-auth-view="forgot">Request a new link</button>
@@ -4858,7 +4873,7 @@ function pageLogin(){
         <div class="page-hd-top">
           <h1>${esc(brandTitle)}</h1>
         </div>
-        <p class="page-desc">Turn Airbnb and Vrbo calendars into a live cleaning schedule. Cleaners and owners using a share link never need an account.</p>
+        <p class="page-desc">Schedule home visits or sync Airbnb and Vrbo calendars. Cleaners and owners using a share link never need an account.</p>
       </div>
       ${pendingInvite?`<div class="callout">
         <span><b>Workspace invitation</b> — you're invited to join <b>${esc(pendingInvite.workspaceName)}</b> as a <b>${esc(ROLE_LABEL[pendingInvite.role]||pendingInvite.role)}</b>. ${isUp?"Create your account":"Sign in"} using <code>${esc(pendingInvite.email)}</code> to accept automatically.</span>
@@ -4884,7 +4899,7 @@ function pageLogin(){
         <div class="row" style="margin-top:16px">
           <button class="btn" id="${isUp?"signupBtn":"signin"}" style="width:100%">${isUp?(window.__signupPlan==="pro"?"Create account & continue to Pro":"Create free account"):"Sign in"}</button>
         </div>
-        ${msg.login?`<p class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
+        ${msg.login?`<p role="alert" class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
         <div class="auth-links">
           <button type="button" class="link-btn" data-auth-view="landing">&larr; Overview</button>
           ${!isUp?`<button type="button" class="link-btn" data-auth-view="forgot">Forgot password?</button>`:""}
@@ -4909,7 +4924,7 @@ function pageLogin(){
         <input type="password" id="pw" autocomplete="current-password" placeholder="Enter password">
       </div>
       <div class="row" style="margin-top:14px"><button class="btn" id="signin" style="width:100%">Sign in</button></div>
-      ${msg.login?`<p class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
+      ${msg.login?`<p role="alert" class="${msg.login.bad?"err":"ok"}">${esc(msg.login.text)}</p>`:""}
     </div>
   </div></div>`;
 }
@@ -4974,7 +4989,7 @@ function mapDoors(doors){
   return (doors||[]).map(d=>({
     id:d.id,name:d.name,client:d.client||"",who:d.cleaner||d.who||"",minutes:d.minutes||120,
     checkoutTime:d.checkout||"11:00",checkinTime:d.checkin||"15:00",
-    ics:d.ics||"",failures:d.failures||0,lastOk:d.lastOk||null,linen:d.linen||null,paused:!!d.paused,
+    homeDates:d.homeDates||null,ics:d.ics||"",failures:d.failures||0,lastOk:d.lastOk||null,linen:d.linen||null,paused:!!d.paused,
     address:d.address||"",access:d.access||"",checklist:d.checklist||null,links:d.links||[],overlaps:d.overlaps||[],
     blocks:d.blocks||{questions:[],answered:[]},guests:d.guestCounts||{}
   }));
@@ -5204,16 +5219,16 @@ function jobInfoHtml(){
   const status=comp?`<span style="color:var(--ok)">Done · ${esc(fmtClock(comp.completedAt))}${comp.cleanerName?" by "+esc(comp.cleanerName):""}</span>`
     :st?`<span class="job-urg go">Started at ${esc(fmtClock(st.startedAt))}${st.cleanerName?" by "+esc(st.cleanerName):""}</span>${j.kind==="sameday"?` · must be done by ${esc(clk(j.to))}`:""}`
     :j.kind==="sameday"?`<span style="color:var(--same)">Same-day turn: must be done by ${esc(clk(j.to))}</span>`
-    :j.next?`Next guest checks in ${esc(ndate(j.next))} at ${esc(clk(j.checkinAt||"15:00"))}`:"No check-in booked yet";
+    :p.homeDates?"Home cleaning":j.next?`Next guest checks in ${esc(ndate(j.next))} at ${esc(clk(j.checkinAt||"15:00"))}`:"No check-in booked yet";
   return `<div class="photo-modal" id="jobInfoBack">
     <div class="photo-card ji-card" role="dialog" aria-modal="true" aria-labelledby="jiTitle">
       <div class="photo-card-hd"><b id="jiTitle">${esc(cleanTitle(j))}</b><button type="button" class="btn ghost sm" id="closeJobInfo">Close</button></div>
       <div class="ji-when">${esc(ndate(j.date))} · ${esc(spanTxt(j))}</div>
       <dl class="ji">
         ${row("Status",status)}
-        ${row("Guest leaving",j.stayFrom?`${esc(ndate(j.stayFrom))} – ${esc(ndate(j.date))} · ${j.nights} night${j.nights===1?"":"s"}${j.src&&j.src!=="Calendar"&&!j.marked?` · booked on ${esc(j.src)}`:""}`:"")}
+        ${!p.homeDates?row("Guest leaving",j.stayFrom?`${esc(ndate(j.stayFrom))} – ${esc(ndate(j.date))} · ${j.nights} night${j.nights===1?"":"s"}${j.src&&j.src!=="Calendar"&&!j.marked?` · booked on ${esc(j.src)}`:""}`:""):""}
         ${j.marked?row("Booked",`On another site. You marked this blocked stay as a guest. ${canWrite()?`<button type="button" class="link-btn" data-block="${esc(j.doorId)}|${esc(j.stayFrom+"_"+j.date)}|owner" data-close-info="1">It's my own block</button>`:""}`):""}
-        ${row("Guests",guestEd(j.doorId,j.stayFrom&&j.stayFrom+"_"+j.date,j.guests,"leaving"))}
+        ${!p.homeDates?row("Guests",guestEd(j.doorId,j.stayFrom&&j.stayFrom+"_"+j.date,j.guests,"leaving")):""}
         ${j.next&&j.nextOut?row("Next guests",guestEd(j.doorId,j.next+"_"+j.nextOut,j.nextGuests,"next")):""}
         ${row("Cleaner",whoEd(j,p,comp))}
         ${row("Takes about",esc(dur(j.minutes)))}
@@ -5398,7 +5413,7 @@ function wire(){
       authForm.password="";
       inviteToken=""; pendingInvite=null;
       needLogin=false;
-      S.page="schedule";
+      S.page=window.__signupPlan==="pro"?"billing":"schedule";
       try{ history.replaceState(null,"","/") }catch{}
       await refresh();
     }catch(e){ msg.login={text:e.message,bad:true}; render() }
@@ -5469,7 +5484,8 @@ function wire(){
       const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
       let cred;
       if(isMobile){
-        signInWithRedirect(fbAuth, new GoogleAuthProvider());
+        sessionStorage.setItem("tb-google-return",authView==="signup" && window.__signupPlan==="pro" ? "billing" : "schedule");
+        await signInWithRedirect(fbAuth, new GoogleAuthProvider());
         return;
       } else {
         cred = await signInWithPopup(fbAuth, new GoogleAuthProvider());
@@ -5482,7 +5498,7 @@ function wire(){
       currentUser = r.user || null;
       inviteToken = ""; pendingInvite = null;
       needLogin = false;
-      S.page = "schedule";
+      S.page=authView==="signup" && window.__signupPlan==="pro"?"billing":"schedule";
       try{ history.replaceState(null,"","/") }catch{}
       await refresh();
     }catch(e){
@@ -5800,6 +5816,12 @@ function wire(){
   on("[data-rm-link]",n=>{ const i=+n.dataset.rmLink; form.rmLinks.has(i)?form.rmLinks.delete(i):form.rmLinks.add(i); render(); });
   document.querySelectorAll(".xl-row input").forEach(i=>i.addEventListener("input",()=>{
     const t=i.parentNode.querySelector(".xl-tag"), site=siteOf(i.value.trim()); t.textContent=site; t.hidden=!site; }));
+  on("#homeStart",()=>{ editingProp=null; form.homeDates=[""]; openPage("props"); el("#visit0")?.focus() });
+  on("#homeMode",()=>{ if(!form.homeDates){form.homeDates=[""]; render()} });
+  on("#rentalMode",()=>{ form.homeDates=null; render() });
+  on("[data-visit]",n=>{form.homeDates[+n.dataset.visit]=n.value},"input");
+  on("#anotherVisit",()=>{form.homeDates.push(""); render(); el("#visit"+(form.homeDates.length-1))?.focus()});
+  on("[data-drop-visit]",n=>{form.homeDates.splice(+n.dataset.dropVisit,1); render()});
   on("#qsLink",n=>{ qsLink=n.value },"input");
   on("#qsForm",async(n,e)=>{
     e?.preventDefault?.();
@@ -5874,21 +5896,25 @@ function wire(){
     form.who=matchWho?matchWho.name:typedWho;
     const wasEdit=!!editingProp;
     const savedWho=form.who;
-    n.disabled=true; n.textContent="Checking feed…"; delete msg.add; propJustSaved=null;
+    n.disabled=true; n.textContent=form.homeDates?"Saving visits…":"Checking feed…"; delete msg.add; propJustSaved=null;
     let ok=false;
     try{
       if(srv){
-        if(!form.ical.trim() && !editingProp) throw new Error("Paste the iCal calendar link.");
+        if(!form.homeDates && !form.ical.trim() && !editingProp) throw new Error("Paste the iCal calendar link.");
         const j=await api("/api/setup/property",{...(editingProp?{id:editingProp}:{}),name:form.name.trim(),client:form.client.trim(),who:form.who.trim(),cleaner:form.who.trim(),
           minutes:+form.minutes||120,checkout:form.co.trim()||"11:00",checkin:form.ci.trim()||"15:00",
-          ical:form.ical.trim(),checklist:form.checklist,address:form.address,access:form.access,
-          icalExtraAdd:[form.x0,form.x1,form.x2].map(v=>String(v||"").trim()).filter(Boolean),icalExtraRemove:[...form.rmLinks]});
+          ...(form.homeDates?{homeDates:form.homeDates}:{ical:form.ical.trim()}),checklist:form.checklist,address:form.address,access:form.access,
+          icalExtraAdd:form.homeDates?[]:[form.x0,form.x1,form.x2].map(v=>String(v||"").trim()).filter(Boolean),icalExtraRemove:[...form.rmLinks]});
         const nm=j.property?.name||form.name.trim();
-        const head=editingProp?`Saved ${nm}.`:j.calendar.upcoming>0
+        const head=form.homeDates?`${nm} saved · ${j.calendar.upcoming} upcoming home visit${j.calendar.upcoming===1?"":"s"}.`:editingProp?`Saved ${nm}.`:j.calendar.upcoming>0
           ? `${nm} added — ${j.calendar.upcoming} upcoming clean${j.calendar.upcoming===1?"":"s"} found.`
           : `${nm} added. No guest reservations yet — cleans will appear automatically when guests book.`;
         const miss=j.cleaner&&(j.cleaner.how==="unknown"||j.cleaner.how==="ambiguous");
         msg.add={text:[head,j.cleaner&&j.cleaner.note,j.introNote].filter(Boolean).join(" "),warn:!!miss};
+        if(form.homeDates || hostedMode && (workspaceInfo?.plan||currentUser?.plan)!=="pro"){
+          msg.qsDone={id:j.property.id,text:msg.add.text};
+          S.page="schedule"; window.scrollTo(0,0);
+        }
         propJustSaved={name:nm,upcoming:j.calendar?.upcoming||0,who:j.cleaner?.name||savedWho||"",wasEdit};
       }else{
         if(!parseFeed(form.ics).length) throw new Error("No calendar events found in that text.");
@@ -5900,14 +5926,14 @@ function wire(){
       }
       ok=true;
     }catch(e){ msg.add={text:e.message,bad:true} }
-    if(ok){ whoNew=false; editingProp=null; propDetailsOpen=false; propGuide=""; Object.assign(form,{name:"",client:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",address:"",access:"",checklist:DEFAULT_CHECKLIST_TEXT,x0:"",x1:"",x2:"",xn:0,rmLinks:new Set()}); preflight=null; }
+    if(ok){ whoNew=false; editingProp=null; propDetailsOpen=false; propGuide=""; Object.assign(form,{homeDates:null,name:"",client:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",address:"",access:"",checklist:DEFAULT_CHECKLIST_TEXT,x0:"",x1:"",x2:"",xn:0,rmLinks:new Set()}); preflight=null; }
     await refresh();
   });
 
   on("[data-edit-prop]",n=>{
     const p=props.find(x=>x.id===n.dataset.editProp); if(!p) return;
     editingProp=p.id; whoNew=false; preflight=null; propDetailsOpen=true; propJustSaved=null; delete msg.add;
-    Object.assign(form,{name:p.name,client:p.client||"",who:p.who||"",ical:"",ics:"",minutes:String(p.minutes||120),x0:"",x1:"",x2:"",xn:0,rmLinks:new Set(),
+    Object.assign(form,{homeDates:p.homeDates?[...p.homeDates]:null,name:p.name,client:p.client||"",who:p.who||"",ical:"",ics:"",minutes:String(p.minutes||120),x0:"",x1:"",x2:"",xn:0,rmLinks:new Set(),
       co:p.checkoutTime||"11:00",ci:p.checkinTime||"15:00",address:p.address||"",access:p.access||"",
       checklist:(p.checklist&&p.checklist.length?p.checklist.join("\n"):DEFAULT_CHECKLIST_TEXT)});
     if(n.dataset.addSite) form.xn=1;
@@ -5918,7 +5944,7 @@ function wire(){
   });
   on("#cancelProp",()=>{
     editingProp=null; preflight=null; propDetailsOpen=false; propJustSaved=null; delete msg.add;
-    Object.assign(form,{name:"",client:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",address:"",access:"",checklist:DEFAULT_CHECKLIST_TEXT,x0:"",x1:"",x2:"",xn:0,rmLinks:new Set()});
+    Object.assign(form,{homeDates:null,name:"",client:"",who:"",ical:"",ics:"",minutes:"120",co:"11:00",ci:"15:00",address:"",access:"",checklist:DEFAULT_CHECKLIST_TEXT,x0:"",x1:"",x2:"",xn:0,rmLinks:new Set()});
     render();
   });
   on("[data-client-for]",async n=>{
@@ -6408,7 +6434,13 @@ if(!/^https?:$/.test(location.protocol)) render();
         const fcJson=await fcRes.json().catch(()=>({}));
         if(fcJson.enabled && fcJson.config) firebaseCfg=fcJson.config;
       }catch{}
-      if(firebaseCfg){
+      // Only a returning Google user needs the Firebase SDK before first render.
+      let redirectPage;
+      try{
+        redirectPage=sessionStorage.getItem("tb-google-return");
+        sessionStorage.removeItem("tb-google-return");
+      }catch{}
+      if(firebaseCfg && redirectPage){
         let fbMods;
         try{
           fbMods=await Promise.all([
@@ -6432,10 +6464,10 @@ if(!/^https?:$/.test(location.protocol)) render();
               currentUser=r.user||null;
               inviteToken=""; pendingInvite=null;
               needLogin=false;
-              S.page="schedule";
+              S.page=redirectPage==="billing"?"billing":"schedule";
               try{history.replaceState(null,"","/")}catch{}
-            }
-          }catch{}
+            }else msg.login={text:"Google sign-in did not finish. Try again or use email.",bad:true};
+          }catch(e){msg.login={text:e.message||"Google sign-in failed. Try again or use email.",bad:true}}
         }
       }
       if(CLEAN_PATH==="/verify" && resetToken){

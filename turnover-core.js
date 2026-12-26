@@ -235,7 +235,7 @@ export function deriveJobs(property, events) {
     // starts on checkout day means nobody is arriving, so the clean has slack
     // even though the calendar looks back-to-back. Getting this wrong invents
     // a 4-hour panic that doesn't exist.
-    const nextGuest = guests
+    const nextGuest = property.platform === 'residential' ? null : guests
       .filter((o) => o.uid !== ev.uid && o.firstNight >= ev.checkout)
       .sort((a, b) => a.firstNight.localeCompare(b.firstNight))[0];
 

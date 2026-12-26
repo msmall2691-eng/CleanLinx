@@ -307,13 +307,13 @@ const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":
 
 // Times read the way people say them ("11 AM", "3:30 PM"). A clean only has a hard end when the next guest arrives the same day.
 const clk=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(t||""));if(!m)return String(t||"");let h=+m[1];const mm=m[2],ap=h>=12?"PM":"AM";h=h%12||12;return mm==="00"?`${h} ${ap}`:`${h}:${mm} ${ap}`};
-const whenTxt=j=>j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`:`After ${clk(j.from)}`;
+const whenTxt=j=>j.source==="Residential"||j.kind==="sameday"?`${clk(j.from)} – ${clk(j.to)}`:`After ${clk(j.from)}`;
 // Name the arrival date: "tomorrow" or "in 3 days" would read as from today, but it is counted from checkout.
 const ndate=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||""));if(!m)return "";const x=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],12));return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][x.getUTCDay()]+", "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][x.getUTCMonth()]+" "+x.getUTCDate()};
 const gN=n=>`${n} guest${n===1?"":"s"}`;
 /* Guest counts come from the host; calendar links don't carry them. */
 const guestTxt=j=>[j.nextGuests?`Set up for ${gN(j.nextGuests)}`:"",j.guests?`${gN(j.guests)} leaving`:""].filter(Boolean).join(" · ");
-const nextTxt=j=>{if(j.kind==="sameday")return `Same-day turn · check-in ${clk(j.to)}`;const n=ndate(j.next||j.nextArrival);return n?`Next check-in ${n}`:"No check-in booked yet"};
+const nextTxt=j=>{if((j.src||j.source)==="Residential")return "Home cleaning";if(j.kind==="sameday")return `Same-day turn · check-in ${clk(j.to)}`;const n=ndate(j.next||j.nextArrival);return n?`Next check-in ${n}`:"No check-in booked yet"};
 const durTxt=m=>{m=+m||0;const h=Math.floor(m/60),r=m%60;return h&&r?`${h} hr ${r} min`:h?`${h} hr${h===1?"":"s"}`:`${r} min`};
 const dur = m => durTxt(m);
 
@@ -531,7 +531,7 @@ function jobCard(j){
   const door = (data.doors || []).find(d => d.id === j.doorId);
   const address = j.address || door?.address || "";
   const isToday = j.date === data.today;
-  return `<div class="job${isToday?" today":""}"><div class="top"><span class="nm">${esc(j.door)}${j.source&&j.source!=="Calendar"?`<span class="src">${esc(j.source)} guest</span>`:""}</span>
+  return `<div class="job${isToday?" today":""}"><div class="top"><span class="nm">${esc(j.door)}${j.source&&j.source!=="Residential"&&j.source!=="Calendar"?`<span class="src">${esc(j.source)} guest</span>`:""}</span>
       <span class="when">${esc(whenTxt(j))}</span></div>
     <div class="sub">Takes about ${esc(dur(j.minutes))}</div>
     <div class="${j.kind==="sameday"?"urg-hot":"urg-calm"}">${esc(nextTxt(j))}</div>
