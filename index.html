@@ -2407,6 +2407,180 @@ label.f{font-size:13px}
 .kb-empty{font-size:12.5px;color:var(--fg3);text-align:center;padding:18px 8px;border:1px dashed var(--rule-strong);border-radius:10px}
 @media (max-width:960px){.kb-board{grid-template-columns:repeat(2,minmax(240px,1fr))}}
 @media (max-width:600px){.kb-board{grid-template-columns:1fr}}
+
+/* ===== Turn Board Populated Schedule List & KPI Strip ===== */
+.shell .metrics.metrics-4{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  border:0;
+  background:transparent;
+  margin-bottom:22px;
+}
+.shell .metrics.metrics-4 .metric{
+  background:var(--surface-card);
+  border:1px solid var(--border-subtle);
+  border-radius:14px;
+  padding:16px 18px;
+  box-shadow:0 1px 2px rgba(17,24,39,.04);
+  transition:border-color .15s var(--ease),box-shadow .15s var(--ease),background .15s var(--ease);
+}
+.shell .metrics.metrics-4 .metric-btn:hover:not(:disabled){
+  background:var(--surface-card);
+  border-color:var(--rule-strong);
+  box-shadow:0 6px 18px -10px rgba(17,24,39,.18);
+}
+.shell .metrics.metrics-4 .metric-btn.on{
+  background:var(--ac-soft);
+  border-color:color-mix(in srgb,var(--ac) 45%,transparent);
+}
+@media (max-width:900px){
+  .shell .metrics.metrics-4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .shell .metrics.metrics-4 .metric{padding:12px 14px;border-top:1px solid var(--border-subtle)!important}
+}
+
+.dayhd-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:3px 10px;border-radius:999px;
+  font-size:12px;font-weight:500;color:var(--fg2);
+  background:var(--surface-card);border:1px solid var(--border-subtle);
+  font-variant-numeric:tabular-nums;
+}
+
+.job-list{gap:10px;margin-top:10px}
+.job-row.r2.tb-turn-row{
+  display:grid;
+  grid-template-columns:minmax(230px,2fr) 128px minmax(165px,1.25fr) minmax(165px,1fr) auto;
+  align-items:center;
+  gap:12px 18px;
+  padding:16px 18px;
+  background:var(--surface-card);
+  border:1px solid var(--border-subtle);
+  border-radius:14px;
+  box-shadow:0 1px 2px rgba(17,24,39,.04);
+  transition:border-color .15s var(--ease),box-shadow .15s var(--ease);
+}
+.job-row.r2.tb-turn-row:hover{
+  background:var(--surface-card);
+  border-color:var(--rule-strong);
+  box-shadow:inset 3px 0 0 var(--sw,var(--ac)),0 6px 18px -10px rgba(17,24,39,.18);
+}
+:root[data-theme="dark"] .job-row.r2.tb-turn-row{
+  box-shadow:0 1px 2px rgba(0,0,0,.25);
+}
+.tb-turn-main{display:flex;align-items:center;gap:14px;min-width:0}
+.tb-turn-main .sw{
+  width:42px;height:42px;border-radius:10px;flex:0 0 auto;
+  background:var(--sw,var(--ac));color:#fff;
+  font-size:13px;font-weight:700;letter-spacing:.03em;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.tb-turn-copy{min-width:0;flex:1}
+.tb-turn-title-row{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.tb-turn-title-row .nm{
+  font-size:15px;font-weight:650;color:var(--fg);
+  background:none;border:0;padding:0;text-align:left;cursor:pointer;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+}
+.tb-turn-title-row .nm:hover{color:var(--ac)}
+.tb-turn-meta{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;
+  margin-top:5px;font-size:12.5px;color:var(--fg2);
+}
+.tb-badge{
+  display:inline-flex;align-items:center;
+  padding:2px 8px;border-radius:999px;
+  font-size:11px;font-weight:650;letter-spacing:.02em;line-height:1.4;white-space:nowrap;
+}
+.tb-badge--same-day{background:#fff3e6;color:#b45309;border:1px solid #f5d19e}
+.tb-badge--standard{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+.tb-badge--home{background:#f3e8ff;color:#6d28d9;border:1px solid #ddd6fe}
+:root[data-theme="dark"] .tb-badge--same-day{background:rgba(217,119,6,.18);color:#fbbf24;border-color:rgba(251,191,36,.3)}
+:root[data-theme="dark"] .tb-badge--standard{background:rgba(16,185,129,.16);color:#6ee7b7;border-color:rgba(110,231,183,.28)}
+:root[data-theme="dark"] .tb-badge--home{background:rgba(139,92,246,.18);color:#c4b5fd;border-color:rgba(196,181,253,.3)}
+
+.tb-col-label{display:block;font-size:11px;font-weight:500;color:var(--fg3);margin-bottom:4px}
+.tb-turn-status,.tb-turn-assignees{min-width:0}
+.tb-status-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:999px;
+  font-size:12px;font-weight:600;line-height:1.3;white-space:nowrap;
+  border:1px solid transparent;
+}
+.tb-status-pill .tb-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.tb-status--active{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+.tb-status--pending{background:#fef9c3;color:#a16207;border-color:#fde047}
+.tb-status--done{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+.tb-status--scheduled{background:var(--sunk);color:var(--fg2);border-color:var(--border-subtle)}
+:root[data-theme="dark"] .tb-status--active{background:rgba(59,130,246,.18);color:#93c5fd;border-color:rgba(147,197,253,.28)}
+:root[data-theme="dark"] .tb-status--pending{background:rgba(234,179,8,.16);color:#fde047;border-color:rgba(253,224,71,.28)}
+:root[data-theme="dark"] .tb-status--done{background:rgba(16,185,129,.16);color:#6ee7b7;border-color:rgba(110,231,183,.28)}
+
+.tb-pill-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.tb-cleaner-pill,.tb-assign-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:30px;padding:3px 10px 3px 5px;
+  border-radius:999px;font-size:12.5px;font-weight:500;
+  color:var(--fg);background:var(--surface-canvas);
+  border:1px solid var(--border-subtle);white-space:nowrap;
+}
+.tb-avatar{
+  width:20px;height:20px;border-radius:50%;
+  background:var(--ac-soft);color:var(--ac);
+  font-size:9.5px;font-weight:700;font-style:normal;
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+}
+.tb-assign-btn{padding:4px 10px;cursor:pointer;font-family:inherit;transition:background .15s,border-color .15s}
+.tb-assign-btn:hover{background:var(--hover);border-color:var(--rule-strong)}
+.tb-assign-btn--urgent{
+  background:#fef9c3;border:1px dashed #eab308;color:#854d0e;font-weight:600;
+}
+.tb-assign-btn--urgent:hover{background:#fef08a;border-color:#ca8a04}
+:root[data-theme="dark"] .tb-assign-btn--urgent{
+  background:rgba(234,179,8,.16);border-color:rgba(250,204,21,.45);color:#fde047;
+}
+
+.tb-turn-timing{min-width:0;font-size:13px;color:var(--fg);font-variant-numeric:tabular-nums}
+.tb-turn-clock{display:inline-flex;align-items:center;gap:6px;font-weight:550;white-space:nowrap}
+.tb-turn-clock .ic-svg{width:14px;height:14px;color:var(--fg3);flex:none}
+.tb-turn-note{font-size:12px;color:var(--fg2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.job-row.r2.tb-turn-row .job-done,
+.job-row.r2.tb-turn-row .job-linen{
+  grid-column:1 / -1;
+  margin:2px 0 0;
+  padding-left:56px;
+}
+@media (max-width:960px){
+  .job-row.r2.tb-turn-row{
+    grid-template-columns:1fr 1fr;
+    gap:10px 12px;
+    padding:14px;
+  }
+  .tb-turn-main{grid-column:1 / -1}
+  .tb-turn-timing{grid-column:1 / -1}
+  .job-row.r2.tb-turn-row .job-act{grid-column:1 / -1;justify-content:flex-start}
+  .job-row.r2.tb-turn-row .job-done,
+  .job-row.r2.tb-turn-row .job-linen{padding-left:0}
+}
+@media (max-width:520px){
+  .tb-turn-title-row .nm{white-space:normal}
+  .shell #exportCsv span,
+  .shell #printSched span{display:none}
+}
+.shell .search-wrap .search-in,
+.shell .client-filter{
+  background:var(--surface-card);
+  border:1px solid var(--border-subtle);
+  border-radius:var(--radius-control);
+  min-height:36px;
+}
+.shell .search-wrap .search-in:focus,
+.shell .client-filter:focus-visible{
+  border-color:var(--ac);
+  outline:none;
+  box-shadow:0 0 0 3px var(--ac-soft);
+}
 </style>
 
 <a href="#canvas" class="skip-link">Skip to main content</a>
@@ -3152,7 +3326,7 @@ function pageSchedule(){
      fourth box, since they are the one thing to fix. */
   h+=needsYouHtml(unassigned);
   const nextWhen=nextJob?(()=>{const w=dayTitle(nextJob.date).w;return w==="Today"||w==="Tomorrow"?w.toLowerCase():dowS(nextJob.date)+", "+md(nextJob.date)})():"";
-  h+=`<div class="metrics metrics-3">
+  h+=`<div class="metrics metrics-4">
     <div class="metric">
       <div class="metric-k">Today</div>
       <div class="metric-v">${todayJobs.length}</div>
@@ -3164,9 +3338,14 @@ function pageSchedule(){
       <div class="metric-sub">${nextJob?`Next: ${esc(nextWhen)}`:"No upcoming bookings"}</div>
     </div>
     <button type="button" class="metric metric-btn${S.urgency==="sameday"?" on":""}" id="mSameday" ${sameDayAll.length?"":"disabled"} aria-pressed="${S.urgency==="sameday"}">
-      <div class="metric-k">Same-day</div>
+      <div class="metric-k">Same-Day</div>
       <div class="metric-v ${sameDayAll.length?"hot":""}">${sameDayAll.length}</div>
       <div class="metric-sub">${sameDayAll.length?(S.urgency==="sameday"?"Showing only these · Clear":"Show them ›"):"None ahead"}</div>
+    </button>
+    <button type="button" class="metric metric-btn${S.unassigned?" on":""}" data-toggle-unassigned ${unassigned.length||S.unassigned?"":"disabled"} aria-pressed="${S.unassigned}">
+      <div class="metric-k">Unassigned</div>
+      <div class="metric-v ${unassigned.length?"hot":""}">${unassigned.length}</div>
+      <div class="metric-sub">${unassigned.length?(S.unassigned?"Showing only these · Clear":"Needs assignee ›"):(S.unassigned?"Clear filter":"All assigned")}</div>
     </button>
   </div>`;
 
@@ -3271,8 +3450,9 @@ function pageSchedule(){
     }
     for(const d of Object.keys(by).sort()){
       const js=by[d], L=dayTitle(d);
+      const sdCt=js.filter(x=>x.kind==="sameday").length;
       h+=`<div class="dayhd${d===TODAY?" is-today":d===TOMORROW?" is-tomorrow":""}"><span class="d">${esc(L.w)}</span><span class="w">${esc(L.d)}</span>
-        <span class="n">${js.length} clean${js.length===1?"":"s"}</span></div>
+        <span class="n"><span class="dayhd-pill">${js.length} turn${js.length===1?"":"s"}${sdCt?` · ${sdCt} same-day`:""}</span></span></div>
         <div class="job-list">${js.map(jobRow).join("")}</div>`;
     }
     return h;
@@ -3398,14 +3578,38 @@ function notifyActionCell(j){
 
 function jobRow(j){
   const comp=activeCompletions()[j.id]||null;
-  const urg=comp
-    ? `<span class="job-urg ok">Done · ${esc(fmtClock(comp.completedAt))}</span>`
-    : startOf(j)
-      ? `<span class="job-urg go">Started · ${esc(fmtClock(startOf(j).startedAt))}</span>`
+  const st=startOf(j);
+  const isHome=(j.src||j.source)==="Residential";
+  const badgeHtml=isHome
+    ? `<span class="tb-badge tb-badge--home">Home Cleaning</span>`
     : j.kind==="sameday"
-      ? `<span class="job-urg hot">${esc(nextTxt(j))}</span>`
-      : `<span class="job-urg ok">${esc(nextTxt(j))}</span>`;
-  const meta=[j.who||"Unassigned", dur(j.minutes)].join(" · ");
+      ? `<span class="tb-badge tb-badge--same-day">SAME-DAY TURN</span>`
+      : `<span class="tb-badge tb-badge--standard">Standard Turn</span>`;
+  const windowLabel=isHome
+    ? (j.client?esc(j.client):"Scheduled home visit")
+    : j.kind==="sameday"
+      ? `Check-out ${esc(clk(j.from))} · Check-in ${esc(clk(j.to))}`
+      : esc(nextTxt(j));
+
+  const statusHtml=comp
+    ? `<span class="tb-status-pill tb-status--done">✓ Completed</span>`
+    : st
+      ? `<span class="tb-status-pill tb-status--active"><i class="tb-dot" aria-hidden="true"></i>In Progress</span>`
+      : !j.who || j.kind==="sameday"
+        ? `<span class="tb-status-pill tb-status--pending">${!j.who?"Pending":"Same-Day"}</span>`
+        : `<span class="tb-status-pill tb-status--scheduled">Scheduled</span>`;
+
+  const cleanerHtml=j.who
+    ? `<span class="tb-cleaner-pill"><i class="tb-avatar" aria-hidden="true">${esc(initials(j.who))}</i><span>${esc(j.who)}</span></span>`
+    : `<button type="button" class="tb-assign-btn tb-assign-btn--urgent job-open" aria-label="Assign cleaner for ${esc(j.door)}">+ Needs Assignee</button>`;
+
+  const noteParts=[];
+  if(!isHome && j.client) noteParts.push(j.client);
+  if(j.nextGuests) noteParts.push(`Set up for ${gN(j.nextGuests)}`);
+  if(comp) noteParts.push(`Done ${fmtClock(comp.completedAt)}`);
+  else if(st) noteParts.push(`Started ${fmtClock(st.startedAt)}`);
+  const noteLine=noteParts.length?`<div class="tb-turn-note">${esc(noteParts.join(" · "))}</div>`:"";
+
   const linen=j.linenPick
     ? `<div class="job-linen">Linen pickup: ${esc(j.linenPick)}${j.linen?.note?" · "+esc(j.linen.note):""}</div>`
     : j.linenStuck
@@ -3421,20 +3625,34 @@ function jobRow(j){
       </div>`
     : "";
   const act=notifyActionCell(j);
-  /* Two lines: what and when on top, the details underneath. */
-  const who=j.who?esc(j.who):`<span class="job-unassigned">No cleaner yet</span>`;
-  return `<div class="job-row r2" data-job-id="${esc(j.id)}" data-job-info="${esc(j.id)}" style="--sw:${swatchFor(j.doorId)}">
-    <div class="job-l1">
-      <span class="job-prop"><i class="sw" aria-hidden="true">${initials(j.door)}</i><button type="button" class="nm job-open" aria-label="${esc(cleanTitle(j)+", "+md(j.date)+", "+spanTxt(j))}. Open details">${esc(cleanTitle(j))}</button>${j.src&&j.src!=="Calendar"?`<span class="src-tag" title="${esc(j.src)}">${esc(j.src)}</span>`:""}</span>
-      <span class="job-time">${esc(spanTxt(j))}</span>
+  const clockIc=`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 1.5"/></svg>`;
+  return `<article class="job-row r2 tb-turn-row" data-job-id="${esc(j.id)}" data-job-info="${esc(j.id)}" style="--sw:${swatchFor(j.doorId)}">
+    <div class="tb-turn-main">
+      <i class="sw" aria-hidden="true">${initials(j.door)}</i>
+      <div class="tb-turn-copy">
+        <div class="tb-turn-title-row">
+          <button type="button" class="nm job-open" aria-label="${esc(cleanTitle(j)+", "+md(j.date)+", "+spanTxt(j))}. Open details">${esc(j.door)}</button>
+          ${j.src&&j.src!=="Calendar"?`<span class="src-tag" title="${esc(j.src)}">${esc(j.src)}</span>`:""}
+        </div>
+        <div class="tb-turn-meta">${badgeHtml}<span>${windowLabel}</span></div>
+      </div>
     </div>
-    <div class="job-l2">
-      <span class="job-details">${j.client?`<span>${esc(j.client)}</span><span class="dot">·</span>`:""}${urg}<span class="dot">·</span><span>${who}</span><span class="dot">·</span><span>${esc(dur(j.minutes))}</span>${j.nextGuests?`<span class="dot">·</span><span>Set up for ${esc(gN(j.nextGuests))}</span>`:""}</span>
-      <span class="job-act">${act}</span>
+    <div class="tb-turn-status">
+      <span class="tb-col-label">Status</span>
+      ${statusHtml}
     </div>
+    <div class="tb-turn-assignees">
+      <span class="tb-col-label">Cleaner</span>
+      <div class="tb-pill-group">${cleanerHtml}</div>
+    </div>
+    <div class="tb-turn-timing">
+      <div class="tb-turn-clock">${clockIc}<span>${esc(spanTxt(j))}</span><span class="muted">· ${esc(dur(j.minutes))}</span></div>
+      ${noteLine}
+    </div>
+    <div class="job-act">${act}</div>
     ${doneLine}
     ${linen}
-  </div>`;
+  </article>`;
 }
 
 /* ===== Properties Page ===== */
@@ -5516,7 +5734,7 @@ function needsYouHtml(unassigned){
     detail:overlapRows()});
   if(unassigned.length||S.unassigned) items.push({key:"un",
     text:unassigned.length?`<b>${unassigned.length} clean${unassigned.length===1?"":"s"} without a cleaner.</b> No one gets an alert until you pick one.`:`<b>Every clean has a cleaner.</b>`,
-    act:`<button type="button" class="btn subtle sm" id="mUnassigned" aria-pressed="${S.unassigned}">${S.unassigned?"Show all":"Show them"}</button>`});
+    act:`<button type="button" class="btn subtle sm" data-toggle-unassigned aria-pressed="${S.unassigned}">${S.unassigned?"Show all":"Show them"}</button>`});
   if(qs.length) items.push({key:"ba",
     text:`<b>${qs.length===1?"1 blocked stay to sort.":`${qs.length} blocked stays to sort.`}</b> Is it a guest from another site, or your own block?`,
     detail:blockAskRows()});
@@ -6203,7 +6421,7 @@ function wire(){
     catch(err){ n.disabled=false; toast(err.message||"Could not clear alert",true); }
   });
   on("[data-urg]",n=>{S.urgency=n.dataset.urg;render()});
-  on("#mUnassigned",()=>{S.unassigned=!S.unassigned;render()});
+  on("[data-toggle-unassigned]",()=>{S.unassigned=!S.unassigned;render()});
   on("#mSameday",()=>{S.urgency=S.urgency==="sameday"?"all":"sameday";render()});
   on("#clientFilter",n=>{S.client=n.value;render()},"change");
   on(".mc[data-day]",n=>{S.sel=S.sel===n.dataset.day?null:n.dataset.day;render()});

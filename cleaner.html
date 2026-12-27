@@ -8,19 +8,19 @@
 <style>
 /* Phone-first cleaner view: Notion clarity with thumb-sized targets (>=44px). */
 :root{
-  --bg:#f6f7f9;
-  --rail:#f1f3f6;
-  --sunk:#eef0f3;
-  --hover:#eceef2;
-  --rule:#e5e7eb;
-  --rule-strong:#d3d7de;
-  --fg:#0e1116;
-  --fg-2:#5b6270;
-  --fg-3:#6b7280;
-  --ac:#2563eb;
-  --ac-hover:#1d4ed8;
+  --bg:#f7f8fa;
+  --rail:#f2f4f7;
+  --sunk:#ebedf2;
+  --hover:rgba(17,24,39,.045);
+  --rule:rgba(17,24,39,.08);
+  --rule-strong:rgba(17,24,39,.14);
+  --fg:#111827;
+  --fg-2:#5f6775;
+  --fg-3:#6e7685;
+  --ac:#1d6feb;
+  --ac-hover:#165cc8;
   --ac-ink:#ffffff;
-  --ac-soft:#eaf0fe;
+  --ac-soft:#eaf1fe;
   --ok:#0f7b6c;
   --hot:#c43e39;
   --hot-soft:#fdebeb;
@@ -33,9 +33,9 @@
   color-scheme:light;
 }
 :root[data-theme="dark"]{
-  --bg:#0a0b0d; --rail:#17191e; --sunk:#17191e; --hover:#1b1e24;
-  --rule:#22252c; --rule-strong:#2e323a;
-  --fg:#eceef2; --fg-2:#a3a9b5; --fg-3:#868c98;
+  --bg:#0c0e12; --rail:#11141a; --sunk:#1c2029; --hover:rgba(255,255,255,.055);
+  --rule:rgba(255,255,255,.08); --rule-strong:rgba(255,255,255,.15);
+  --fg:#eef0f4; --fg-2:#9ba3b2; --fg-3:#7d8696;
   --ac:#5b8cff; --ac-hover:#7aa2ff; --ac-ink:#06101f; --ac-soft:#142038;
   --ok:#4cc3b1;
   --hot:#ff8580; --hot-soft:#351e1f; --hot-line:#5a2f30;
@@ -255,6 +255,13 @@ details.getin .gi{padding:0 13px 12px;font-size:14px;line-height:1.5;white-space
 .job .urg-calm{color:var(--turn)}
 .job .guests{font-size:14px;font-weight:500;color:var(--fg);margin-top:4px}
 .job .nm .src{display:inline-block;margin-left:8px;font-size:11px;font-weight:600;padding:3px 7px;border-radius:999px;background:var(--sunk,#f1f3f5);color:var(--fg-2,#6b6a66);vertical-align:2px}
+.tb-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:650;letter-spacing:.02em;line-height:1.4;margin-right:8px}
+.tb-badge--same-day{background:#fff3e6;color:#b45309;border:1px solid #f5d19e}
+.tb-badge--standard{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+.tb-badge--home{background:#f3e8ff;color:#6d28d9;border:1px solid #ddd6fe}
+:root[data-theme="dark"] .tb-badge--same-day{background:rgba(217,119,6,.18);color:#fbbf24;border-color:rgba(251,191,36,.3)}
+:root[data-theme="dark"] .tb-badge--standard{background:rgba(16,185,129,.16);color:#6ee7b7;border-color:rgba(110,231,183,.28)}
+:root[data-theme="dark"] .tb-badge--home{background:rgba(139,92,246,.18);color:#c4b5fd;border-color:rgba(196,181,253,.3)}
 </style>
 
 <div class="topbar">
@@ -531,10 +538,16 @@ function jobCard(j){
   const door = (data.doors || []).find(d => d.id === j.doorId);
   const address = j.address || door?.address || "";
   const isToday = j.date === data.today;
+  const isHome=(j.src||j.source)==="Residential";
+  const badge=isHome
+    ? `<span class="tb-badge tb-badge--home">Home Cleaning</span>`
+    : j.kind==="sameday"
+      ? `<span class="tb-badge tb-badge--same-day">SAME-DAY TURN</span>`
+      : `<span class="tb-badge tb-badge--standard">Standard Turn</span>`;
   return `<div class="job${isToday?" today":""}"><div class="top"><span class="nm">${esc(j.door)}${j.source&&j.source!=="Residential"&&j.source!=="Calendar"?`<span class="src">${esc(j.source)} guest</span>`:""}</span>
       <span class="when">${esc(whenTxt(j))}</span></div>
     <div class="sub">Takes about ${esc(dur(j.minutes))}</div>
-    <div class="${j.kind==="sameday"?"urg-hot":"urg-calm"}">${esc(nextTxt(j))}</div>
+    <div class="${j.kind==="sameday"?"urg-hot":"urg-calm"}">${badge}${esc(nextTxt(j))}</div>
     ${guestTxt(j)?`<div class="guests">${esc(guestTxt(j))}</div>`:""}
     ${address?`<div class="place"><span class="addr">${esc(address)}</span><a class="dir" href="${esc(mapsUrl(address))}" target="_blank" rel="noopener">Directions</a></div>`:""}
     ${j.access?`<details class="getin"${isToday?" open":""}><summary>Getting in</summary><div class="gi">${esc(j.access)}</div></details>`:""}
