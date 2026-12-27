@@ -9,19 +9,19 @@
 <style>
 /* Read-only shared turnover schedule — Notion document clarity, mobile-friendly. */
 :root{
-  --bg:#f6f7f9;
-  --rail:#f1f3f6;
-  --sunk:#eef0f3;
-  --hover:#eceef2;
-  --rule:#e5e7eb;
-  --rule-strong:#d3d7de;
-  --fg:#0e1116;
-  --fg2:#5b6270;
-  --fg3:#6b7280;
-  --ac:#2563eb;
-  --ac-hover:#1d4ed8;
+  --bg:#f7f8fa;
+  --rail:#f2f4f7;
+  --sunk:#ebedf2;
+  --hover:rgba(17,24,39,.045);
+  --rule:rgba(17,24,39,.08);
+  --rule-strong:rgba(17,24,39,.14);
+  --fg:#111827;
+  --fg2:#5f6775;
+  --fg3:#6e7685;
+  --ac:#1d6feb;
+  --ac-hover:#165cc8;
   --ac-ink:#ffffff;
-  --ac-soft:#eaf0fe;
+  --ac-soft:#eaf1fe;
   --ok:#0f7b6c;
   --hot:#c43e39;
   --hot-soft:#fdebeb;
@@ -33,9 +33,9 @@
   color-scheme:light;
 }
 :root[data-theme="dark"]{
-  --bg:#0a0b0d; --rail:#17191e; --sunk:#17191e; --hover:#1b1e24;
-  --rule:#22252c; --rule-strong:#2e323a;
-  --fg:#eceef2; --fg2:#a3a9b5; --fg3:#868c98;
+  --bg:#0c0e12; --rail:#11141a; --sunk:#1c2029; --hover:rgba(255,255,255,.055);
+  --rule:rgba(255,255,255,.08); --rule-strong:rgba(255,255,255,.15);
+  --fg:#eef0f4; --fg2:#9ba3b2; --fg3:#7d8696;
   --ac:#5b8cff; --ac-hover:#7aa2ff; --ac-ink:#06101f; --ac-soft:#142038;
   --ok:#4cc3b1; --hot:#ff8580; --hot-soft:#351e1f; --hot-rule:#5a2f30;
   color-scheme:dark;
@@ -130,7 +130,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--rule);font-si
 /* ===== Blue glow (matches the host app): Geist, white cards on a soft grey
    page, one calm blue, rounder corners and a faint glow behind the title. ===== */
 :root{--card:#ffffff;--shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -14px rgba(15,23,42,.16);--glow-a:rgba(37,99,235,.13);--glow-b:rgba(124,156,255,.12)}
-:root[data-theme="dark"]{--card:#121418;--shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px -16px rgba(0,0,0,.6);--glow-a:rgba(91,140,255,.18);--glow-b:rgba(56,189,248,.08)}
+:root[data-theme="dark"]{--card:#161a22;--shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px -16px rgba(0,0,0,.6);--glow-a:rgba(91,140,255,.18);--glow-b:rgba(56,189,248,.08)}
 body{letter-spacing:-.003em;position:relative;isolation:isolate}
 body::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:0;right:0;top:0;height:320px;
   background:radial-gradient(380px 190px at 18% 18%,var(--glow-a),transparent 72%),radial-gradient(320px 160px at 70% 0%,var(--glow-b),transparent 72%)}
@@ -139,7 +139,7 @@ body::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:0;
 #themeBtn{border-radius:999px;background:var(--card)}
 h1{font-weight:650;letter-spacing:-.028em}
 .sub{background:var(--card);border-radius:16px;box-shadow:var(--shadow)}
-.btn{border-radius:10px;box-shadow:0 6px 18px -8px rgba(37,99,235,.55)}
+.btn{border-radius:10px;box-shadow:0 6px 18px -8px rgba(29,111,235,.55)}
 .btn.subtle{background:var(--card);box-shadow:none}
 .note{border-radius:14px}
 h2.day{border-bottom:0;padding-bottom:6px}
@@ -147,10 +147,14 @@ h2.day{border-bottom:0;padding-bottom:6px}
 .empty{background:var(--card);border-style:solid;border-radius:16px}
 footer{border-top:0}
 /* Schedule colors: same-day amber, other turns blue (no red/green pairing). */
-:root{--same:#b45309;--same-soft:#fff4e5;--same-rule:#f5d19e;--turn:#1d4ed8;--turn-soft:#eef3ff;--turn-rule:#d3defc}
-:root[data-theme="dark"]{--same:#f6ad55;--same-soft:#2d2111;--same-rule:#55401f;--turn:#93b4ff;--turn-soft:#151f36;--turn-rule:#28385e}
+:root{--same:#b45309;--same-soft:#fff3e6;--same-rule:#f5d19e;--turn:#1d4ed8;--turn-soft:#eef3ff;--turn-rule:#d3defc}
+:root[data-theme="dark"]{--same:#fbbf24;--same-soft:rgba(217,119,6,.18);--same-rule:rgba(251,191,36,.3);--turn:#93b4ff;--turn-soft:#151f36;--turn-rule:#28385e}
 .job .urg.hot{color:var(--same)}
 .job .urg.calm{color:var(--turn)}
+.tb-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:650;letter-spacing:.02em;line-height:1.4;margin-right:8px}
+.tb-badge--same-day{background:var(--same-soft);color:var(--same);border:1px solid var(--same-rule)}
+.tb-badge--standard{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+:root[data-theme="dark"] .tb-badge--standard{background:rgba(16,185,129,.16);color:#6ee7b7;border-color:rgba(110,231,183,.28)}
 </style>
 
 <div class="topbar">
@@ -257,10 +261,13 @@ fetch("/api/s/"+TOKEN,{cache:"no-store"}).then(async r=>{
       h+=`<h2 class="day"><span>${esc(L.w)}</span><span class="subd">${esc(L.d)}</span>
         <span class="n">${js.length} clean${js.length===1?"":"s"}</span></h2>`;
       for(const j of js){
+        const badge=j.kind==="sameday"
+          ? `<span class="tb-badge tb-badge--same-day">SAME-DAY TURN</span>`
+          : `<span class="tb-badge tb-badge--standard">Standard Turn</span>`;
         h+=`<div class="job"><div class="top"><span class="nm">${esc(j.door)}</span>
           <span class="tm">${esc(whenTxt(j))}</span></div>
           <div class="meta">${j.who?esc(j.who)+" · ":""}${esc(dur(j.minutes))}</div>
-          <div class="urg ${j.kind==="sameday"?"hot":"calm"}">${esc(nextTxt(j))}</div></div>`;
+          <div class="urg ${j.kind==="sameday"?"hot":"calm"}">${badge}${esc(nextTxt(j))}</div></div>`;
       }
     }
   }
