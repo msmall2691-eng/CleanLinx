@@ -2660,6 +2660,7 @@ const server = createServer(async (req, res) => {
         timezoneSet: tzSettled(ctx),
         completions: withoutPhotos(ctx.store.completions),
         starts: ctx.store.starts || {},
+        maintenance: ctx.store.maintenance || {},
         assignments: ctx.config.assignments || {},
         changes: (ctx.store.changes || []).slice(0, 50),
         cleaners: (ctx.config.cleaners || []).map(c => ({
@@ -2812,7 +2813,7 @@ const server = createServer(async (req, res) => {
     }
 
     /* ---- Owner/tenant-only actions ---- */
-    if (['/api/poll', '/api/sync', '/api/linen', '/api/changes/seen', '/api/hooks/log',
+    if (['/api/poll', '/api/sync', '/api/linen', '/api/maintenance', '/api/turn/ready', '/api/changes/seen', '/api/hooks/log',
          '/api/notifications/test', '/api/notifications/send', '/api/notifications/log']
           .includes(url.pathname)) {
       const auth = getAdminContext(req);
@@ -2888,6 +2889,59 @@ const server = createServer(async (req, res) => {
         if (!door || !Object.hasOwn(ctx.store.doors || {}, door.id)) return json(res, 404, { error: 'unknown door' });
         const status = normaliseStatus(b.status) || 'unknown';
         return json(res, 200, { ok: true, linen: setLinen(ctx, door, { ...b, status, by: b.by || 'you', via: 'ui' }) });
+      }
+      if (url.pathname === '/api/maintenance' && req.method === 'POST') {
+        const b = await readBody(req);
+        const jobId = String(b.jobId || '').trim().slice(0, 120);
+        if (!jobId) return json(res, 400, { error: 'Missing turnover job ID.' });
+        ctx.store.maintenance ||= {};
+        if (b.active === false) {
+          delete ctx.store.maintenance[jobId];
+          ctx.saveStore();
+          return json(res, 200, { ok: true, maintenance: null });
+        }
+        const note = String(b.note || '').trim().slice(0, 240) || 'Maintenance needed';
+        const entry = {
+          jobId,
+          doorId: String(b.doorId || '').trim().slice(0, 80),
+          note,
+          by: ctx.user?.name || ctx.user?.email || 'Host',
+          at: new Date().toISOString(),
+        };
+        ctx.store.maintenance[jobId] = entry;
+        const keys = Object.keys(ctx.store.maintenance);
+        if (keys.length > 300) for (const k of keys.slice(0, keys.length - 300)) delete ctx.store.maintenance[k];
+        ctx.saveStore();
+        return json(res, 200, { ok: true, maintenance: entry });
+      }
+      if (url.pathname === '/api/turn/ready' && req.method === 'POST') {
+        const b = await readBody(req);
+        const jobId = String(b.jobId || '').trim().slice(0, 120);
+        const door = (ctx.config.doors || []).find(d => d.id === String(b.doorId ?? ''));
+        if (!jobId || !door) return json(res, 400, { error: 'Missing turnover job or property.' });
+        ctx.store.completions ||= {};
+        if (b.ready === false) {
+          delete ctx.store.completions[jobId];
+          ctx.saveStore();
+          if (HOSTED_MODE && isSqlConfigured()) deleteCompletionBestEffort(ctx, jobId);
+          return json(res, 200, { ok: true, completion: null });
+        }
+        const completion = {
+          jobId,
+          doorId: door.id,
+          doorName: door.name,
+          date: String(b.date || today(ctx)).slice(0, 10),
+          cleanerName: ctx.user?.name || 'Host',
+          checklist: normalizeChecklist(door.checklist).map(label => ({ label, done: true })),
+          note: String(b.note || '').trim().slice(0, 240),
+          photoDataUrl: '',
+          completedAt: new Date().toISOString(),
+        };
+        ctx.store.completions[jobId] = completion;
+        if (ctx.store.maintenance && ctx.store.maintenance[jobId]) delete ctx.store.maintenance[jobId];
+        ctx.saveStore();
+        recordCompletionBestEffort(ctx, completion);
+        return json(res, 200, { ok: true, completion: withoutPhoto(completion) });
       }
       if (url.pathname === '/api/changes/seen' && req.method === 'POST') {
         ctx.store.changes = []; ctx.saveStore(); return json(res, 200, { ok: true });

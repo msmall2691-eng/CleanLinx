@@ -31,6 +31,7 @@ export function billingStatus() {
     stripeWebhookConfigured: stripeWebhook,
     licenseConfigured,
     priceLabel: String(process.env.STRIPE_PRO_PRICE_LABEL || '$19/mo').trim() || '$19/mo',
+    trialDays: trialDays(),
   };
 }
 

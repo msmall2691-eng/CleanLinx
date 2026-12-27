@@ -2361,6 +2361,52 @@ label.f{font-size:13px}
   .shell .quick-start .qs-row input[type=url]{font-size:16px}
   .shell .quick-start details.qs-help > summary{min-height:44px}
 }
+/* Flat-rate pricing clarity & interactive portfolio cost calculator */
+.plan-flat-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--ac-soft);color:var(--ac);margin-bottom:10px}
+.plan-trial-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--ok-soft,rgba(15,123,108,.12));color:var(--ok);margin-left:8px;vertical-align:1px}
+.calc-card{margin-top:20px;padding:20px 22px;border:1px solid var(--rule);border-radius:16px;background:var(--card,var(--bg));box-shadow:var(--shadow,none)}
+.calc-hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.calc-hd h3{margin:0;font-size:16px;font-weight:650}
+.calc-count{font-size:14px;font-weight:600;color:var(--ac);font-variant-numeric:tabular-nums}
+.calc-range{width:100%;height:32px;accent-color:var(--ac);cursor:pointer;margin:4px 0 12px}
+.calc-range:focus-visible{outline:2px solid var(--ac);outline-offset:4px}
+.calc-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.calc-stat{padding:11px 13px;border-radius:12px;background:var(--rail);border:1px solid var(--rule)}
+.calc-stat-k{font-size:11.5px;color:var(--fg3);margin-bottom:3px}
+.calc-stat-v{font-size:18px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.calc-stat-v.good{color:var(--ok)}
+.calc-stat-sub{font-size:11.5px;color:var(--fg2);margin-top:2px}
+@media (max-width:640px){.calc-stats{grid-template-columns:1fr}}
+
+/* Readiness Kanban Board */
+.kb-board{display:grid;grid-template-columns:repeat(4,minmax(230px,1fr));gap:12px;align-items:start;overflow-x:auto;padding-bottom:8px}
+.kb-col{background:var(--rail);border:1px solid var(--rule);border-radius:14px;padding:12px;min-height:180px}
+.kb-col-hd{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--rule)}
+.kb-dot{width:9px;height:9px;border-radius:50%;flex:none}
+.kb-dot.pending{background:var(--turn,#2563eb)}
+.kb-dot.progress{background:var(--same,#d97706)}
+.kb-dot.ready{background:var(--ok,#0f7b6c)}
+.kb-dot.maint{background:var(--hot,#c43e39)}
+.kb-col-title{font-size:13px;font-weight:650;color:var(--fg)}
+.kb-col-ct{margin-left:auto;font-size:12px;font-weight:600;color:var(--fg3);background:var(--card,var(--bg));border:1px solid var(--rule);border-radius:999px;padding:1px 8px}
+.kb-cards{display:flex;flex-direction:column;gap:9px}
+.kb-card{background:var(--card,var(--bg));border:1px solid var(--rule);border-radius:12px;padding:11px 12px;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:border-color .15s,box-shadow .15s}
+.kb-card:hover{border-color:var(--rule-strong);box-shadow:0 4px 12px -6px rgba(15,23,42,.12)}
+.kb-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.kb-prop{font-size:14px;font-weight:650;color:var(--fg);background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.kb-prop:hover{color:var(--ac)}
+.kb-urg{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.kb-urg.urgent{background:var(--same-soft,#fff4e5);color:var(--same,#b45309);border:1px solid var(--same-rule,#f5d19e)}
+.kb-urg.flex{background:var(--turn-soft,#eef3ff);color:var(--turn,#1d4ed8);border:1px solid var(--turn-rule,#d3defc)}
+.kb-urg.open{background:var(--sunk);color:var(--fg2);border:1px solid var(--rule)}
+.kb-urg.done{background:var(--ok-soft,rgba(15,123,108,.12));color:var(--ok)}
+.kb-urg.alert{background:var(--hot-soft);color:var(--hot);border:1px solid var(--hot-rule)}
+.kb-meta{font-size:12px;color:var(--fg2);margin-top:5px;line-height:1.45}
+.kb-note{font-size:12px;color:var(--hot);background:var(--hot-soft);border:1px solid var(--hot-rule);border-radius:8px;padding:6px 8px;margin-top:7px}
+.kb-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;padding-top:8px;border-top:1px solid var(--rule)}
+.kb-empty{font-size:12.5px;color:var(--fg3);text-align:center;padding:18px 8px;border:1px dashed var(--rule-strong);border-radius:10px}
+@media (max-width:960px){.kb-board{grid-template-columns:repeat(2,minmax(240px,1fr))}}
+@media (max-width:600px){.kb-board{grid-template-columns:1fr}}
 </style>
 
 <a href="#canvas" class="skip-link">Skip to main content</a>
@@ -2587,7 +2633,7 @@ function deriveJobs(p,events){
 const CLEAN_PATH=location.pathname.replace(/\/+$/,"")||"/";
 const URL_PARAMS=new URLSearchParams(location.search);
 let DB=null, props=[], shares=[], cleaners=[],
-    completions={}, starts={}, assignments={}, firebaseCfg=null, verifyResult=null,
+    completions={}, starts={}, maintenance={}, assignments={}, firebaseCfg=null, verifyResult=null, calcProps=10,
     preflight=null, preflightTesting=false, qsBusy=false, qsLink="", photoModal=null, jobInfo=null,
     backupsList=null, backupsLoading=false,
     integ=null, integLoading=false, integError="", integSecret="",
@@ -2599,7 +2645,7 @@ let DB=null, props=[], shares=[], cleaners=[],
     domainBrand=null, pendingInvite=null, lastInviteLink="",
     inviteToken=CLEAN_PATH.startsWith("/invite/")?decodeURIComponent(CLEAN_PATH.slice(8)):"",
     resetToken=URL_PARAMS.get("token")||"",
-    billingState={stripeConfigured:false,stripeWebhookConfigured:false,licenseConfigured:false,priceLabel:"$19/mo"},
+    billingState={stripeConfigured:false,stripeWebhookConfigured:false,licenseConfigured:false,priceLabel:"$19/mo",trialDays:14},
     authView=(CLEAN_PATH==="/login"?"login":CLEAN_PATH==="/signup"||inviteToken?"signup":CLEAN_PATH==="/reset"?"reset":CLEAN_PATH==="/verify"?"verify":"landing");
 try{ dismissedSetup = localStorage.getItem("tb-setup-dismissed")==="1" }catch{}
 const authForm={name:"",email:"",password:""};
@@ -2785,6 +2831,7 @@ document.addEventListener("keydown",e=>{
   if(k==="1"&&S.page==="schedule"){ S.view="calendar"; render(); e.preventDefault(); }
   else if(k==="2"&&S.page==="schedule"){ S.view="list"; render(); e.preventDefault(); }
   else if(k==="3"&&S.page==="schedule"){ S.view="table"; render(); e.preventDefault(); }
+  else if(k==="4"&&S.page==="schedule"){ S.view="board"; render(); e.preventDefault(); }
   else if(k==="/"&&S.page==="schedule"){ const s=document.getElementById("qSearch"); if(s){s.focus();e.preventDefault();} }
   else if(k==="p"&&S.page==="schedule"){ printSchedule(); e.preventDefault(); }
   else if(k==="e"&&S.page==="schedule"){ exportCSV(); e.preventDefault(); }
@@ -2821,6 +2868,7 @@ const IC={
   cal:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M7 2.5v3M13 2.5v3M3 8.5h14"/></svg>`,
   list:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5.5h10M7 10h10M7 14.5h10"/><circle cx="4" cy="5.5" r=".9" fill="currentColor" stroke="none"/><circle cx="4" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="4" cy="14.5" r=".9" fill="currentColor" stroke="none"/></svg>`,
   table:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="1.8"/><path d="M3 8.5h14M8 8.5V16"/></svg>`,
+  board:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="4" height="12" rx="1"/><rect x="8" y="4" width="4" height="8" rx="1"/><rect x="13" y="4" width="4" height="10" rx="1"/></svg>`,
   home:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L10 3.5l7 6"/><path d="M5 8.5V16.5h10V8.5"/></svg>`,
   link:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 11.5l3-3"/><path d="M10.5 6.5l1.4-1.4a2.8 2.8 0 0 1 4 4L14.5 10.5"/><path d="M9.5 13.5l-1.4 1.4a2.8 2.8 0 0 1-4-4l1.4-1.4"/></svg>`,
   book:`<svg class="ic-svg" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H16v14H5.5A1.5 1.5 0 0 1 4 15.5v-11z"/><path d="M7.5 7h5M7.5 10h5M7.5 13h3"/></svg>`,
@@ -3128,6 +3176,7 @@ function pageSchedule(){
     <div class="view-tabs" role="group" aria-label="Schedule views">
       <button class="view-tab" data-v="calendar" aria-pressed="${S.view==="calendar"}">${IC.cal}<span>Calendar</span></button>
       <button class="view-tab" data-v="list" aria-pressed="${S.view==="list"}">${IC.list}<span>List</span></button>
+      <button class="view-tab" data-v="board" aria-pressed="${S.view==="board"}">${IC.board}<span>Board</span></button>
       <button class="view-tab" data-v="table" aria-pressed="${S.view==="table"}">${IC.table}<span>Table</span></button>
     </div>
     <div class="db-tools">
@@ -3147,6 +3196,65 @@ function pageSchedule(){
       </div>`:""}
     </div>
   </div>`;
+
+  if(S.view==="board"){
+    if(!shownUp.length){
+      return h+`<div class="empty-inline"><b>No matching turns</b>${S.q||S.client||S.unassigned||S.urgency!=="all"||S.off.size?"Try clearing your filters to see all upcoming turnovers.":"No upcoming checkouts found in your connected calendars."}</div>`;
+    }
+    const cols={pending:[], progress:[], ready:[], maint:[]};
+    const comps=activeCompletions();
+    const sorted=[...shownUp].sort((a,b)=>a.date.localeCompare(b.date)||byUrgency(a,b)).slice(0,60);
+    for(const j of sorted){
+      const m=maintenance[j.id]||null;
+      const comp=comps[j.id]||null;
+      const st=startOf(j);
+      if(m || j.linenStuck) cols.maint.push({j,m,comp,st});
+      else if(comp) cols.ready.push({j,m,comp,st});
+      else if(st) cols.progress.push({j,m,comp,st});
+      else cols.pending.push({j,m,comp,st});
+    }
+    const urgBadge=(j,comp,m)=>{
+      if(m) return `<span class="kb-urg alert">Maintenance</span>`;
+      if(j.linenStuck) return `<span class="kb-urg alert">Linen stuck</span>`;
+      if(comp) return `<span class="kb-urg done">Ready ✓</span>`;
+      if(j.kind==="sameday") return `<span class="kb-urg urgent">Same-day · Urgent</span>`;
+      if(j.slack===1) return `<span class="kb-urg urgent">Next-day turn</span>`;
+      if(j.kind==="flex") return `<span class="kb-urg flex">Flexible</span>`;
+      return `<span class="kb-urg open">Open</span>`;
+    };
+    const renderCard=({j,m,comp,st},colKey)=>{
+      const L=dayTitle(j.date);
+      const dayLbl=L.w==="Today"||L.w==="Tomorrow"?L.w:dowS(j.date)+", "+md(j.date);
+      const acts=[];
+      if(writable && srv){
+        if(colKey!=="ready") acts.push(`<button type="button" class="btn subtle xs" data-kb-ready="${esc(j.id)}" data-door="${esc(j.doorId)}" data-date="${esc(j.date)}">Mark Ready</button>`);
+        else acts.push(`<button type="button" class="btn ghost xs" data-kb-unready="${esc(j.id)}" data-door="${esc(j.doorId)}">Reopen</button>`);
+        if(m) acts.push(`<button type="button" class="btn ghost xs" data-kb-maint-clear="${esc(j.id)}">Clear alert</button>`);
+        else acts.push(`<button type="button" class="btn ghost xs" data-kb-maint="${esc(j.id)}" data-door="${esc(j.doorId)}">Flag issue</button>`);
+      }
+      return `<article class="kb-card" data-job-info="${esc(j.id)}">
+        <div class="kb-card-top">
+          <button type="button" class="kb-prop">${esc(cleanTitle(j))}</button>
+          ${urgBadge(j,comp,m)}
+        </div>
+        <div class="kb-meta">${esc(dayLbl)} · ${esc(spanTxt(j))}<br>${j.who?esc(j.who):`<span class="job-unassigned">Unassigned</span>`} · ${esc(dur(j.minutes))}${j.client?` · ${esc(j.client)}`:""}${st?`<br>Started ${esc(fmtClock(st.startedAt))}`:""}${comp?`<br>Done ${esc(fmtClock(comp.completedAt))}`:""}</div>
+        ${m?`<div class="kb-note">${esc(m.note)}</div>`:""}
+        ${acts.length?`<div class="kb-acts">${acts.join("")}</div>`:""}
+      </article>`;
+    };
+    const colDef=[
+      ["pending","Checkout Pending","pending","No checkouts waiting."],
+      ["progress","In Progress","progress","No cleans in progress."],
+      ["ready","Ready for Guest","ready","No turns marked ready yet."],
+      ["maint","Maintenance Alert","maint","All clear — no issues flagged."],
+    ];
+    h+=`<div class="kb-board" role="region" aria-label="Turnover readiness board">${colDef.map(([key,title,dot,empty])=>`
+      <section class="kb-col" aria-label="${esc(title)}">
+        <div class="kb-col-hd"><i class="kb-dot ${dot}"></i><span class="kb-col-title">${esc(title)}</span><span class="kb-col-ct">${cols[key].length}</span></div>
+        <div class="kb-cards">${cols[key].length?cols[key].map(item=>renderCard(item,key)).join(""):`<div class="kb-empty">${esc(empty)}</div>`}</div>
+      </section>`).join("")}</div>`;
+    return h;
+  }
 
   if(S.view==="list"){
     if(!shownUp.length){
@@ -4321,16 +4429,17 @@ function pageBilling(){
     </div>
 
     <div class="plan-card${isPro?" active":""}">
+      <div class="plan-flat-badge">Flat rate · never per-property</div>
       <div class="plan-card-hd">
-        <h2>Pro</h2>
-        <span class="plan-price">${esc(priceLabel)}</span>
+        <h2>Pro${b.trialDays?`<span class="plan-trial-pill">${b.trialDays}-day free trial</span>`:""}</h2>
+        <span class="plan-price">${esc(priceLabel)} total</span>
       </div>
-      <p class="plan-sub">For hosts and property managers running multiple listings with a team.</p>
+      <p class="plan-sub">One flat price for your entire portfolio — whether you clean 2 Airbnbs or 50.</p>
       <ul class="plan-list">
-        <li>Unlimited Airbnb & Vrbo properties</li>
+        <li><b>Unlimited</b> Airbnb, Vrbo &amp; Booking.com properties</li>
         <li>${SMS_LIVE?"500 automated emails + 250 SMS alerts / month":"500 automated emails / month · text alerts coming soon"}</li>
-        <li>Custom domain & branded cleaner links</li>
-        <li>Team workspaces with Co-host & Viewer roles</li>
+        <li>Custom domain &amp; branded cleaner links</li>
+        <li>Team workspaces with Co-host &amp; Viewer roles</li>
       </ul>
       <div class="plan-foot">
         ${isPro
@@ -4340,7 +4449,7 @@ function pageBilling(){
               : `<span class="plan-cur">Pro active${owner && u.licenseLabel?" · "+esc(u.licenseLabel):""}</span>`)
           : owner
             ? `<div class="row">
-                 <button class="btn" id="startCheckout" ${!b.stripeConfigured?"disabled":""}>Upgrade with Stripe (${esc(priceLabel)})</button>
+                 <button class="btn" id="startCheckout" ${!b.stripeConfigured?"disabled":""}>${b.trialDays?`Start ${b.trialDays}-day free trial`:`Upgrade with Stripe`} (${esc(priceLabel)} flat)</button>
                </div>
                ${!b.stripeConfigured?`<p class="plan-sub" style="font-size:12.5px">Online checkout isn't turned on yet.</p>`:""}`
             : `<span class="plan-sub">Ask the workspace owner to upgrade to Pro.</span>`}
@@ -4348,6 +4457,8 @@ function pageBilling(){
       </div>
     </div>
   </div>`;
+
+  h+=portfolioCalcHtml();
 
   if(owner){
     h+=`<div class="panel">
@@ -4377,6 +4488,40 @@ function pageBilling(){
 }
 
 /* ===== Account Management Page (HOSTED_MODE) ===== */
+function portfolioCalcHtml(){
+  const n=Math.max(1,Math.min(50,+calcProps||10));
+  const total=n<=1?0:19;
+  const perProp=n<=1?"$0":`$${(total/n).toFixed(2)}`;
+  const typPerProp=15;
+  const typical=n<=1?0:n*typPerProp;
+  const save=Math.max(0,typical-total);
+  return `<div class="calc-card">
+    <div class="calc-hd">
+      <h3>How much is it for your properties?</h3>
+      <span class="calc-count" id="calcCount">${n} ${n===1?"property":"properties"}</span>
+    </div>
+    <label class="sr-only" for="calcPropsRange">Number of properties you manage or clean</label>
+    <input type="range" class="calc-range" id="calcPropsRange" min="1" max="50" step="1" value="${n}" aria-valuetext="${n} ${n===1?"property":"properties"}">
+    <div class="calc-stats">
+      <div class="calc-stat">
+        <div class="calc-stat-k">Turn Board total</div>
+        <div class="calc-stat-v good" id="calcTotal">${total===0?"$0 / mo":"$19 / mo"}</div>
+        <div class="calc-stat-sub" id="calcPer">${total===0?"Free forever for 1 property":`${perProp} per property · flat rate`}</div>
+      </div>
+      <div class="calc-stat">
+        <div class="calc-stat-k">Typical per-property tools</div>
+        <div class="calc-stat-v" id="calcTyp">${typical===0?"$0 / mo":`~$${typical} / mo`}</div>
+        <div class="calc-stat-sub">At ~$15 / property / mo</div>
+      </div>
+      <div class="calc-stat">
+        <div class="calc-stat-k">You save</div>
+        <div class="calc-stat-v good" id="calcSave">${save===0?"Free plan":`$${save} / mo`}</div>
+        <div class="calc-stat-sub" id="calcYear">${save>0?`$${(save*12).toLocaleString()} / year saved`:"No card needed"}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
 /* Site owner only: who has signed up and how many people visit. */
 function pageAdmin(){
   if(!platformAdmin){ S.page="schedule"; return pageSchedule(); }
@@ -4937,8 +5082,8 @@ function pageLogin(){
 `,
       pricing:`
       <div class="land-sec-hd land-page-hd">
-        <h1>Simple, transparent pricing</h1>
-        <p>Start free with one property and upgrade only when your portfolio grows.</p>
+        <h1>Simple, flat-rate pricing</h1>
+        <p>Start free with 1 property. Upgrade to one flat rate for unlimited properties — never per-property.</p>
       </div>
       <div class="plan-grid land-stagger">
         <div class="plan-card">
@@ -4955,19 +5100,21 @@ function pageLogin(){
           </div>
         </div>
         <div class="plan-card active plan-card-pro">
-          <div class="plan-card-hd"><h2>Pro</h2><span class="plan-price">${esc(priceLabel)}</span></div>
-          <p class="plan-sub">For multi-property hosts, co-hosts, and cleaners with several clients.</p>
+          <div class="plan-flat-badge">Flat rate · never per-property</div>
+          <div class="plan-card-hd"><h2>Pro<span class="plan-trial-pill">14-day free trial</span></h2><span class="plan-price">${esc(priceLabel)} total</span></div>
+          <p class="plan-sub">One flat price for your whole portfolio — whether you clean 2 Airbnbs or 50.</p>
           <ul class="plan-list">
-            <li>Unlimited Airbnb &amp; Vrbo properties</li>
+            <li><b>Unlimited</b> Airbnb, Vrbo &amp; Booking.com properties</li>
             <li>${SMS_LIVE?"500 emails + 250 SMS cleaner alerts / month":"500 cleaner emails / month · text alerts coming soon"}</li>
             <li>Custom domain &amp; workspace branding</li>
             <li>Team access with Co-host &amp; Viewer roles</li>
           </ul>
           <div class="plan-foot">
-            <button class="btn" data-auth-view="signup" data-plan="pro">Start Pro</button>
+            <button class="btn" data-auth-view="signup" data-plan="pro">Start 14-day free trial</button>
           </div>
         </div>
       </div>
+      ${portfolioCalcHtml()}
 `,
       faq:`
       <div class="land-sec-hd land-page-hd">
@@ -5254,6 +5401,7 @@ async function loadServer(){
   cleaners=s.cleaners||[];
   completions=s.completions||{};
   starts=s.starts||{};
+  maintenance=s.maintenance||{};
   assignments=s.assignments||{};
   notifyState=s.notifications||notifyState;
   if(!msg.nrule && s.notifications) form.replyTo=s.notifications.replyTo||"";
@@ -6007,6 +6155,53 @@ function wire(){
   on("[data-tog]",n=>{const id=n.dataset.tog; S.off.has(id)?S.off.delete(id):S.off.add(id); render()});
   on("#resetProps",()=>{S.off.clear();render()});
   on(".view-tab",n=>{S.view=n.dataset.v;render()});
+  const calcR=el("#calcPropsRange");
+  if(calcR && !calcR.dataset.wired){
+    calcR.dataset.wired="1";
+    calcR.addEventListener("input",()=>{
+      const n=Math.max(1,Math.min(50,+calcR.value||1));
+      calcProps=n;
+      calcR.setAttribute("aria-valuetext",`${n} ${n===1?"property":"properties"}`);
+      const total=n<=1?0:19, typical=n<=1?0:n*15, save=Math.max(0,typical-total);
+      const set=(id,v)=>{ const x=el(id); if(x) x.textContent=v; };
+      set("#calcCount",`${n} ${n===1?"property":"properties"}`);
+      set("#calcTotal",total===0?"$0 / mo":"$19 / mo");
+      set("#calcPer",total===0?"Free forever for 1 property":`$${(total/n).toFixed(2)} per property · flat rate`);
+      set("#calcTyp",typical===0?"$0 / mo":`~$${typical} / mo`);
+      set("#calcSave",save===0?"Free plan":`$${save} / mo`);
+      set("#calcYear",save>0?`$${(save*12).toLocaleString()} / year saved`:"No card needed");
+    });
+  }
+  on("[data-kb-ready]",async(n,e)=>{
+    e?.stopPropagation();
+    const jobId=n.dataset.kbReady, doorId=n.dataset.door, date=n.dataset.date;
+    n.disabled=true;
+    try{ await api("/api/turn/ready",{jobId,doorId,date,ready:true},0); await loadServer(); toast("Marked Ready for Guest"); render(); }
+    catch(err){ n.disabled=false; toast(err.message||"Could not update",true); }
+  });
+  on("[data-kb-unready]",async(n,e)=>{
+    e?.stopPropagation();
+    const jobId=n.dataset.kbUnready, doorId=n.dataset.door;
+    n.disabled=true;
+    try{ await api("/api/turn/ready",{jobId,doorId,ready:false},0); await loadServer(); toast("Moved back to Checkout Pending"); render(); }
+    catch(err){ n.disabled=false; toast(err.message||"Could not update",true); }
+  });
+  on("[data-kb-maint]",async(n,e)=>{
+    e?.stopPropagation();
+    const jobId=n.dataset.kbMaint, doorId=n.dataset.door;
+    const note=prompt("What needs attention? (e.g. Damaged blind in Master Bedroom)");
+    if(note===null) return;
+    n.disabled=true;
+    try{ await api("/api/maintenance",{jobId,doorId,active:true,note:note.trim()||"Maintenance needed"},0); await loadServer(); toast("Flagged Maintenance Alert"); render(); }
+    catch(err){ n.disabled=false; toast(err.message||"Could not flag issue",true); }
+  });
+  on("[data-kb-maint-clear]",async(n,e)=>{
+    e?.stopPropagation();
+    const jobId=n.dataset.kbMaintClear;
+    n.disabled=true;
+    try{ await api("/api/maintenance",{jobId,active:false},0); await loadServer(); toast("Maintenance alert cleared"); render(); }
+    catch(err){ n.disabled=false; toast(err.message||"Could not clear alert",true); }
+  });
   on("[data-urg]",n=>{S.urgency=n.dataset.urg;render()});
   on("#mUnassigned",()=>{S.unassigned=!S.unassigned;render()});
   on("#mSameday",()=>{S.urgency=S.urgency==="sameday"?"all":"sameday";render()});
