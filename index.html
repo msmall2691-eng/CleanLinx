@@ -975,10 +975,10 @@ code{font-family:var(--fm);font-size:.88em;background:var(--sunk);padding:2px 5p
   box-shadow:0 2px 4px rgba(15,23,42,.10),0 10px 22px -8px color-mix(in srgb,var(--ac) 60%,transparent);
 }
 .plan-meta{
-  display:inline-flex;align-items:center;gap:8px;
+  display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;
   font-size:12.5px;color:var(--fg2);margin-top:8px;
 }
-.plan-meta b{color:var(--fg);font-weight:600}
+.plan-meta b{color:var(--fg);font-weight:600;white-space:nowrap}
 
 /* Plan & Billing Grid (flat Notion hairline borders, zero pills) */
 .plan-grid{
@@ -1837,24 +1837,30 @@ label.f{font-size:13px}
    and a soft blue glow behind each page title. On phones the sideways menu
    becomes a bottom tab bar with a More sheet. */
 :root:has(#rail:not([hidden])){
-  --bg:#f6f7f9; --rail:rgba(255,255,255,.66); --surface:#ffffff; --sunk:#eef0f3;
-  --hover:#eceef2; --rule:#e5e7eb; --rule-strong:#d3d7de;
-  --fg:#0e1116; --fg2:#5b6270; --fg3:#6b7280;
-  --ac:#2563eb; --ac-hover:#1d4ed8; --ac-ink:#ffffff; --ac-soft:#eaf0fe;
-  --glass:rgba(255,255,255,.72); --glass-rule:rgba(15,23,42,.07);
-  --glass-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 32px -16px rgba(15,23,42,.14);
-  --glow-a:rgba(37,99,235,.16); --glow-b:rgba(124,156,255,.14);
+  --surface-canvas:#f7f8fa; --surface-sidebar:#f2f4f7; --surface-card:#ffffff;
+  --bg:var(--surface-canvas); --rail:var(--surface-sidebar); --surface:var(--surface-card);
+  --sunk:#ebedf2; --hover:rgba(17,24,39,.045);
+  --border-subtle:rgba(17,24,39,.08); --rule:var(--border-subtle); --rule-strong:rgba(17,24,39,.14);
+  --fg:#111827; --fg2:#5f6775; --fg3:#6e7685;
+  --ac:#1d6feb; --ac-hover:#165cc8; --ac-ink:#ffffff; --ac-soft:#eaf1fe;
+  --radius-card:16px; --radius-control:10px;
+  --glass:rgba(247,248,250,.86); --glass-rule:var(--border-subtle);
+  --glass-shadow:0 1px 2px rgba(17,24,39,.04),0 6px 20px -12px rgba(17,24,39,.10);
+  --glow-a:rgba(29,111,235,.07); --glow-b:rgba(124,156,255,.06);
   --fh:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
   --fb:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 :root[data-theme="dark"]:has(#rail:not([hidden])){
-  --bg:#0a0b0d; --rail:rgba(17,19,23,.72); --surface:#121418; --sunk:#17191e;
-  --hover:#1b1e24; --rule:#22252c; --rule-strong:#2e323a;
-  --fg:#eceef2; --fg2:#a3a9b5; --fg3:#868c98;
+  --surface-canvas:#0c0e12; --surface-sidebar:#11141a; --surface-card:#161a22;
+  --bg:var(--surface-canvas); --rail:var(--surface-sidebar); --surface:var(--surface-card);
+  --sunk:#1c2029; --hover:rgba(255,255,255,.055);
+  --border-subtle:rgba(255,255,255,.08); --rule:var(--border-subtle); --rule-strong:rgba(255,255,255,.15);
+  --fg:#eef0f4; --fg2:#9ba3b2; --fg3:#7d8696;
   --ac:#5b8cff; --ac-hover:#7aa2ff; --ac-ink:#06101f; --ac-soft:#142038;
-  --glass:rgba(14,16,20,.74); --glass-rule:rgba(255,255,255,.06);
-  --glass-shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px -16px rgba(0,0,0,.6);
-  --glow-a:rgba(91,140,255,.20); --glow-b:rgba(56,189,248,.10);
+  --radius-card:16px; --radius-control:10px;
+  --glass:rgba(12,14,18,.86); --glass-rule:var(--border-subtle);
+  --glass-shadow:0 1px 2px rgba(0,0,0,.28),0 10px 28px -14px rgba(0,0,0,.5);
+  --glow-a:rgba(91,140,255,.11); --glow-b:rgba(56,189,248,.06);
 }
 :root:has(#rail:not([hidden])) body{font-family:var(--fb);letter-spacing:-.003em}
 .shell .page-hd h1,.shell h2,.shell h3{font-family:var(--fh);letter-spacing:-.025em}
@@ -2144,6 +2150,217 @@ label.f{font-size:13px}
 .nav .nav-extra-toggle .ic-svg{transition:transform .15s var(--ease)}
 .nav.extra-open .nav-extra-toggle .ic-svg{transform:rotate(90deg)}
 @media (max-width:760px){.shell .nav .nav-extra-toggle{display:none}}
+
+/* ===== Workspace polish: unified shell, quiet footer & dual-path empty state ===== */
+.shell{min-height:100dvh}
+.shell:has(#rail:not([hidden])) .topbar{
+  height:48px;
+  padding:0 clamp(20px,4vw,48px);
+  background:var(--glass);
+  border-bottom:1px solid var(--border-subtle);
+}
+.shell:has(#rail:not([hidden])) .crumbs:not(.public) .root,
+.shell:has(#rail:not([hidden])) .crumbs:not(.public) .sep{display:none}
+.shell:has(#rail:not([hidden])) .crumbs:not(.public) .cur{
+  font-size:13.5px;font-weight:600;color:var(--fg2);
+}
+.shell:has(#rail:not([hidden])) .canvas{padding:28px clamp(20px,4vw,48px) 72px}
+@media (max-width:760px){
+  .shell:has(#rail:not([hidden])) .canvas{padding:20px 16px calc(110px + env(safe-area-inset-bottom,0px))}
+  .shell .rail-util{display:flex;flex-direction:column;gap:2px}
+}
+.shell:has(#rail:not([hidden])) .panel{
+  background:var(--surface-card);
+  border:1px solid var(--border-subtle);
+  border-radius:var(--radius-card);
+  box-shadow:0 1px 2px rgba(17,24,39,.04);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+:root[data-theme="dark"] .shell:has(#rail:not([hidden])) .panel{
+  box-shadow:0 1px 2px rgba(0,0,0,.25);
+}
+
+@media (min-width:761px){
+  .shell .rail{
+    flex:0 0 248px;
+    height:100dvh;
+    background:var(--surface-sidebar);
+    border-right:1px solid var(--border-subtle);
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
+    padding:18px 12px 14px max(12px,env(safe-area-inset-left,0px));
+    scrollbar-width:thin;
+    scrollbar-color:transparent transparent;
+  }
+  .shell .rail:hover{scrollbar-color:var(--rule-strong) transparent}
+  .shell .rail::-webkit-scrollbar{width:5px}
+  .shell .rail::-webkit-scrollbar-thumb{background:transparent;border:0;border-radius:99px}
+  .shell .rail:hover::-webkit-scrollbar-thumb{background:var(--rule-strong)}
+
+  .shell .brand{padding:4px 8px 12px;margin-bottom:4px;gap:10px}
+  .shell .brand-name{font-size:13.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis}
+  .shell .brand-sub{font-size:11.5px;color:var(--fg3)}
+
+  .shell .nav{gap:2px}
+  .shell .nav button{
+    padding:7px 10px;gap:9px;min-height:34px;
+    font-size:13.5px;font-weight:500;color:var(--fg2);
+    border-radius:var(--radius-control);
+  }
+  .shell .nav button[aria-current="true"]{
+    background:var(--surface-card);
+    color:var(--fg);
+    font-weight:600;
+    box-shadow:0 1px 2px rgba(17,24,39,.05),inset 0 0 0 1px var(--border-subtle);
+  }
+  .shell .nav-grp{
+    margin-top:12px;
+    padding:12px 10px 4px;
+    border-top:1px solid var(--border-subtle);
+    font-size:11px;font-weight:600;
+    letter-spacing:.05em;text-transform:uppercase;
+    color:var(--fg3);opacity:.78;
+  }
+  .shell .nav .nav-grp ~ button{
+    padding:6px 10px;min-height:31px;
+    font-size:13px;font-weight:450;color:var(--fg2);
+  }
+  .shell .nav .nav-grp ~ button .ic-svg{width:15px;height:15px;opacity:.78}
+  .shell .nav .nav-grp ~ button:hover .ic-svg,
+  .shell .nav .nav-grp ~ button[aria-current="true"] .ic-svg{opacity:1}
+
+  .shell .rail-foot{
+    margin-top:auto;
+    padding-top:10px;
+    border-top:1px solid var(--border-subtle);
+    gap:6px;
+  }
+  .shell .rail-user{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:4px 8px 6px;margin:0;border-bottom:0;
+  }
+  .shell .rail-user-info{min-width:0;flex:1}
+  .shell .rail-user-nm{font-size:12.5px;font-weight:550;color:var(--fg2);line-height:1.3}
+  .shell .rail-user-sub{font-size:11.5px;color:var(--fg3);line-height:1.3;margin-top:1px}
+  .shell .rail-plan{
+    flex:0 0 auto;
+    font-size:11px;font-weight:500;color:var(--fg3);
+    background:var(--hover);
+    border:1px solid var(--border-subtle);
+    border-radius:6px;
+    padding:2px 7px;line-height:1.35;white-space:nowrap;
+  }
+  .shell .rail-util{
+    display:flex;flex-direction:column;gap:2px;
+    padding-top:6px;border-top:1px solid var(--border-subtle);
+  }
+  .shell .rail-util .rail-act{
+    padding:5px 8px;gap:8px;
+    font-size:12.5px;font-weight:450;color:var(--fg3);
+    border-radius:8px;
+  }
+  .shell .rail-util .rail-act:hover{color:var(--fg)}
+  .shell .rail-util .rail-act .ic-svg{width:14px;height:14px;opacity:.8}
+}
+
+.shell .quick-start{
+  max-width:820px;
+  padding:28px;
+  container-type:inline-size;
+}
+.shell .quick-start + .setup-box{
+  max-width:820px;
+  background:var(--surface-card);
+  border:1px solid var(--border-subtle);
+  border-radius:var(--radius-card);
+  box-shadow:0 1px 2px rgba(17,24,39,.04);
+}
+.shell .quick-start h2{
+  font-size:17px;font-weight:650;letter-spacing:-.02em;
+  margin:0 0 18px;color:var(--fg);
+}
+.shell .qs-paths{display:grid;grid-template-columns:1fr;gap:20px}
+.shell .qs-path{display:flex;flex-direction:column;min-width:0}
+.shell .qs-path h3{
+  font-size:14px;font-weight:600;letter-spacing:-.01em;
+  color:var(--fg);margin:0 0 4px;
+}
+.shell .qs-path-desc{
+  font-size:13px;color:var(--fg2);line-height:1.45;margin:0 0 14px;
+}
+.shell .qs-secondary{padding-top:18px;border-top:1px solid var(--border-subtle)}
+.shell .quick-start .qs-row{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:stretch;
+}
+.shell .quick-start .qs-row input[type=url]{
+  min-width:0;width:100%;height:44px;min-height:44px;padding:0 13px;
+  border-radius:var(--radius-control);
+  background:var(--surface-card);
+  border:1px solid var(--rule-strong);
+  font-size:14px;
+}
+.shell .quick-start .qs-row input[type=url]:focus-visible{
+  border-color:var(--ac);
+  box-shadow:0 0 0 3px var(--ac-soft);
+}
+.shell .quick-start .qs-row button,
+.shell .quick-start .qs-secondary-btn{
+  min-height:44px;border-radius:var(--radius-control);padding:0 16px;
+}
+.shell .quick-start .qs-secondary-btn{width:100%;justify-content:center}
+.shell .quick-start details.qs-help{
+  margin:10px 0 0;padding:0;background:transparent;border:0;border-radius:0;
+}
+.shell .quick-start details.qs-help > summary{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:6px 2px;min-height:36px;
+  font-size:13px;font-weight:500;color:var(--fg2);
+}
+.shell .quick-start details.qs-help > summary:hover{color:var(--fg)}
+.shell .quick-start details.qs-help > summary:focus-visible{
+  outline:2px solid var(--ac);outline-offset:2px;border-radius:6px;
+}
+.shell .quick-start details.qs-help .t-body{
+  margin-top:8px;padding:12px 14px;
+  border-radius:var(--radius-control);
+  background:var(--surface-canvas);
+  border:1px solid var(--border-subtle);
+  font-size:13px;color:var(--fg2);gap:6px;
+}
+.shell .quick-start details.qs-help .qs-help-note{
+  padding-top:6px;border-top:1px solid var(--border-subtle);
+  color:var(--fg3);font-size:12.5px;
+}
+.shell .quick-start details.qs-help::details-content{
+  interpolate-size:allow-keywords;overflow:clip;
+}
+@media (prefers-reduced-motion:no-preference){
+  .shell .quick-start details.qs-help::details-content{
+    transition:block-size .2s var(--ease),content-visibility .2s allow-discrete;
+  }
+}
+@container (min-width:660px){
+  .shell .qs-paths{
+    grid-template-columns:minmax(0,1.55fr) minmax(244px,.82fr);
+    gap:0;align-items:start;
+  }
+  .shell .qs-primary{padding-right:24px}
+  .shell .qs-secondary{
+    padding-top:0;padding-left:24px;
+    border-top:0;border-left:1px solid var(--border-subtle);
+    align-self:stretch;
+  }
+}
+@container (max-width:440px){
+  .shell .quick-start .qs-row{grid-template-columns:1fr}
+}
+@media (max-width:820px){
+  .shell .quick-start{padding:22px 20px}
+  .shell .quick-start .qs-row{grid-template-columns:1fr}
+  .shell .quick-start .qs-row input[type=url]{font-size:16px}
+  .shell .quick-start details.qs-help > summary{min-height:44px}
+}
 </style>
 
 <a href="#canvas" class="skip-link">Skip to main content</a>
@@ -2641,7 +2858,7 @@ function renderRail(){
   if(nb){
     nb.hidden=!showHosted;
     const activePlan=workspaceInfo?.plan || currentUser?.plan;
-    el("#ctBilling").textContent=showHosted?(activePlan==="pro"?"Pro":"Free"):"";
+    el("#ctBilling").textContent="";
   }
   const na=el("#navAccount");
   if(na) na.hidden=!showHosted;
@@ -2702,14 +2919,17 @@ function renderRail(){
     const roleTag=workspaceInfo && workspaceInfo.role!=="owner" ? ` · ${ROLE_LABEL[workspaceInfo.role]||workspaceInfo.role}` : "";
     const planLabel=(wPlan==="pro"?"Pro":"Free") + roleTag;
     fh+=`<div class="rail-user">
-      <div class="rail-user-nm">${esc(currentUser.name||currentUser.email)}${platformAdmin?`<span class="rail-badge">Admin</span>`:""}</div>
-      <div class="rail-user-sub">${esc(currentUser.email)} · ${esc(planLabel)}</div>
+      <div class="rail-user-info">
+        <div class="rail-user-nm">${esc(currentUser.name||currentUser.email)}${platformAdmin?`<span class="rail-badge">Admin</span>`:""}</div>
+        <div class="rail-user-sub">${esc(currentUser.email)}</div>
+      </div>
+      <span class="rail-plan">${esc(planLabel)}</span>
     </div>`;
   }
-  fh+=`<button class="rail-act" data-theme-btn>${IC.theme}<span>Appearance</span><span class="tag-val">${LABEL[theme]}</span></button>`;
-  if(srv && !needLogin){
-    fh+=`<button class="rail-act" id="signout">${IC.out}<span>Sign out</span></button>`;
-  }
+  fh+=`<div class="rail-util">
+    <button class="rail-act" data-theme-btn>${IC.theme}<span>Appearance</span><span class="tag-val">${LABEL[theme]}</span></button>
+    ${srv && !needLogin ? `<button class="rail-act" id="signout">${IC.out}<span>Sign out</span></button>` : ""}
+  </div>`;
   foot.innerHTML=fh;
 }
 
@@ -2738,7 +2958,7 @@ function setupChecklist(){
   const names=new Set((cleaners||[]).map(c=>cleanNm(c.name)));
   const assigned=(cleaners||[]).filter(c=>props.some(p=>p.who && cleanNm(p.who)===cleanNm(c.name)));
   const steps=[
-    {done:props.length>0, go:"props", btn:quickStartHtml()?"":"Add property", t:"Add your first property", d:quickStartHtml()?"Paste its Airbnb or Vrbo calendar link in the box above.":"Paste its Airbnb or Vrbo calendar link. Turn Board finds every checkout."},
+    {done:props.length>0, go:"props", btn:quickStartHtml()?"":"Add property", t:"Add your first property", d:quickStartHtml()?"Sync a rental calendar or pick home cleaning dates above.":"Paste its Airbnb or Vrbo calendar link. Turn Board finds every checkout."},
     {done:assigned.length>0, go:props.length&&(cleaners||[]).length?"props":"cleaners", btn:(cleaners||[]).length?"Pick a cleaner":"Add cleaner", t:"Add a cleaner and pick them on a property", d:"They get an email or text when a cleaning is booked."},
     {done:assigned.some(c=>c.firstSeenAt), go:"cleaners", btn:"Get their link", t:"Send your cleaner their schedule link", d:"Copy it from their card. This step ticks itself once they open it."},
     {done:((notifyState&&notifyState.log)||[]).some(l=>!/^host-/.test(l.trigger||"") && l.status!=="failed" && l.status!=="blocked"), go:"cleaners", btn:"Send a test", t:"See your first alert go out", d:"Send a test from their card, or wait for the next booking."},
@@ -2767,25 +2987,34 @@ function setupChecklist(){
 function quickStartHtml(){
   if(!srv || needLogin || !canWrite() || props.length) return "";
   const M=k=>msg[k]?`<p role="status" class="${msg[k].bad?"err":msg[k].warn?"warn-msg":"ok"}">${esc(msg[k].text)}</p>`:"";
-  return `<div class="panel quick-start" id="quickStart">
-    <h2>Schedule your first cleaning</h2>
-    <button class="btn subtle" id="homeStart">Choose home cleaning dates</button>
-    <h3>Or sync a rental calendar</h3>
-    <p class="lead">Copy your rental's calendar export link from Airbnb or Vrbo and paste it here. Turn Board finds every checkout and builds your schedule. You can rename the rental and pick a cleaner after.</p>
-    <form class="row qs-row" id="qsForm">
-      <label class="sr-only" for="qsLink">Calendar link</label>
-      <input type="url" id="qsLink" value="${esc(qsLink)}" placeholder="https://www.airbnb.com/calendar/ical/…" autocomplete="off" inputmode="url" ${qsBusy?"disabled":""}>
-      <button type="submit" class="btn" id="qsGo" ${qsBusy?"disabled":""}>${qsBusy?"Reading your calendar…":"Build my schedule"}</button>
-    </form>
-    ${M("qs")}
-    <details class="ntoggle" style="margin:10px 0 0">
-      <summary>Where do I find my calendar link?</summary>
-      <div class="t-body">
-        <div><b>Airbnb:</b> Open your listing → <em>Calendar</em> → <em>Availability</em> → <em>Connect to another website</em> → <em>Export calendar</em> → copy the <code>.ics</code> link.</div>
-        <div><b>Vrbo:</b> Open your property → <em>Calendar</em> → <em>Import / Export</em> → <em>Export calendar</em> → copy the link.</div>
+  return `<section class="panel quick-start" id="quickStart" aria-labelledby="qsTitle">
+    <h2 id="qsTitle">Schedule your first cleaning</h2>
+    <div class="qs-paths">
+      <div class="qs-path qs-primary">
+        <h3>Airbnb / Vrbo iCal sync</h3>
+        <p class="qs-path-desc">Paste a calendar export link to import checkouts automatically.</p>
+        <form class="qs-row" id="qsForm">
+          <label class="sr-only" for="qsLink">Calendar link</label>
+          <input type="url" id="qsLink" value="${esc(qsLink)}" placeholder="https://www.airbnb.com/calendar/ical/…" autocomplete="off" inputmode="url" ${qsBusy?"disabled":""}>
+          <button type="submit" class="btn" id="qsGo" ${qsBusy?"disabled":""}>${qsBusy?"Reading your calendar…":"Build my schedule"}</button>
+        </form>
+        ${M("qs")}
+        <details class="ntoggle qs-help">
+          <summary>Where do I find my calendar link?</summary>
+          <div class="t-body">
+            <div><b>Airbnb:</b> Open your listing → <em>Calendar</em> → <em>Availability</em> → <em>Connect to another website</em> → <em>Export calendar</em> → copy the <code>.ics</code> link.</div>
+            <div><b>Vrbo:</b> Open your property → <em>Calendar</em> → <em>Import / Export</em> → <em>Export calendar</em> → copy the link.</div>
+            <div class="qs-help-note">Turn Board finds every checkout automatically. You can rename the rental and pick a cleaner after.</div>
+          </div>
+        </details>
       </div>
-    </details>
-  </div>`;
+      <div class="qs-path qs-secondary">
+        <h3>Manual turn</h3>
+        <p class="qs-path-desc">Schedule home visits by date.</p>
+        <button type="button" class="btn subtle qs-secondary-btn" id="homeStart">Choose home cleaning dates</button>
+      </div>
+    </div>
+  </section>`;
 }
 
 function pageSchedule(){
@@ -6227,7 +6456,7 @@ function wire(){
         return;
       }
       throw new Error("Could not open Stripe Billing Portal.");
-    }catch(e){ msg.stripe={text:e.message,bad:true}; render() }
+    }catch(e){ msg.stripe={text:e.message,bad:true}; await refresh() }
   });
 
   const lk=el("#fLicenseKey");

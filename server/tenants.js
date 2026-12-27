@@ -629,6 +629,18 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
     return sanitizeUser(record);
   }
 
+  function clearStripeCustomer(userId) {
+    const record = getRawUserById(userId);
+    if (!record) return null;
+    record.stripeCustomerId = null;
+    record.stripeSubscriptionId = null;
+    if (record.billingSource === 'stripe' && record.plan !== 'pro') {
+      record.subscriptionStatus = null;
+    }
+    saveUsers(record);
+    return sanitizeUser(record);
+  }
+
   /* ---------- Branding & Custom Domains ---------- */
   function getBranding(workspaceId) {
     const ctx = getTenant(workspaceId);
@@ -994,6 +1006,7 @@ export function createTenantManager({ dataDir, defaultTimezone = 'America/New_Yo
     consumePasswordReset,
     upgradeUserToPro,
     syncStripeSubscription,
+    clearStripeCustomer,
     getBranding,
     updateBranding,
     findTenantByCustomDomain,

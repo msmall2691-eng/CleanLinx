@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sampleFeed } from './sample-feed.js';
-import { mintLicenseKey, createCheckoutSession, isActiveSubscriptionStatus } from './billing.js';
+import { mintLicenseKey, createCheckoutSession, isActiveSubscriptionStatus, isMissingStripeCustomerError } from './billing.js';
 
 const PORT = 8796;
 const ICAL_PORT = 8896;
@@ -26,6 +26,7 @@ const STATIC_KEY = 'STATIC-PRO-KEY-987654';
 let icalServer, stripeServer, srv, errOut = '';
 const stripeCalls = [];
 const mockSessions = new Map();
+const deletedCustomers = new Set();
 
 function signStripe(rawBody, ts = Math.floor(Date.now() / 1000), secret = WEBHOOK_SECRET) {
   const sig = createHmac('sha256', secret).update(`${ts}.${rawBody}`, 'utf8').digest('hex');
@@ -73,6 +74,10 @@ try {
       }
       if (rq.method === 'POST' && rq.url === '/v1/checkout/sessions') {
         const p = new URLSearchParams(raw);
+        if (p.get('customer') && deletedCustomers.has(p.get('customer'))) {
+          rs.writeHead(400, { 'Content-Type': 'application/json' });
+          return rs.end(JSON.stringify({ error: { code: 'resource_missing', param: 'customer', message: `No such customer: '${p.get('customer')}'` } }));
+        }
         const id = 'cs_test_' + Math.random().toString(36).slice(2, 12);
         const session = {
           id,
@@ -100,6 +105,10 @@ try {
       }
       if (rq.method === 'POST' && rq.url === '/v1/billing_portal/sessions') {
         const p = new URLSearchParams(raw);
+        if (deletedCustomers.has(p.get('customer'))) {
+          rs.writeHead(400, { 'Content-Type': 'application/json' });
+          return rs.end(JSON.stringify({ error: { code: 'resource_missing', param: 'customer', message: `No such customer: '${p.get('customer')}'` } }));
+        }
         rs.writeHead(200, { 'Content-Type': 'application/json' });
         return rs.end(JSON.stringify({
           id: 'bps_test_1',
@@ -344,6 +353,34 @@ try {
   });
   assert.equal(bobSync.status, 200, bobSync.text);
   assert.equal(bobSync.json.user.plan, 'pro');
+
+  // Stale / deleted Stripe customer recovery (e.g. test-mode ID left after switching to live keys)
+  assert.equal(isMissingStripeCustomerError({ status: 400, stripeCode: 'resource_missing', stripeParam: 'customer', message: "No such customer: 'cus_123'" }), true);
+  assert.equal(isMissingStripeCustomerError({ status: 404, message: 'No such customer' }), true);
+  assert.equal(isMissingStripeCustomerError({ status: 500, message: 'No such customer' }), false);
+  assert.equal(isMissingStripeCustomerError({ status: 400, stripeCode: 'card_declined', message: 'Card declined' }), false);
+
+  // Checkout recovery: Alice has stale cus_alice_123; checkout clears it and retries with customer_email
+  deletedCustomers.add('cus_alice_123');
+  const callsBeforeAliceRetry = stripeCalls.length;
+  const aliceRetryCo = await req('/api/billing/checkout', { method: 'POST', cookie: aliceCookie, body: {} });
+  assert.equal(aliceRetryCo.status, 200, aliceRetryCo.text);
+  assert.ok(aliceRetryCo.json.url.startsWith('https://checkout.stripe.com/'));
+  const retryCalls = stripeCalls.slice(callsBeforeAliceRetry).filter(c => c.method === 'POST' && c.url === '/v1/checkout/sessions');
+  assert.equal(retryCalls.length, 2, 'checkout should fail once with stale customer then retry without it');
+  assert.ok(retryCalls[1].body.includes('customer_email=alice%40example.com') && !retryCalls[1].body.includes('customer=cus_alice_123'),
+    'checkout retry must use customer_email without stale customer');
+
+  // Portal recovery: Bob's customer is gone; portal clears stale ID with 400 while preserving Pro access
+  const bobCustomerId = mockSessions.get(bobCo.json.sessionId).customer;
+  deletedCustomers.add(bobCustomerId);
+  const bobPortal = await req('/api/billing/portal', { method: 'POST', cookie: bobCookie, body: {} });
+  assert.equal(bobPortal.status, 400, bobPortal.text);
+  assert.equal(bobPortal.json.cleared, true);
+  assert.ok(/no longer active/i.test(bobPortal.json.error || ''), bobPortal.text);
+  const bobAfterPortal = await req('/api/state', { cookie: bobCookie });
+  assert.equal(bobAfterPortal.json.user.plan, 'pro', 'portal recovery must never downgrade an active Pro user');
+  assert.equal(bobAfterPortal.json.user.hasStripeCustomer, false, 'stale stripeCustomerId must be cleared');
 
   // License Key Unlock: Carol redeems a signed TBPRO-... key
   const carolUp = await req('/api/signup', {

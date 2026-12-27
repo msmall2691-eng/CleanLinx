@@ -57,6 +57,7 @@ import {
   retrieveCheckoutSession,
   verifyStripeWebhookSignature,
   isActiveSubscriptionStatus,
+  isMissingStripeCustomerError,
 } from './billing.js';
 import {
   isSqlConfigured,
@@ -2529,7 +2530,19 @@ const server = createServer(async (req, res) => {
           return json(res, 503, { error: 'Stripe Checkout is not configured on this server yet. Set STRIPE_SECRET_KEY and STRIPE_PRICE_ID, or redeem a Pro license key.' });
         }
         const rawUser = tenantMgr.getRawUserById(ctx.user.id);
-        const session = await createCheckoutSession({ user: rawUser, origin: originOf(req) });
+        let session;
+        try {
+          session = await createCheckoutSession({ user: rawUser, origin: originOf(req) });
+        } catch (err) {
+          if (rawUser?.stripeCustomerId && isMissingStripeCustomerError(err)) {
+            const cleared = tenantMgr.clearStripeCustomer(ctx.user.id);
+            if (cleared) syncUserBestEffort(cleared);
+            log(`billing: cleared stale Stripe customer for ${ctx.user.id}, retrying Checkout`);
+            session = await createCheckoutSession({ user: { ...rawUser, stripeCustomerId: null }, origin: originOf(req) });
+          } else {
+            throw err;
+          }
+        }
         analytics.recordActivity({ type: 'checkout_started', userId: ctx.user.id, email: ctx.user.email });
         return json(res, 200, { ok: true, url: session.url, sessionId: session.id });
       }
@@ -2541,8 +2554,21 @@ const server = createServer(async (req, res) => {
         if (!rawUser?.stripeCustomerId) {
           return json(res, 400, { error: 'No Stripe subscription is linked to this account yet.' });
         }
-        const portal = await createPortalSession({ customerId: rawUser.stripeCustomerId, origin: originOf(req) });
-        return json(res, 200, { ok: true, url: portal.url });
+        try {
+          const portal = await createPortalSession({ customerId: rawUser.stripeCustomerId, origin: originOf(req) });
+          return json(res, 200, { ok: true, url: portal.url });
+        } catch (err) {
+          if (isMissingStripeCustomerError(err)) {
+            const cleared = tenantMgr.clearStripeCustomer(ctx.user.id);
+            if (cleared) syncUserBestEffort(cleared);
+            log(`billing: cleared stale Stripe customer for ${ctx.user.id} during portal open`);
+            return json(res, 400, {
+              error: 'Your saved Stripe customer record is no longer active. Your current access is unchanged — start a new subscription if you need to manage billing in Stripe.',
+              cleared: true,
+            });
+          }
+          throw err;
+        }
       }
       if (part === 'sync' && req.method === 'POST') {
         const b = await readBody(req);

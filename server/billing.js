@@ -168,9 +168,18 @@ async function stripeRequest(method, path, params = null, fetchImpl = fetch) {
     const msg = data?.error?.message || `Stripe answered with HTTP ${r.status}`;
     const err = new Error(msg);
     err.status = r.status;
+    err.stripeCode = data?.error?.code || null;
+    err.stripeParam = data?.error?.param || null;
     throw err;
   }
   return data;
+}
+
+export function isMissingStripeCustomerError(err) {
+  if (!err || (err.status !== 400 && err.status !== 404)) return false;
+  const msg = String(err.message || '');
+  if (/no such customer/i.test(msg)) return true;
+  return err.stripeCode === 'resource_missing' && err.stripeParam === 'customer';
 }
 
 export async function createCheckoutSession({ user, origin, fetchImpl = fetch }) {
