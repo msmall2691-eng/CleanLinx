@@ -1,7 +1,7 @@
-<title>Turn Board — Home & Rental Cleaning Schedules</title>
-<meta name="description" content="Schedule home visits or sync Airbnb and Vrbo calendars. Assign cleaners, spot same-day turns and share live schedules.">
-<meta property="og:title" content="Turn Board — Cleaning Turnover Schedule">
-<meta property="og:description" content="See your Airbnb and Vrbo cleaning schedule in one Notion-clean workspace, flag same-day turns, and share live calendar links.">
+<title>Turn Board — Airbnb Cleaning &amp; Turnover Schedule</title>
+<meta name="description" content="Pull checkouts straight from Airbnb, flag same-day turns automatically, and give your cleaner one private link that never goes stale.">
+<meta property="og:title" content="Turn Board — Airbnb Cleaning &amp; Turnover Schedule">
+<meta property="og:description" content="Pull checkouts straight from Airbnb, flag same-day turns automatically, and give your cleaner one private link that never goes stale.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://turn-board.app/">
 <meta property="og:site_name" content="Turn Board">
@@ -9,8 +9,8 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Turn Board — Cleaning Turnover Schedule">
-<meta name="twitter:description" content="Schedule home visits or sync Airbnb and Vrbo calendars. Assign cleaners, spot same-day turns and share live schedules.">
+<meta name="twitter:title" content="Turn Board — Airbnb Cleaning &amp; Turnover Schedule">
+<meta name="twitter:description" content="Pull checkouts straight from Airbnb, flag same-day turns automatically, and give your cleaner one private link that never goes stale.">
 <meta name="twitter:image" content="https://turn-board.app/og-image.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#2563eb">
@@ -19,7 +19,7 @@
 <link rel="icon" href="/icon-v2.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-v2-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Schedule home visits or sync Airbnb and Vrbo calendars. Assign cleaners, spot same-day turns and share live schedules.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","screenshot":"https://turn-board.app/og-image.png","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free","description":"1 property, 25 cleaner emails/month"},{"@type":"Offer","price":"19","priceCurrency":"USD","name":"Pro","description":"Unlimited properties, 500 cleaner emails/month","priceSpecification":{"@type":"UnitPriceSpecification","price":"19","priceCurrency":"USD","billingDuration":"P1M"}}],"featureList":"iCal sync, same-day turnover flags, cleaner share links, email alerts, team access"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Turn Board","description":"Pull checkouts straight from Airbnb, flag same-day turns automatically, and give your cleaner one private link that never goes stale.","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"https://turn-board.app","screenshot":"https://turn-board.app/og-image.png","offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","name":"Free","description":"1 Airbnb listing, 25 cleaner emails/month"},{"@type":"Offer","price":"19","priceCurrency":"USD","name":"Pro","description":"Unlimited Airbnb listings, 500 cleaner emails/month","priceSpecification":{"@type":"UnitPriceSpecification","price":"19","priceCurrency":"USD","billingDuration":"P1M"}}],"featureList":"Airbnb iCal sync, same-day turnover flags, cleaner share links, email alerts, team access"}</script>
 <link rel="dns-prefetch" href="https://fonts.googleapis.com">
 <link rel="dns-prefetch" href="https://fonts.gstatic.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2407,6 +2407,258 @@ label.f{font-size:13px}
 .kb-empty{font-size:12.5px;color:var(--fg3);text-align:center;padding:18px 8px;border:1px dashed var(--rule-strong);border-radius:10px}
 @media (max-width:960px){.kb-board{grid-template-columns:repeat(2,minmax(240px,1fr))}}
 @media (max-width:600px){.kb-board{grid-template-columns:1fr}}
+
+/* ===== Public topbar & Compact Board-First hero redesign ===== */
+.topbar:has(.crumbs.public){
+  height:60px;
+  padding:0 28px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+}
+@media (min-width:1081px){
+  .topbar:has(.crumbs.public):has(.land-nav-top){
+    display:grid;
+    grid-template-columns:1fr auto 1fr;
+    align-items:center;
+    gap:16px;
+  }
+  .topbar:has(.crumbs.public):has(.land-nav-top) .crumbs.public{justify-self:start}
+  .topbar:has(.crumbs.public):has(.land-nav-top) .land-nav-top{
+    justify-self:center;
+    margin:0;
+    border:0;
+    padding:0;
+    gap:2px;
+  }
+  .topbar:has(.crumbs.public):has(.land-nav-top) .topbar-right{justify-self:end}
+}
+.crumbs.public .root{
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  font-size:16px;
+  font-weight:700;
+  letter-spacing:-.025em;
+  line-height:1;
+  color:var(--fg);
+  padding:4px 8px 4px 4px;
+  margin-left:-4px;
+  border-radius:8px;
+  text-decoration:none;
+}
+.crumbs.public .root:hover{background:var(--hover);color:var(--fg)}
+.crumbs.public .root:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.pub-brand-mark{width:24px;height:24px;flex:none;display:block}
+.topbar .land-nav-top a,.land>.land-nav a{
+  position:relative;
+  border-radius:7px;
+}
+.topbar .land-nav-top a[aria-current="page"],.land>.land-nav a[aria-current="page"]{
+  color:var(--fg);
+  font-weight:600;
+  background:var(--bg);
+  box-shadow:0 0 0 1px var(--rule),0 1px 2px rgba(15,23,42,.05);
+}
+.topbar .land-nav-top a[aria-current="page"]::after,.land>.land-nav a[aria-current="page"]::after{
+  content:"";
+  position:absolute;
+  inset:auto 10px 3px;
+  border-block-end:2px solid var(--ac);
+  border-radius:1px;
+}
+@media (forced-colors:active){
+  .topbar .land-nav-top a[aria-current="page"]::after,.land>.land-nav a[aria-current="page"]::after{
+    border-block-end-color:Highlight;
+  }
+}
+.topbar-theme-icon{
+  width:34px;
+  height:34px;
+  padding:0;
+  justify-content:center;
+  border:1px solid transparent;
+}
+.topbar-theme-icon:hover{
+  border-color:var(--rule);
+  background:var(--hover);
+  color:var(--fg);
+}
+@media (max-width:1080px){
+  .topbar:has(.crumbs.public){
+    display:flex;
+    justify-content:space-between;
+  }
+}
+@media (max-width:760px){
+  .shell .topbar:has(.crumbs.public){
+    height:56px;
+    padding:0 16px;
+  }
+  .shell .crumbs.public .root{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    font-size:15.5px;
+    font-weight:700;
+    padding:4px 4px 4px 0;
+    margin-left:0;
+  }
+  .shell .topbar:has(.crumbs.public) .topbar-right{gap:6px}
+}
+@media (max-width:420px){
+  .shell .topbar:has(.crumbs.public){padding:0 14px}
+}
+
+/* Compact Board-First hero */
+.tb-hero::before,.tb-hero::after{display:none}
+.tb-top{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:24px 36px;
+  padding:28px 0 20px;
+  text-align:left;
+}
+.tb-top-copy{
+  flex:1 1 460px;
+  max-width:600px;
+  min-width:0;
+}
+.tb-kicker{
+  font-size:12px;
+  font-weight:600;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--fg3);
+  margin:0 0 8px;
+}
+.tb-top h1{
+  font-size:clamp(1.85rem,1.1rem + 2.1vw,2.65rem);
+  font-weight:750;
+  letter-spacing:-.032em;
+  line-height:1.09;
+  color:var(--fg);
+  text-wrap:balance;
+  margin:0;
+}
+.tb-top .tb-top-copy p{
+  font-size:15px;
+  line-height:1.55;
+  color:var(--fg2);
+  margin:10px 0 0;
+  max-width:54ch;
+  text-wrap:pretty;
+}
+.tb-top-actions{
+  flex:0 0 auto;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:9px;
+  max-width:340px;
+}
+.tb-top .land-cta{
+  justify-content:flex-end;
+  gap:8px;
+  margin:0;
+}
+.tb-top .land-cta .btn,.tb-top .land-cta .btn-secondary{
+  border-radius:9px;
+  padding:11px 18px;
+  font-size:14px;
+}
+.tb-top .land-cta .btn-secondary{
+  background:var(--surface);
+  color:var(--fg);
+  border:1px solid var(--rule-strong);
+  box-shadow:0 1px 2px rgba(15,23,42,.05);
+}
+.tb-top .land-cta .btn-secondary:hover{
+  background:var(--hover);
+  border-color:var(--fg3);
+}
+.tb-top .land-meta{
+  margin:0;
+  font-size:12.5px;
+  color:var(--fg3);
+  text-align:right;
+}
+.tb-cleaner-link{
+  text-align:right;
+  font-size:13px;
+  color:var(--fg2);
+}
+.tb-cleaner-link summary{
+  list-style:none;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  font-size:13px;
+  font-weight:500;
+  color:var(--fg);
+  border-bottom:1px solid var(--rule-strong);
+  padding-bottom:1px;
+  transition:color .14s var(--ease),border-color .14s var(--ease);
+}
+.tb-cleaner-link summary::-webkit-details-marker{display:none}
+.tb-cleaner-link summary:hover{
+  color:var(--ac);
+  border-bottom-color:var(--ac);
+}
+.tb-cleaner-link summary:focus-visible{
+  outline:2px solid var(--ac);
+  outline-offset:3px;
+  border-radius:3px;
+}
+.tb-cleaner-link p{
+  margin:10px 0 0;
+  padding:10px 12px;
+  border-radius:8px;
+  background:var(--rail);
+  border:1px solid var(--rule);
+  font-size:12.5px;
+  line-height:1.5;
+  color:var(--fg2);
+  text-align:left;
+  max-width:320px;
+}
+@media (max-width:900px){
+  .tb-top{
+    flex-direction:column;
+    align-items:flex-start;
+    gap:18px;
+    padding:24px 0 18px;
+  }
+  .tb-top-copy{
+    flex:0 0 auto;
+    width:100%;
+  }
+  .tb-top-actions{
+    align-items:flex-start;
+    width:100%;
+    max-width:none;
+  }
+  .tb-top .land-cta{justify-content:flex-start}
+  .tb-top .land-meta,.tb-cleaner-link{text-align:left}
+  .tb-cleaner-link p{max-width:48ch}
+}
+@media (max-width:480px){
+  .shell .crumbs.public~.topbar-right .cta-free{display:none}
+  .shell .crumbs.public~.topbar-right .btn.sm{padding-left:10px;padding-right:10px}
+}
+@media (max-width:420px){
+  .tb-top .land-cta{
+    flex-direction:row;
+    width:100%;
+  }
+  .tb-top .land-cta .btn,.tb-top .land-cta .btn-secondary{
+    flex:1 1 auto;
+    width:auto;
+  }
+}
 </style>
 
 <a href="#canvas" class="skip-link">Skip to main content</a>
@@ -2981,6 +3233,7 @@ function renderRail(){
   foot.innerHTML=fh;
 }
 
+const PUB_BRAND_MARK=`<svg class="pub-brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="var(--fg)"/><rect x="5" y="5.5" width="6.5" height="5.5" rx="1.6" fill="#3b82f6"/><rect x="12.5" y="5.5" width="6.5" height="5.5" rx="1.6" fill="var(--bg)" fill-opacity="0.28"/><rect x="5" y="13" width="6.5" height="5.5" rx="1.6" fill="var(--bg)" fill-opacity="0.28"/><rect x="12.5" y="13" width="6.5" height="5.5" rx="1.6" fill="#f59e0b"/></svg>`;
 function setTopbar(crumb, rightHtml, midHtml){
   const rootName=activeWorkspaceName();
   const roleNote=hostedMode && !needLogin && workspaceInfo && workspaceInfo.role!=="owner"
@@ -2989,7 +3242,7 @@ function setTopbar(crumb, rightHtml, midHtml){
     ? `<button type="button" class="rename-hint" data-go="team" title="Change your workspace name in Team & branding">Rename</button>` : "";
   el("#topbar").innerHTML=`
     <div class="crumbs${needLogin?" public":""}">
-      <button class="root" data-go="schedule">${esc(rootName)}</button>${renameBtn}
+      <button class="root" data-go="schedule">${needLogin?`${PUB_BRAND_MARK}<span>${esc(rootName)}</span>`:esc(rootName)}</button>${renameBtn}
       ${crumb?`<span class="sep" aria-hidden="true">/</span><span class="cur">${esc(crumb)}</span>`:""}
       ${roleNote}
     </div>
@@ -4846,9 +5099,9 @@ function pageLogin(){
     /* Desktop: the page links sit in the top bar. Phones: the bar has no room, so they keep their own row. */
     const navHtml=`<nav class="land-nav" aria-label="Site pages">${LAND_PAGES.map(([k,p,t])=>`<a href="${p}" data-land-go="${k}"${landPage===k?' aria-current="page"':""}>${t}</a>`).join("")}</nav>`;
     setTopbar("",
-      `${themeTopBtn()}
+      `<button class="btn ghost sm topbar-theme-icon" data-theme-btn>${IC.theme}<span class="theme-txt sr-only">${themeBtnTxt()}</span></button>
        <button class="btn ghost sm" data-auth-view="login">Sign in</button>
-       <button class="btn sm" data-auth-view="signup">Get started<span class="cta-free"> free</span></button>`,
+       <button class="btn sm" data-auth-view="signup"><span>Get started<span class="cta-free"> free</span></span></button>`,
       navHtml.replace('class="land-nav"','class="land-nav land-nav-top"'));
     const footHtml=`
       <footer class="land-foot" role="contentinfo">
@@ -4867,16 +5120,20 @@ function pageLogin(){
       home:`
       <div class="tb-hero">
       <div class="tb-top" aria-label="Hero">
-        <h1>A clear cleaning schedule for every home<span class="tb-punct">.</span></h1>
-        <div>
-          <p>Choose dates for a home or sync Airbnb and Vrbo checkouts. Assign your cleaner and share a private schedule that updates when plans change.</p>
+        <div class="tb-top-copy">
+          <div class="tb-kicker">Airbnb Turnover Schedule</div>
+          <h1>Your Airbnb cleaning schedule, always in sync<span class="tb-punct">.</span></h1>
+          <p>Pull checkouts straight from Airbnb, flag same-day turns automatically, and give your cleaner one private link that never goes stale.</p>
+        </div>
+        <div class="tb-top-actions">
           <div class="land-cta">
             <button class="btn" data-auth-view="signup">Get started free</button>
             <button class="btn-secondary" data-auth-view="login">Sign in</button>
           </div>
-          <p class="land-meta">Free for one property. No card needed.</p>
-          <details class="ntoggle"><summary>Cleaning for someone? Find your jobs</summary>
-            <p>Open the private schedule link your client sent by email or text. No account needed. Missing the link? Ask them to open Cleaners and resend your link. Each client has a separate schedule.</p>
+          <p class="land-meta">Free for 1 Airbnb listing &middot; No card needed</p>
+          <details class="tb-cleaner-link">
+            <summary>Cleaner? Find your jobs &rarr;</summary>
+            <p>Open the private schedule link your host sent by email or text. No account needed. Missing the link? Ask them to open Cleaners and resend your link.</p>
           </details>
         </div>
       </div>
